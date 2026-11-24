@@ -87,11 +87,46 @@ export type FreeTranslationExercise = ExerciseBase & {
   hintTokens?: string[];
 };
 
+export type MatchingPairsExercise = ExerciseBase & {
+  type: 'matching_pairs';
+  leftColumnLabel?: string;
+  rightColumnLabel?: string;
+  pairs: Array<{
+    id: string;
+    leftText: string;
+    rightText: string;
+  }>;
+};
+
+export type ConjugationMatrixExercise = ExerciseBase & {
+  type: 'conjugation_matrix';
+  verbInfinitivePl: string;
+  verbTranslationRu: string;
+  conjugationGroup: string;
+  cells: Array<{
+    personLabel: string;
+    prefilledValue?: string;
+    acceptedAnswers?: string[];
+    endingHint?: string;
+  }>;
+};
+
+export type ErrorDetectorExercise = ExerciseBase & {
+  type: 'error_detector';
+  words: string[];
+  errorWordIndex: number;
+  acceptedCorrections: string[];
+  errorHintRu?: string;
+};
+
 export type Exercise =
   | MultipleChoiceExercise
   | ClozeInputExercise
   | WordBankExercise
-  | FreeTranslationExercise;
+  | FreeTranslationExercise
+  | MatchingPairsExercise
+  | ConjugationMatrixExercise
+  | ErrorDetectorExercise;
 
 export interface DialogueLine {
   speaker: string;

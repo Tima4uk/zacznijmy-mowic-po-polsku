@@ -44,12 +44,12 @@ export const MODULE_A1_03: CourseModule = {
             translationRu: 'Я не пью чёрный кофе. У меня нет свободного времени.',
           },
           {
-            ruleTitle: '2. Четыре главных глагола, требующих Dopełniacza: uczyć się, szukać, potrzebować, słuchać',
+            ruleTitle: '2. Пять главных глаголов, требующих Dopełniacza: uczyć się, szukać, potrzebować, słuchać, dowiedzieć się',
             explanationRu:
-              'Даже БЕЗ отрицания эти глаголы всегда требуют вопроса Kogo? Czego? (Родительный падеж):\n• uczyć się (учить что-то!): Uczę się języka polskiego (а НЕ język polski!).\n• szukać (искать): Szukam dobrej pracy i taniego mieszkania.\n• potrzebować (нуждаться в чём-то): Potrzebuję zaświadczenia i pomocy.\n• słuchać (слушать): Słucham polskiej muzyki i radia.',
-            wrongExample: 'Uczę się język polski. Szukam praca. Potrzebuję pomoc.',
-            correctExample: 'Uczę się języka polskiego. Szukam pracy. Potrzebuję pomocy.',
-            translationRu: 'Я учу польский язык. Я ищу работу. Мне нужна помощь.',
+              'Даже БЕЗ отрицания эти глаголы всегда требуют вопроса Kogo? Czego? (Родительный падеж):\n• uczyć się (учить что-то!): Uczę się języka polskiego (а НЕ język polski!).\n• szukać (искать): Szukam dobrej pracy i taniego mieszkania.\n• potrzebować (нуждаться в чём-то): Potrzebuję zaświadczenia i pomocy.\n• słuchać (слушать): Słucham polskiej muzyki i radia.\n• dowiedzieć się (узнать что-то / получить известие о чём-то): Muszę się dowiedzieć prawdy i wszystkich szczegółów (или с предлогом: dowiedzieć się o wyniku sprawy).',
+            wrongExample: 'Uczę się język polski. Szukam praca. Chcę dowiedzieć się prawda.',
+            correctExample: 'Uczę się języka polskiego. Szukam pracy. Chcę się dowiedzieć prawdy.',
+            translationRu: 'Я учу польский язык. Я ищу работу. Я хочу узнать правду.',
           },
           {
             ruleTitle: '3. Окончания существительных и прилагательных в Dopełniaczu ед.ч.',
@@ -222,11 +222,11 @@ export const MODULE_A1_03: CourseModule = {
             translationRu: 'В аптеке нет этого лекарства. Начальника сегодня нет на работе.',
           },
           {
-            ruleTitle: '3. Слова количества и упаковки + Dopełniacz',
+            ruleTitle: '3. Слова количества, упаковки и тройки счёта (1 / 2–4 / 5–21) + Dopełniacz мн.ч.',
             explanationRu:
-              'После слов dużo (много), mało (мало), trochę (немного), kilka (несколько), а также упаковок (butelka wody, kubek herbaty, paczka kawy) всегда используется Dopełniacz: Mam dzisiaj dużo pracy i mało wolnego czasu.',
-            correctExample: 'Poproszę butelkę wody niegazowanej i kubek gorącej herbaty bez cukru.',
-            translationRu: 'Пожалуйста, бутылку негазированной воды и кружку горячего чая без сахара.',
+              'После слов dużo (много), mało (мало), trochę (немного), kilka (несколько), упаковок (butelka wody, kubek herbaty), а также числительных 5–21 (и любых составных чисел на 5–9, 0, 1: 21, 25–31, 100, 101, 121!) всегда используется Родительный падеж (Dopełniacz).\nЧтобы не ошибаться при счёте предметов и денег, запоминайте существительные сразу ТРОЙКАМИ (Ед.ч. 1 → Мн.ч. 2–4 → Р.п. мн.ч. 5–21 с беглыми -e-/-ie-):\n• złoty → (2–4) złote → (5–21 / dużo) złotych\n• dom → (2–4) domy → (5–21 / dużo) domów\n• kurtka → (2–4) kurtki → (5–21 / dużo) kurtek (беглая -e-!)\n• książka → (2–4) książki → (5–21 / dużo) książek (беглая -e-!)\n• okno → (2–4) okna → (5–21 / dużo) okien (беглая -ie-!)',
+            correctExample: 'Mam w szafie pięć kurtek, dwadzieścia jeden książek, a w domu jest sześć dużych okien.',
+            translationRu: 'У меня в шкафу пять курток, двадцать одна книга, а в доме шесть больших окон.',
           },
         ],
         table: {
@@ -322,6 +322,138 @@ export const MODULE_A1_03: CourseModule = {
           grammarTag: 'Szefa nie ma + do urzędu',
           explanationRu:
             'В безличной конструкции отсутствия человека или предмета используется «szefa nie ma», а направление — «do urzędu».',
+        },
+        {
+          id: 'ex-a1-03-2-4',
+          type: 'cloze_input',
+          skill: 'grammar',
+          difficulty: 2,
+          promptRu:
+            'Поставьте существительные в Родительный падеж мн.ч. (Dopełniacz l.mn. с беглыми гласными -e-/-ie-) после слов количества и числа 21:',
+          sentenceTemplate:
+            'W tym sklepie jest dużo zimowych {{0}} (kurtka), na półce stoi dwadzieścia jeden {{1}} (książka), a w biurze jest sześć {{2}} (okno).',
+          grammarTag: 'Dopełniacz l.mn. (5–21 / dużo): kurtek, książek, okien',
+          explanationRu:
+            'В Родительном падеже мн.ч. (5–21, 25–31, 101, 121 и после dużo/kilka) у женского и среднего рода на -ka/-no появляется беглая гласная: kurtka → kurtek, książka → książek, okno → okien.',
+          interferenceChecks: [
+            {
+              patternRegex: 'kurtk[ia]|ksi[aą][zż]k[ia]|okn[ao]',
+              tag: 'ERR_VERB_GOV',
+              feedbackRu:
+                'Ловушка! После «dużo», «sześć» и «dwadzieścia jeden» нужен Родительный падеж мн.ч. с беглой гласной: kurtek, książek, okien.',
+            },
+          ],
+          blanks: [
+            {
+              acceptedAnswers: ['kurtek'],
+              baseWordHint: 'kurtka (много курток)',
+            },
+            {
+              acceptedAnswers: ['książek'],
+              baseWordHint: 'książka (21 книга)',
+            },
+            {
+              acceptedAnswers: ['okien'],
+              baseWordHint: 'okno (6 окон)',
+            },
+          ],
+        },
+        {
+          id: 'ex-a1-03-2-5',
+          type: 'matching_pairs',
+          skill: 'grammar',
+          difficulty: 2,
+          promptRu:
+            'Соедините польский глагол или предлог, требующий Родительного падежа (Dopełniacz), с правильным дополнением:',
+          leftColumnLabel: 'Глагол / Конструкция (+ Kogo? Czego?)',
+          rightColumnLabel: 'Дополнение в Dopełniaczu',
+          grammarTag: 'Dopełniacz po czasownikach i przyimkach',
+          explanationRu:
+            'Глаголы szukać, uczyć się, potrzebować, brakować и отрицание nie mam всегда требуют Dopełniacz.',
+          pairs: [
+            {
+              id: 'dop-1',
+              leftText: 'Codziennie uczę się... (учу что?)',
+              rightText: 'języka polskiego (-a)',
+            },
+            {
+              id: 'dop-2',
+              leftText: 'Pilnie szukamy... (ищем что?)',
+              rightText: 'taniego mieszkania (-ego + -a)',
+            },
+            {
+              id: 'dop-3',
+              leftText: 'We wniosku brakuje... (не хватает чего?)',
+              rightText: 'jednego podpisu (-ego + -u)',
+            },
+            {
+              id: 'dop-4',
+              leftText: 'Poproszę czarną kawę bez... (без чего?)',
+              rightText: 'cukru i mleka (-u / -a)',
+            },
+          ],
+        },
+        {
+          id: 'ex-a1-03-2-6',
+          type: 'conjugation_matrix',
+          skill: 'grammar',
+          difficulty: 2,
+          promptRu:
+            'Заполните матрицу спряжения для возвратного глагола II спряжения UCZYĆ SIĘ (учиться / учить что-л. + Dopełniacz):',
+          verbInfinitivePl: 'UCZYĆ SIĘ',
+          verbTranslationRu: 'учить (язык) / учиться (+ Dopełniacz!)',
+          conjugationGroup: 'II спряжение (-ę / -ysz, -y)',
+          grammarTag: 'Koniugacja II: uczyć się (6 osób)',
+          explanationRu:
+            'ja uczę się, ty uczysz się (-sz), on/ona/Pan/Pani uczy się (гласная -y без русского «-т»!), my uczymy się (-my), wy uczycie się (-cie), oni/Państwo uczą się (-ą).',
+          cells: [
+            {
+              personLabel: '1 л. ед. ч. (ja)',
+              acceptedAnswers: ['uczę się'],
+              endingHint: 'окончание -ę + się',
+            },
+            {
+              personLabel: '2 л. ед. ч. (ty)',
+              acceptedAnswers: ['uczysz się'],
+              endingHint: 'окончание -ysz + się',
+            },
+            {
+              personLabel: '3 л. ед. ч. (on / ona / Pan / Pani)',
+              acceptedAnswers: ['uczy się'],
+              endingHint: 'гласная -y + się',
+            },
+            {
+              personLabel: '1 л. мн. ч. (my)',
+              prefilledValue: 'uczymy się',
+              endingHint: 'окончание -my',
+            },
+            {
+              personLabel: '2 л. мн. ч. (wy)',
+              prefilledValue: 'uczycie się',
+              endingHint: 'окончание -cie',
+            },
+            {
+              personLabel: '3 л. мн. ч. (oni / one / Państwo)',
+              acceptedAnswers: ['uczą się'],
+              endingHint: 'окончание -ą + się',
+            },
+          ],
+        },
+        {
+          id: 'ex-a1-03-2-7',
+          type: 'error_detector',
+          skill: 'grammar',
+          difficulty: 2,
+          promptRu:
+            'Найдите ошибку в падеже после отрицания «nie mam» и замените слово на правильную форму Родительного падежа (Dopełniacz):',
+          words: ['Przepraszam,', 'ale', 'dzisiaj', 'nie', 'mam', 'wolny', 'czasu', 'na', 'spotkanie.'],
+          errorWordIndex: 5,
+          acceptedCorrections: ['wolnego'],
+          errorHintRu:
+            'Существительное «czasu» уже стоит в Родительном падеже, а в каком падеже стоит прилагательное «wolny» перед ним?',
+          grammarTag: 'Dopełniacz po przeczeniu: nie mam wolnego czasu',
+          explanationRu:
+            'После отрицания с «nie» в Родительный падеж переходит и существительное, и прилагательное: mam wolny czas → nie mam wolnego czasu!',
         },
       ],
     },

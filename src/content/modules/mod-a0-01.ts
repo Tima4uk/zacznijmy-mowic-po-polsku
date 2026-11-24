@@ -347,6 +347,103 @@ export const MODULE_A0_01: CourseModule = {
             },
           ],
         },
+        {
+          id: 'ex-a0-01-2-5',
+          type: 'conjugation_matrix',
+          skill: 'grammar',
+          difficulty: 2,
+          promptRu:
+            'Заполните матрицу спряжения главного неправильного глагола польского языка — BYĆ (быть / являться) в настоящем времени:',
+          verbInfinitivePl: 'BYĆ',
+          verbTranslationRu: 'быть / являться (обязателен в настоящем времени!)',
+          conjugationGroup: 'Неправильный глагол (~40 глаголов)',
+          grammarTag: 'Verb: być (6 osób)',
+          explanationRu:
+            'ja jestem, ty jesteś, on/ona/Pan/Pani jest, my jesteśmy, wy jesteście, oni/one/Państwo są.',
+          cells: [
+            {
+              personLabel: '1 л. ед. ч. (ja)',
+              acceptedAnswers: ['jestem'],
+              endingHint: 'я есть',
+            },
+            {
+              personLabel: '2 л. ед. ч. (ty — другу)',
+              acceptedAnswers: ['jesteś'],
+              endingHint: 'ты есть',
+            },
+            {
+              personLabel: '3 л. ед. ч. (on / ona / Pan / Pani)',
+              acceptedAnswers: ['jest'],
+              endingHint: 'он/она/Вы (1 чел.)',
+            },
+            {
+              personLabel: '1 л. мн. ч. (my)',
+              prefilledValue: 'jesteśmy',
+              endingHint: 'окончание -my',
+            },
+            {
+              personLabel: '2 л. мн. ч. (wy — друзьям)',
+              acceptedAnswers: ['jesteście'],
+              endingHint: 'окончание -cie',
+            },
+            {
+              personLabel: '3 л. мн. ч. (oni / one / Państwo)',
+              acceptedAnswers: ['są'],
+              endingHint: 'они / Вы (группа)',
+            },
+          ],
+        },
+        {
+          id: 'ex-a0-01-2-6',
+          type: 'matching_pairs',
+          skill: 'grammar',
+          difficulty: 1,
+          promptRu:
+            'Этикет в Польше: соедините ситуацию обращения с правильной польской конструкцией и формой глагола:',
+          leftColumnLabel: 'К кому вы обращаетесь',
+          rightColumnLabel: 'Польская форма обращения и глагол',
+          grammarTag: 'Polite Address: Pan / Pani / Państwo vs ty / wy',
+          explanationRu:
+            'К одному незнакомому человеку — Pan/Pani + 3 л. ед. ч. (jest, ma, mieszka); к паре или группе официально — Państwo + 3 л. мн. ч. (są, mają).',
+          pairs: [
+            {
+              id: 'pol-1',
+              leftText: 'К одному мужчине в ужонде или банке',
+              rightText: 'Pan + 3 л. ед. ч. (Czy ma Pan paszport?)',
+            },
+            {
+              id: 'pol-2',
+              leftText: 'К одной женщине-инспектору или врачу',
+              rightText: 'Pani + 3 л. ед. ч. (Skąd Pani jest?)',
+            },
+            {
+              id: 'pol-3',
+              leftText: 'Официально к семейной паре или группе клиентов',
+              rightText: 'Państwo + 3 л. мн. ч. (Skąd Państwo są?)',
+            },
+            {
+              id: 'pol-4',
+              leftText: 'Неформально к группе друзей или детей',
+              rightText: 'wy + 2 л. мн. ч. на -cie (Gdzie mieszkacie?)',
+            },
+          ],
+        },
+        {
+          id: 'ex-a0-01-2-7',
+          type: 'error_detector',
+          skill: 'grammar',
+          difficulty: 2,
+          promptRu:
+            'Найдите типичную кальку в обращении к одной сотруднице в ужонде и замените ошибочную форму глагола на вежливую:',
+          words: ['Przepraszam,', 'czy', 'Pani', 'jesteście', 'dzisiaj', 'w', 'biurze?'],
+          errorWordIndex: 3,
+          acceptedCorrections: ['jest'],
+          errorHintRu:
+            'Со словом Pani всегда используется глагол 3-го лица единственного числа, а не 2-го лица мн. ч.!',
+          grammarTag: 'Pułapka: Pani jest (не jesteście!)',
+          explanationRu:
+            'Обращение Pan / Pani грамматически требует 3-го лица ед. ч.: Czy Pani jest dzisiaj w biurze?',
+        },
       ],
     },
     {

@@ -29,20 +29,20 @@ export const MODULE_A1_01: CourseModule = {
         'Обезвредить ложные друзья zawód и pensja.',
       ],
       theory: {
-        title: 'Два главных двигателя настоящего времени и ловушка глаголов на -ować',
+        title: 'Система 4 спряжений и неправильных глаголов (13 500 глаголов польского языка)',
         summaryRu:
-          'В польском языке окончания настоящего времени очень регулярны, но чтобы говорить бегло, нужно сразу привыкнуть к тому, как ведут себя глаголы на -ać и -ować.',
+          'В польском языке около 13 500 глаголов. Все они делятся на 4 спряжения и группу неправильных глаголов (~40). Самые простые — III и IV спряжения, самое сложное — I спряжение. В I, II и III спряжениях примерно по 4 000+ глаголов (~1/3 в каждом), а более 10 глаголов могут спрягаться сразу по двум разным спряжениям.',
         keyRules: [
           {
-            ruleTitle: '1. Спряжение -am / -asz (mieszkać, czytać, czekać, rozumieć*)',
+            ruleTitle: '1. Четыре спряжения (I, II, III, IV) и универсальные окончания лиц',
             explanationRu:
-              'У большинства глаголов на -ać отбрасываем -ć и добавляем: (ja) -m, (ty) -sz, (on/ona/Pan/Pani) — чистая основа на -a, (my) -my, (wy) -cie, (oni/Państwo) -ją. Глагол rozumieć спрягается так же через -e-: rozumiem, rozumiesz, rozumie, rozumiemy, rozumiecie, rozumieją!',
-            wrongExample: 'Ja rozumię. Oni rozumią.',
-            correctExample: 'Dobrze rozumiem po polsku. Państwo wszystko rozumieją.',
-            translationRu: 'Я хорошо понимаю по-польски. Вы (группа) всё понимаете.',
+              'I спряжение (~1/3 глаголов): ja -ę, ty -esz, on/ona/Pan/Pani -e, my -my, wy -cie, oni/Państwo -ją (-ą) — сюда входят и глаголы на -ować (pracuję, pracujesz). II спряжение (~1/3 глаголов): ja -ę, ty -isz/-ysz, on/ona -i/-y, my -my, wy -cie, oni -ją (-ą) (mówię, mówisz, mówi; robię, robisz). III спряжение (~1/3 глаголов): ja -m, ty -asz, on/ona -a, my -my, wy -cie, oni -ją (mieszkam, czytam, czekam). IV спряжение (всего 7 глаголов! 6 из 7 заканчиваются на -umieć + 7-й глагол śmieć «сметь»): ja -m, ty -esz, on/ona -e, my -my, wy -cie, oni -ją (rozumiem, rozumiesz, rozumie, rozumiemy, rozumiecie, rozumieją; umiem; śmiem). ОБЩАЯ ЗАКОНОМЕРНОСТЬ: в ty всегда на конце -sz; в 3-м лице ед. ч. (on/ona/Pan/Pani) всегда гласная -a, -e, -i, -y БЕЗ русской буквы «т» на конце; в my всегда -my; в wy всегда -cie; в 3-м лице мн. ч. всегда -ą!',
+            wrongExample: 'On mówit po polsku. Ja rozumię. Oni rozumią.',
+            correctExample: 'On mówi po polsku. Dobrze rozumiem. Państwo wszystko rozumieją i umieją.',
+            translationRu: 'Он говорит по-польски. Я хорошо понимаю. Вы (группа) всё понимаете и умеете.',
           },
           {
-            ruleTitle: '2. Глаголы на -ować: суффикс -owa- превращается в -uj-!',
+            ruleTitle: '2. Глаголы на -ować (I спряжение): суффикс -owa- превращается в -uj-!',
             explanationRu:
               'В Польше десятки важнейших бытовых глаголов оканчиваются на -ować: pracować (работать), kupować (покупать), dziękować (благодарить), potrzebować (нуждаться), meldować się (прописываться). В настоящем времени -ować заменяется на -uję, -ujesz, -uje, -ujemy, -ujecie, -ują.',
             wrongExample: 'Ja pracowam w IT. Gdzie Pan pracowa?',
@@ -57,16 +57,31 @@ export const MODULE_A1_01: CourseModule = {
             correctExample: 'Mam dobry zawód i wysoką pensję, a dziadek ma emeryturę.',
             translationRu: 'У меня хорошая профессия и высокая зарплата, а у дедушки — пенсия.',
           },
+          {
+            ruleTitle: '4. Неправильные глаголы (~40 глаголов): być и 13 глаголов на -wiedzieć',
+            explanationRu:
+              'К неправильным относятся около 40 глаголов (być → jestem, jesteś, jest, jesteśmy, jesteście, są; jeść → jem, jesz, je, jemy, jecie, jedzą), причём 13 из них заканчиваются на -wiedzieć! Глагол wiedzieć (знать информацию/факт: wiem, że...) в ед. ч. и 1–2 л. мн. ч. теряет слог -dz-: ja wiem, ty wiesz, on/ona/Pan/Pani wie, my wiemy, wy wiecie, но в 3 л. мн. ч. основа возвращается — oni/one/Państwo wiedzą (не путайте с IV спряжением rozumieć → rozumieją!). Точно так же в будущем времени спрягаются все приставочные глаголы совершенного вида на -wiedzieć: powiedzieć (сказать → powiem, powiedzą), odpowiedzieć (ответить → odpowiem), opowiedzieć (рассказать), podpowiedzieć (подсказать), dowiedzieć się (узнать), wypowiedzieć (высказать мнение / расторгнуть договор: wypowiedzieć umowę). А чтобы образовать повелительное наклонение (Tryb rozkazujący), достаточно убрать букву -ą у формы 3 л. мн. ч.: wiedzą → wiedz! (знай!), powiedzą → powiedz! (скажи!), odpowiedzą → odpowiedz! (ответь!).',
+            wrongExample: 'Ja wiedzię. Oni wieją (это «они дуют» от wiać!). Powiedź mi!',
+            correctExample: 'O ile wiem, oni już wszystko wiedzą. Powiedz mi prawdę i odpowiedz na pytanie!',
+            translationRu: 'Насколько я знаю, они уже всё знают. Скажи мне правду и ответь на вопрос!',
+          },
         ],
         table: {
-          headers: ['Лицо', 'CZYTAĆ (-am/-asz)', 'PRACOWAĆ (-uję/-ujesz)', 'ROZUMIEĆ (-em/-esz)'],
+          headers: [
+            'Лицо',
+            'I спр. (~1/3): -ę / -esz',
+            'II спр. (~1/3): -ę / -isz(-ysz)',
+            'III спр. (~1/3): -m / -asz',
+            'IV спр. (7 гл.): -m / -esz',
+            'Неправ. (~40): być / -wiedzieć',
+          ],
           rows: [
-            ['1 л. (ja)', 'czytam', 'pracuję', 'rozumiem'],
-            ['2 л. (ty)', 'czytasz', 'pracujesz', 'rozumiesz'],
-            ['3 л. (on/ona / Pan/Pani)', 'czyta', 'pracuje', 'rozumie'],
-            ['1 л. мн. (my)', 'czytamy', 'pracujemy', 'rozumiemy'],
-            ['2 л. мн. (wy)', 'czytacie', 'pracujecie', 'rozumiecie'],
-            ['3 л. мн. (oni/one / Państwo)', 'czytają', 'pracują', 'rozumieją'],
+            ['1 л. (ja)', '-ę (pracuję)', '-ę (mówię)', '-m (czytam)', '-m (rozumiem)', 'jestem / wiem (-m)'],
+            ['2 л. (ty)', '-esz (pracujesz)', '-isz/-ysz (mówisz)', '-asz (czytasz)', '-esz (rozumiesz)', 'jesteś / wiesz (-esz/-asz)'],
+            ['3 л. (on/ona/Pan/Pani)', '-e (pracuje)', '-i/-y (mówi)', '-a (czyta)', '-e (rozumie)', 'jest / wie (-e/-a)'],
+            ['1 л. мн. (my)', '-my (pracujemy)', '-my (mówimy)', '-my (czytamy)', '-my (rozumiemy)', 'jesteśmy / wiemy (-my)'],
+            ['2 л. мн. (wy)', '-cie (pracujecie)', '-cie (mówicie)', '-cie (czytacie)', '-cie (rozumiecie)', 'jesteście / wiecie (-cie)'],
+            ['3 л. мн. (oni/one/Państwo)', '-ją (pracują)', '-ją (mówią)', '-ją (czytają)', '-ją (rozumieją)', 'są / wiedzą (-ją)'],
           ],
         },
       },
@@ -167,6 +182,260 @@ export const MODULE_A1_01: CourseModule = {
           tokens: ['Gdzie', 'Pan', 'pracuje', 'i', 'co', 'Pan', 'kupuje?', 'pracujesz', 'pracowa'],
           grammarTag: 'Polite Questions with -ować verbs',
           explanationRu: 'С формой Pan всегда используется 3-е лицо ед. ч. на -uje: Gdzie Pan pracuje i co Pan kupuje?',
+        },
+        {
+          id: 'ex-a1-01-1-5',
+          type: 'cloze_input',
+          skill: 'grammar',
+          difficulty: 2,
+          promptRu:
+            'Вставьте правильные формы глагола wiedzieć (знать: ja wiem, on wie, oni wiedzą) и повелительную форму глагола powiedzieć (сказать: powiedzą минус -ą → powiedz!):',
+          sentenceTemplate: 'O ile (ja) {{0}}, sąsiedzi jeszcze nic nie {{1}}. Proszę, {{2}} mi prawdę!',
+          blanks: [
+            {
+              acceptedAnswers: ['wiem'],
+              baseWordHint: 'wiedzieć (для ja — насколько я знаю)',
+            },
+            {
+              acceptedAnswers: ['wiedzą'],
+              baseWordHint: 'wiedzieć (для oni — они знают)',
+            },
+            {
+              acceptedAnswers: ['powiedz'],
+              baseWordHint: 'powiedzieć (повелительное: скажи!)',
+            },
+          ],
+          grammarTag: 'Verb: wiedzieć (wiem, wiedzą) & Tryb rozkazujący (powiedz!)',
+          explanationRu:
+            'В 1 л. ед. ч. — ja wiem (o ile wiem = насколько я знаю), в 3 л. мн. ч. — oni wiedzą, а повелительное наклонение образуется отбрасыванием -ą от 3 л. мн. ч.: powiedzą → powiedz!',
+          interferenceChecks: [
+            {
+              patternRegex: 'wiej[aą]',
+              tag: 'ERR_VERB_GOV',
+              feedbackRu:
+                'Осторожно! В 3-м лице мн. ч. от wiedzieć возвращается суффикс -dz-: oni wiedzą (а wieją — это «дуют» от глагола wiać!).',
+            },
+          ],
+        },
+        {
+          id: 'ex-a1-01-1-6',
+          type: 'matching_pairs',
+          skill: 'grammar',
+          difficulty: 1,
+          promptRu:
+            'Классификатор 13 500 глаголов: соедините каждую группу польских глаголов с её типом спряжения и характерными окончаниями (ja / ty):',
+          leftColumnLabel: 'Глаголы-представители',
+          rightColumnLabel: 'Тип спряжения и окончания (ja / ty)',
+          grammarTag: 'System 4 koniugacji (I, II, III, IV + nieregularne)',
+          explanationRu:
+            'I спр. (-ę / -esz), II спр. (-ę / -isz, -ysz), III спр. (-m / -asz), IV спр. (7 глаголов на -umieć + śmieć: -m / -esz), Неправильные (~40 гл., вкл. 13 на -wiedzieć и być).',
+          pairs: [
+            {
+              id: 'p-k1',
+              leftText: 'pracować, pisać, brać (~1/3 глаголов)',
+              rightText: 'I спряжение: ja -ę, ty -esz, on -e',
+            },
+            {
+              id: 'p-k2',
+              leftText: 'mówić, robić, słyszeć (~1/3 глаголов)',
+              rightText: 'II спряжение: ja -ę, ty -isz/-ysz, on -i/-y',
+            },
+            {
+              id: 'p-k3',
+              leftText: 'mieszkać, czytać, czekać (~1/3 глаголов)',
+              rightText: 'III спряжение: ja -m, ty -asz, on -a',
+            },
+            {
+              id: 'p-k4',
+              leftText: 'umieć, rozumieć, śmieć (всего 7 глаголов!)',
+              rightText: 'IV спряжение: ja -m, ty -esz, oni -eją',
+            },
+            {
+              id: 'p-k5',
+              leftText: 'być, wiedzieć, powiedzieć (~40 глаголов)',
+              rightText: 'Неправильные: jestem/wiem, są/wiedzą',
+            },
+          ],
+        },
+        {
+          id: 'ex-a1-01-1-7',
+          type: 'conjugation_matrix',
+          skill: 'grammar',
+          difficulty: 2,
+          promptRu:
+            'Заполните матрицу спряжения для глагола II спряжения MÓWIĆ (говорить). Помните: в 3-м лице ед. ч. на конце гласная -i БЕЗ русской буквы «т»!',
+          verbInfinitivePl: 'MÓWIĆ',
+          verbTranslationRu: 'говорить',
+          conjugationGroup: 'II спряжение (-ę / -isz, -i)',
+          grammarTag: 'Koniugacja II: mówić (6 osób)',
+          explanationRu:
+            'ja mówię, ty mówisz (всегда -sz), on/ona/Pan/Pani mówi (гласная -i без «-т»!), my mówimy (-my), wy mówicie (-cie), oni/one/Państwo mówią (-ą).',
+          cells: [
+            {
+              personLabel: '1 л. ед. ч. (ja)',
+              acceptedAnswers: ['mówię'],
+              endingHint: 'окончание -ę',
+            },
+            {
+              personLabel: '2 л. ед. ч. (ty)',
+              acceptedAnswers: ['mówisz'],
+              endingHint: 'окончание -isz',
+            },
+            {
+              personLabel: '3 л. ед. ч. (on / ona / Pan / Pani)',
+              acceptedAnswers: ['mówi'],
+              endingHint: 'гласная -i (без «т»!)',
+            },
+            {
+              personLabel: '1 л. мн. ч. (my)',
+              prefilledValue: 'mówimy',
+              endingHint: 'окончание -my',
+            },
+            {
+              personLabel: '2 л. мн. ч. (wy)',
+              acceptedAnswers: ['mówicie'],
+              endingHint: 'окончание -cie',
+            },
+            {
+              personLabel: '3 л. мн. ч. (oni / one / Państwo)',
+              acceptedAnswers: ['mówią'],
+              endingHint: 'окончание -ą',
+            },
+          ],
+          interferenceChecks: [
+            {
+              patternRegex: 'm[oó]wit$',
+              tag: 'ERR_VERB_GOV',
+              feedbackRu:
+                'Русская калька! В русском языке в 3-м лице на конце всегда «-т» (говорит), а в польском — только чистая гласная: on/ona/Pan/Pani mówi!',
+            },
+          ],
+        },
+        {
+          id: 'ex-a1-01-1-8',
+          type: 'conjugation_matrix',
+          skill: 'grammar',
+          difficulty: 2,
+          promptRu:
+            'Заполните матрицу для IV спряжения (всего 7 глаголов в польском языке: 6 на -umieć + śmieć) на примере глагола UMIEĆ (уметь):',
+          verbInfinitivePl: 'UMIEĆ',
+          verbTranslationRu: 'уметь',
+          conjugationGroup: 'IV спряжение (7 глаголов: -m / -esz / -eją)',
+          grammarTag: 'Koniugacja IV: umieć (7 czasowników)',
+          explanationRu:
+            'Глаголы IV спряжения (umieć, rozumieć, zrozumieć, porozumieć się..., śmieć): ja umiem, ty umiesz, on/ona umie, my umiemy, wy umiecie, oni/Państwo umieją.',
+          cells: [
+            {
+              personLabel: '1 л. ед. ч. (ja)',
+              acceptedAnswers: ['umiem'],
+              endingHint: 'окончание -m',
+            },
+            {
+              personLabel: '2 л. ед. ч. (ty)',
+              acceptedAnswers: ['umiesz'],
+              endingHint: 'окончание -esz',
+            },
+            {
+              personLabel: '3 л. ед. ч. (on / ona / Pan / Pani)',
+              prefilledValue: 'umie',
+              endingHint: 'гласная -e',
+            },
+            {
+              personLabel: '1 л. мн. ч. (my)',
+              acceptedAnswers: ['umiemy'],
+              endingHint: 'окончание -my',
+            },
+            {
+              personLabel: '2 л. мн. ч. (wy)',
+              prefilledValue: 'umiecie',
+              endingHint: 'окончание -cie',
+            },
+            {
+              personLabel: '3 л. мн. ч. (oni / one / Państwo)',
+              acceptedAnswers: ['umieją'],
+              endingHint: 'окончание -eją',
+            },
+          ],
+          interferenceChecks: [
+            {
+              patternRegex: '^umi[eęą]$',
+              tag: 'ERR_VERB_GOV',
+              feedbackRu:
+                'В IV спряжении (umieć, rozumieć, śmieć) в 1-м лице окончание -m (ja umiem), а в 3-м лице мн. ч. — -eją (oni umieją)!',
+            },
+          ],
+        },
+        {
+          id: 'ex-a1-01-1-9',
+          type: 'error_detector',
+          skill: 'grammar',
+          difficulty: 2,
+          promptRu:
+            'Охотник за кальками: найдите в предложении глагол с типичной русско-белорусской ошибкой (лишней буквой на конце в 3-м лице ед. ч.) и исправьте его:',
+          words: ['Mój', 'kolega', 'z', 'Mińska', 'bardzo', 'dobrze', 'mówit', 'po', 'polsku.'],
+          errorWordIndex: 6,
+          acceptedCorrections: ['mówi'],
+          errorHintRu:
+            'Посмотрите на сказуемое: в русском языке в 3-м лице ед. ч. все глаголы оканчиваются на «-т» (говорит), а в польском — только на гласную (-a, -e, -i, -y)!',
+          grammarTag: '3. osoba lp.: brak rosyjskiego -t на конце',
+          explanationRu:
+            'В 3-м лице ед. ч. (on, ona, ono, pan, pani) польские глаголы всегда заканчиваются на гласную (-a, -e, -i, -y) без буквы «т»: on mówi, czyta, pracuje, rozumie.',
+        },
+        {
+          id: 'ex-a1-01-1-10',
+          type: 'error_detector',
+          skill: 'grammar',
+          difficulty: 3,
+          promptRu:
+            'Найдите ошибку в форме глагола IV спряжения (rozumieć) в 3-м лице множественного числа и введите правильную форму:',
+          words: ['Państwo', 'już', 'wszystko', 'dobrze', 'rozumią', 'i', 'umieją', 'pisać.'],
+          errorWordIndex: 4,
+          acceptedCorrections: ['rozumieją'],
+          errorHintRu:
+            'Глаголы IV спряжения на -umieć (rozumieć, umieć) в 3-м лице мн. ч. сохраняют -ej- перед -ą!',
+          grammarTag: 'Koniugacja IV: oni/Państwo rozumieją',
+          explanationRu:
+            'Глагол rozumieć относится к IV спряжению: ja rozumiem, ty rozumiesz, on rozumie, oni/Państwo rozumieją (форма «rozumią» — частая разговорная ошибка).',
+        },
+        {
+          id: 'ex-a1-01-1-11',
+          type: 'matching_pairs',
+          skill: 'grammar',
+          difficulty: 1,
+          promptRu:
+            'Универсальный код окончаний: сопоставьте каждое грамматическое лицо с общим правилом, которое действует для ВСЕХ польских спряжений:',
+          leftColumnLabel: 'Лицо / Местоимение',
+          rightColumnLabel: 'Универсальное окончание во всех спряжениях',
+          grammarTag: 'Uniwersalne końcówki osobowe',
+          explanationRu:
+            'Во всех спряжениях: ty → -sz; on/ona/Pan/Pani → гласная -a, -e, -i, -y (без «т»); my → -my; wy → -cie; oni/one/Państwo → -ą (-ją).',
+          pairs: [
+            {
+              id: 'u-ty',
+              leftText: '2 л. ед. ч. (ty)',
+              rightText: 'Всегда заканчивается на -sz (кроме jesteś)',
+            },
+            {
+              id: 'u-on',
+              leftText: '3 л. ед. ч. (on, ona, ono, pan, pani)',
+              rightText: 'Гласная -a, -e, -i, -y (без русской буквы «т»!)',
+            },
+            {
+              id: 'u-my',
+              leftText: '1 л. мн. ч. (my)',
+              rightText: 'У всех глаголов окончание -my',
+            },
+            {
+              id: 'u-wy',
+              leftText: '2 л. мн. ч. (wy)',
+              rightText: 'У всех глаголов окончание -cie',
+            },
+            {
+              id: 'u-oni',
+              leftText: '3 л. мн. ч. (oni, one, panowie, panie, państwo)',
+              rightText: 'Всегда носовая буква -ą на конце (-ją / -ą)',
+            },
+          ],
         },
       ],
     },
@@ -335,6 +604,57 @@ export const MODULE_A1_01: CourseModule = {
               feedbackRu: 'К мужчине на «Вы» обращаемся через Pan + jest: Kim Pan jest z zawodu?',
             },
           ],
+        },
+        {
+          id: 'ex-a1-01-2-5',
+          type: 'matching_pairs',
+          skill: 'grammar',
+          difficulty: 2,
+          promptRu:
+            'Соедините профессию/национальность в Именительном падеже (To jest...) с правильной формой Творительного падежа (Jestem...):',
+          leftColumnLabel: 'Mianownik (To jest...)',
+          rightColumnLabel: 'Narzędnik (On / Ona jest...)',
+          grammarTag: 'Narzędnik: dopasowanie końcówek (-em, -iem, -ą)',
+          explanationRu:
+            'Мужской род: -em (-iem после k/g), мужской род на -a: -ą (прил. -ym/-im!), женский род: обе части на -ą.',
+          pairs: [
+            {
+              id: 'narz-1',
+              leftText: 'dobry lekarz (м.р. согласный)',
+              rightText: 'dobrym lekarzem (-ym + -em)',
+            },
+            {
+              id: 'narz-2',
+              leftText: 'wysoki Polak (м.р. на -k/-g)',
+              rightText: 'wysokim Polakiem (-im + -iem)',
+            },
+            {
+              id: 'narz-3',
+              leftText: 'nowy kierowca (м.р. на -a!)',
+              rightText: 'nowym kierowcą (-ym + -ą!)',
+            },
+            {
+              id: 'narz-4',
+              leftText: 'młoda Białorusinka (ж.р.)',
+              rightText: 'młodą Białorusinką (-ą + -ą)',
+            },
+          ],
+        },
+        {
+          id: 'ex-a1-01-2-6',
+          type: 'error_detector',
+          skill: 'grammar',
+          difficulty: 2,
+          promptRu:
+            'Найдите ошибку в окончании слова мужского рода на -a (programista) в Творительном падеже и исправьте её:',
+          words: ['Mój', 'brat', 'mieszka', 'w', 'Krakowie', 'i', 'jest', 'dobrym', 'programistem.'],
+          errorWordIndex: 8,
+          acceptedCorrections: ['programistą.', 'programistą'],
+          errorHintRu:
+            'Существительные мужского рода на -a (programista, kierowca, dentysta, kolega) в единственном числе склоняются как женские!',
+          grammarTag: 'Pułapka: rzeczowniki męskie na -a w Narzędniku',
+          explanationRu:
+            'Прилагательное при слове programista остаётся мужским (dobrym), но само существительное на -a в Narzędnik получает окончание -ą: dobrym programistą!',
         },
       ],
     },
@@ -572,6 +892,76 @@ export const MODULE_A1_01: CourseModule = {
               feedbackRu: 'После глагола być (Jest Pan...) обязательно используется Narzędnik: naszym nowym sąsiadem!',
             },
           ],
+        },
+        {
+          id: 'ex-a1-01-3-5',
+          type: 'conjugation_matrix',
+          skill: 'grammar',
+          difficulty: 2,
+          promptRu:
+            'Заполните матрицу спряжения для неправильного глагола WIEDZIEĆ (знать — один из 13 глаголов на -wiedzieć):',
+          verbInfinitivePl: 'WIEDZIEĆ',
+          verbTranslationRu: 'знать (информацию / факт)',
+          conjugationGroup: 'Неправильный глагол (семья 13 глаголов на -wiedzieć)',
+          grammarTag: 'Czasownik nieregularny: wiedzieć (6 osób)',
+          explanationRu:
+            'ja wiem, ty wiesz, on/ona/Pan/Pani wie, my wiemy, wy wiecie, но в 3 л. мн. ч. возвращается -dz-: oni/one/Państwo wiedzą!',
+          cells: [
+            {
+              personLabel: '1 л. ед. ч. (ja)',
+              acceptedAnswers: ['wiem'],
+              endingHint: 'окончание -m',
+            },
+            {
+              personLabel: '2 л. ед. ч. (ty)',
+              acceptedAnswers: ['wiesz'],
+              endingHint: 'окончание -esz',
+            },
+            {
+              personLabel: '3 л. ед. ч. (on / ona / Pan / Pani)',
+              acceptedAnswers: ['wie'],
+              endingHint: 'гласная -e (без «т»!)',
+            },
+            {
+              personLabel: '1 л. мн. ч. (my)',
+              prefilledValue: 'wiemy',
+              endingHint: 'окончание -my',
+            },
+            {
+              personLabel: '2 л. мн. ч. (wy)',
+              prefilledValue: 'wiecie',
+              endingHint: 'окончание -cie',
+            },
+            {
+              personLabel: '3 л. мн. ч. (oni / one / Państwo)',
+              acceptedAnswers: ['wiedzą'],
+              endingHint: 'возврат -dz- + -ą!',
+            },
+          ],
+          interferenceChecks: [
+            {
+              patternRegex: 'wiej[aą]',
+              tag: 'ERR_VERB_GOV',
+              feedbackRu:
+                'Осторожно: wieją — это «они дуют» (от wiać)! От глагола wiedzieć 3-е лицо мн. ч. — wiedzą.',
+            },
+          ],
+        },
+        {
+          id: 'ex-a1-01-3-6',
+          type: 'error_detector',
+          skill: 'grammar',
+          difficulty: 2,
+          promptRu:
+            'Найдите ошибку в спряжении глагола на -ować (pracować) и введите правильную форму:',
+          words: ['My', 'od', 'dwóch', 'lat', 'pracowamy', 'w', 'polskiej', 'firmie', 'IT.'],
+          errorWordIndex: 4,
+          acceptedCorrections: ['pracujemy'],
+          errorHintRu:
+            'Вспомните, во что превращается суффикс -owa- у глаголов I спряжения на -ować в настоящем времени!',
+          grammarTag: 'Koniugacja I (-ować -> -uj-): my pracujemy',
+          explanationRu:
+            'У глаголов на -ować суффикс -owa- в настоящем времени всегда меняется на -uj-: ja pracuję, ty pracujesz, on pracuje, my pracujemy.',
         },
       ],
     },
@@ -1088,6 +1478,14 @@ export const MODULE_A1_01: CourseModule = {
       correctPl: 'Śpię na kanapie (диване), na podłodze leży dywan (ковёр). Mam dobry zawód (профессию) i pensję (зарплату).',
       explanationRu:
         'Четыре опасных ложных друга уровня A1: zawód = профессия, pensja = зарплата, dywan = ковёр, kanapa = диван.',
+    },
+    {
+      tag: 'ERR_VERB_GOV',
+      title: 'Ловушка №5: Спряжение wiedzieć (oni wiedzą vs oni rozumieją) и императив powiedz!',
+      wrongPl: 'Oni wszystko wieją. Powiedź mi, o czym oni mówią!',
+      correctPl: 'O ile wiem, oni wszystko wiedzą i dobrze rozumieją. Powiedz mi i odpowiedz na pytanie!',
+      explanationRu:
+        'У глагола rozumieć в 3 л. мн. ч. форма rozumieją, а у глагола wiedzieć (и всех приставочных на -wiedzieć) — форма на -dzą: oni wiedzą, powiedzą, odpowiedzą. Убрав букву -ą с конца, получаем повелительное наклонение: wiedz! powiedz! odpowiedz! opowiedz! dowiedz się!',
     },
   ],
 };

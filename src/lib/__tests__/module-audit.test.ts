@@ -230,6 +230,76 @@ describe.each(ALL_MODULES)(
           }
         }
 
+        if (ex.type === 'matching_pairs') {
+          expect(ex.pairs.length).toBeGreaterThanOrEqual(3);
+          const pairIds = new Set(ex.pairs.map((p) => p.id));
+          expect(
+            pairIds.size,
+            `В упражнении ${ex.id} (matching_pairs) есть дублирующиеся ID пар`
+          ).toBe(ex.pairs.length);
+
+          const leftTexts = new Set(ex.pairs.map((p) => normalizeText(p.leftText)));
+          const rightTexts = new Set(ex.pairs.map((p) => normalizeText(p.rightText)));
+          expect(
+            leftTexts.size,
+            `В упражнении ${ex.id} (matching_pairs) дублируются элементы левой колонки`
+          ).toBe(ex.pairs.length);
+          expect(
+            rightTexts.size,
+            `В упражнении ${ex.id} (matching_pairs) дублируются элементы правой колонки`
+          ).toBe(ex.pairs.length);
+        }
+
+        if (ex.type === 'conjugation_matrix') {
+          expect(ex.cells.length).toBe(6);
+          const editableCells = ex.cells.filter((c) => !c.prefilledValue);
+          expect(
+            editableCells.length,
+            `В упражнении ${ex.id} (conjugation_matrix) должна быть хотя бы 1 редактируемая ячейка`
+          ).toBeGreaterThan(0);
+
+          for (const cell of editableCells) {
+            expect(
+              cell.acceptedAnswers && cell.acceptedAnswers.length > 0,
+              `В упражнении ${ex.id} для лица "${cell.personLabel}" не заданы acceptedAnswers`
+            ).toBe(true);
+
+            for (const ans of cell.acceptedAnswers ?? []) {
+              const res = validatePolishAnswer(
+                ans,
+                cell.acceptedAnswers ?? [],
+                ex.interferenceChecks
+              );
+              expect(
+                res.isCorrect,
+                `Эталонная форма "${ans}" в матрице ${ex.id} (${cell.personLabel}) не проходит валидацию`
+              ).toBe(true);
+              expect(res.isDiacriticWarning).toBe(false);
+            }
+          }
+        }
+
+        if (ex.type === 'error_detector') {
+          expect(ex.errorWordIndex).toBeGreaterThanOrEqual(0);
+          expect(
+            ex.errorWordIndex,
+            `В упражнении ${ex.id} (error_detector) errorWordIndex выходит за границы массива words`
+          ).toBeLessThan(ex.words.length);
+
+          for (const corr of ex.acceptedCorrections) {
+            const res = validatePolishAnswer(
+              corr,
+              ex.acceptedCorrections,
+              ex.interferenceChecks
+            );
+            expect(
+              res.isCorrect,
+              `Эталонное исправление "${corr}" в ${ex.id} (error_detector) не проходит валидацию`
+            ).toBe(true);
+            expect(res.isDiacriticWarning).toBe(false);
+          }
+        }
+
         // Проверяем корректность RegEx в interferenceChecks (отсутствие ложных срабатываний на правильных ответах)
         if (ex.interferenceChecks) {
           for (const rule of ex.interferenceChecks) {

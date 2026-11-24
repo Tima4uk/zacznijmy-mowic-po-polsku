@@ -36,12 +36,12 @@ export const MODULE_A1_02: CourseModule = {
           'Когда мы покупаем продукты в Biedronka или пекарне («Poproszę...», «Kupuję...»), прямые дополнения ставятся в Винительный падеж (Biernik — Kogo? Co?), а сумма называется по чёткому правилу согласования числительных.',
         keyRules: [
           {
-            ruleTitle: '1. Правило злотых и тысяч: 1 złoty • 2, 3, 4 złote • 5–20 złotych',
+            ruleTitle: '1. Правило „два, три, четыре” и главная ловушка чисел 21, 31, 101, 121!',
             explanationRu:
-              'Слово złoty изменяется как прилагательное мужского рода: 1 złoty; после цифр 2, 3, 4 (кроме 12, 13, 14!) используется форма złote (dwa złote, dwadzieścia cztery złote); после 0, 5–20 и десятков — форма Родительного падежа мн.ч. złotych (pięć złotych, dwanaście złotych, sto złotych). Точно так же ведёт себя слово тысяча: 1 tysiąc, 2–4 tysiące, 5–20 tysięcy.',
-            wrongExample: 'Dwa złotych / Pięć złote / Trzy tysięcy',
-            correctExample: 'Jeden złoty, dwa złote, pięć złotych, trzy tysiące złotych.',
-            translationRu: 'Один злотый, два злотых, пять злотых, три тысячи злотых.',
+              'В русском языке после составных чисел на «один» существительное стоит в единственном числе (21 злотый, 31 куртка, 51 окно). В польском языке единственное число употребляется ТОЛЬКО с числом 1 (jeden złoty, jedna kurtka, jedno okno)! Начиная с 21 и до бесконечности: 1) если число оканчивается на 2, 3, 4 (кроме 12, 13, 14!) — используется форма Именительного мн.ч. «2–4» (dwa, trzy, cztery złote / kurtki / okna; 22 = dwadzieścia dwa złote, 102 = sto dwa złote); 2) если на конце стоит 5, 6, 7, 8, 9, 0 или 1 (включая 11–14, 21, 31, 101, 121!) — слово jeden НЕ меняется по родам, а существительное обязательно ставится в Родительный падеж мн.ч. «5–21»: dwadzieścia jeden złotych (21 зл.), sto jeden złotych (101 зл.), sto dwadzieścia jeden złotych (121 зл.), dwadzieścia jeden kurtek (21 куртка), pięćdziesiąt jeden okien (51 окно).',
+            wrongExample: 'Dwadzieścia jeden złoty / Dwadzieścia jedna kurtka / Sto jeden złoty',
+            correctExample: 'Jeden złoty, dwa złote, dwadzieścia jeden złotych, sto dwa złote, dwadzieścia jeden kurtek.',
+            translationRu: 'Один злотый, два злотых, двадцать один злотый, сто два злотых, двадцать одна куртка.',
           },
           {
             ruleTitle: '2. Орфографические ловушки числительных 11–900',
@@ -59,15 +59,23 @@ export const MODULE_A1_02: CourseModule = {
             correctExample: 'Poproszę czarną kawę, świeżą bułkę i ten żytni chleb.',
             translationRu: 'Пожалуйста, чёрный кофе, свежую булочку и этот ржаной хлеб.',
           },
+          {
+            ruleTitle: '4. Правило „Десять Е” во множественном числе (dwa tygodnie, trzy klucze) и исключения (-i/-y)',
+            explanationRu:
+              'После числительных 2, 3, 4 (и во множественном числе вообще) женско-вещные существительные с основой на мягкие и отвердевшие согласные (-c/-ca, -i/-ia, -j/-ja, -l/-la, -ż, -cz, -rz, -sz, -ć, -ń, -ś, -ź и группа с беглым -e-) получают окончание -e (-ie): miesiąc → dwa miesiące, ulica → dwie ulice, kawiarnia → dwie kawiarnie, pokój → trzy pokoje, stacja → dwie stacje, hotel → dwa hotele, klucz → dwa klucze, talerz → cztery talerze, kosz → dwa kosze, tydzień → dwa tygodnie, pieniądz → pieniądze, ręka → dwie ręce (но со счётом дней всегда dni: dwa dni!). Исключения женского рода на согласную получают -i или -y: rzecz → rzeczy (вещи), myśl → myśli (мысли), część → części (части), odpowiedź → odpowiedzi (ответы), kość → kości.',
+            wrongExample: 'Dwa tydzień / Trzy kluczy / Dwie ulicy / Te rzecze',
+            correctExample: 'Dwa tygodnie, trzy dni, cztery miesiące, dwa klucze, dwie ulice, ważne rzeczy i myśli.',
+            translationRu: 'Две недели, три дня, четыре месяца, два ключа, две улицы, важные вещи и мысли.',
+          },
         ],
         table: {
-          headers: ['Число', 'Количественное (Liczebnik główny)', 'Со словом złoty', 'Со словом tysiąc'],
+          headers: ['Диапазон чисел', 'złoty (м.р.)', 'kurtka / książka (ж.р.)', 'okno (ср.р.)'],
           rows: [
-            ['1', 'jeden', 'jeden złoty', 'jeden tysiąc'],
-            ['2, 3, 4', 'dwa, trzy, cztery', 'dwa / trzy / cztery złote', 'dwa / trzy / cztery tysiące'],
-            ['5 – 20', 'pięć, dwanaście, piętnaście, dwadzieścia', 'pięć / dwanaście złotych', 'pięć / dwanaście tysięcy'],
-            ['22, 23, 24', 'dwadzieścia dwa / trzy / cztery', 'dwadzieścia dwa złote', 'dwadzieścia dwa tysiące'],
-            ['40, 50, 80, 100', 'czterdzieści, pięćdziesiąt, osiemdziesiąt, sto', 'osiemdziesiąt złotych', 'sto tysięcy'],
+            ['1 (только ед.ч.!)', 'jeden złoty', 'jedna kurtka / książka', 'jedno okno'],
+            ['2, 3, 4 (И.п. мн.ч.)', 'dwa, trzy, cztery złote', 'dwie, trzy, cztery kurtki / książki', 'dwa, trzy, cztery okna'],
+            ['5 – 21 (Р.п. мн.ч., вкл. 11–14 и 21!)', 'pięć ... dwadzieścia jeden złotych', 'pięć ... dwadzieścia jeden kurtek / książek', 'pięć ... dwadzieścia jeden okien'],
+            ['22–24, 32–34, 102–104 (на 2, 3, 4)', 'dwadzieścia dwa / sto dwa złote', 'dwadzieścia dwie kurtki / książki', 'dwadzieścia dwa okna'],
+            ['25–31, 100, 101, 121 (на 5–9, 0, 1)', 'trzydzieści jeden / sto jeden złotych', 'trzydzieści jeden kurtek / książek', 'pięćdziesiąt jeden okien'],
           ],
         },
       },
@@ -175,6 +183,111 @@ export const MODULE_A1_02: CourseModule = {
           grammarTag: 'Biernik + 2-4 złote',
           explanationRu:
             'Неодушевлённый мужской род в Biernik не меняется (świeży chleb), женский род меняет окончания на -ą/-ę (jedną bułkę), а после czterech/cztery используется форма złote.',
+        },
+        {
+          id: 'ex-a1-02-1-5',
+          type: 'cloze_input',
+          skill: 'grammar',
+          difficulty: 2,
+          promptRu:
+            'Примените правило «2, 3, 4 vs 5–21» для составных чисел 21, 101 и 102 (помните: после 21 и 101 всегда идёт Родительный падеж мн.ч., а после 102 — форма 2–4!):',
+          sentenceTemplate:
+            'Ta książka kosztuje dwadzieścia jeden {{0}} (złoty), w magazynie jest dwadzieścia jeden {{1}} (kurtka), a rachunek wynosi sto dwa {{2}} (złoty).',
+          grammarTag: 'Zasada 2–4 vs 5–21 (21, 101, 102)',
+          explanationRu:
+            'После чисел 21, 31, 101, 121 существительное всегда стоит в Dopełniaczu мн.ч. (dwadzieścia jeden złotych, dwadzieścia jeden kurtek), а после 102 (заканчивается на 2) — в форме «2–4» (sto dwa złote).',
+          blanks: [
+            {
+              acceptedAnswers: ['złotych'],
+              baseWordHint: 'złoty (после 21 — Р.п. мн.ч.)',
+            },
+            {
+              acceptedAnswers: ['kurtek'],
+              baseWordHint: 'kurtka (после 21 — беглое -e-: kurtek)',
+            },
+            {
+              acceptedAnswers: ['złote'],
+              baseWordHint: 'złoty (после 102 — форма 2–4)',
+            },
+          ],
+        },
+        {
+          id: 'ex-a1-02-1-6',
+          type: 'cloze_input',
+          skill: 'grammar',
+          difficulty: 2,
+          promptRu:
+            'Поставьте существительные во множественное число по правилу «Десять Е» и его исключениям (tydzień → tygodnie, klucz → klucze, но исключение ж.р. rzecz → rzeczy):',
+          sentenceTemplate:
+            'Mieszkam tu już dwa {{0}} (tydzień), mam trzy {{1}} (klucz) do mieszkania i pakuję swoje {{2}} (rzecz).',
+          grammarTag: 'Zasada „Dziesięć E” i wyjątki (rzeczy)',
+          explanationRu:
+            'По правилу «10 Е»: tydzień → dwa tygodnie (беглое e), klucz → trzy klucze (-cz → -cze). Но слово женского рода rzecz — исключение и во мн.ч. получает окончание -y: rzeczy!',
+          blanks: [
+            {
+              acceptedAnswers: ['tygodnie'],
+              baseWordHint: 'tydzień (2 недели)',
+            },
+            {
+              acceptedAnswers: ['klucze'],
+              baseWordHint: 'klucz (3 ключа)',
+            },
+            {
+              acceptedAnswers: ['rzeczy'],
+              baseWordHint: 'rzecz (исключение на -y: вещи)',
+            },
+          ],
+        },
+        {
+          id: 'ex-a1-02-1-7',
+          type: 'matching_pairs',
+          skill: 'grammar',
+          difficulty: 2,
+          promptRu:
+            'Сопоставьте числительное с правильной формой существительного по правилу «1 vs 2–4 vs 5–21 (включая 21 и 101!)»:',
+          leftColumnLabel: 'Количество / Число',
+          rightColumnLabel: 'Правильная форма существительного',
+          grammarTag: 'Liczebniki: 1 vs 2–4 vs 5–21 / 101',
+          explanationRu:
+            '1 → Mianownik ед.ч. (złoty, kurtka); 2, 3, 4, 22, 102 → Mianownik мн.ч. (złote, kurtki); 5–21, 25–31, 101 → Dopełniacz мн.ч. (złotych, kurtek).',
+          pairs: [
+            {
+              id: 'num-p1',
+              leftText: 'jeden (1)',
+              rightText: 'złoty / nowa kurtka (И.п. ед.ч.)',
+            },
+            {
+              id: 'num-p2',
+              leftText: 'trzy (3) / dwadzieścia cztery (24)',
+              rightText: 'złote / nowe kurtki (форма 2–4)',
+            },
+            {
+              id: 'num-p3',
+              leftText: 'pięć (5) / dwanaście (12)',
+              rightText: 'złotych / nowych kurtek (Р.п. мн.ч.)',
+            },
+            {
+              id: 'num-p4',
+              leftText: 'dwadzieścia jeden (21) / sto jeden (101)',
+              rightText: 'złotych / zimowych kurtek (всегда Р.п. мн.ч.!)',
+            },
+          ],
+        },
+        {
+          id: 'ex-a1-02-1-8',
+          type: 'error_detector',
+          skill: 'grammar',
+          difficulty: 2,
+          promptRu:
+            'Найдите типичную русско-белорусскую ошибку после числительного «21» (dwadzieścia jeden) и замените слово на правильную форму Родительного падежа мн.ч.:',
+          words: ['Ta', 'ciepła', 'czapka', 'kosztuje', 'dwadzieścia', 'jeden', 'złoty', 'w', 'promocji.'],
+          errorWordIndex: 6,
+          acceptedCorrections: ['złotych'],
+          errorHintRu:
+            'В русском мы говорим «двадцать один злотый», но в польском после 21, 31, 101 ВСЕГДА используется Родительный падеж мн.ч.!',
+          grammarTag: 'Pułapka: dwadzieścia jeden złotych',
+          explanationRu:
+            'В польском языке слово jeden в составных числах (21, 31, 101) не меняет падеж существительного на ед. ч. — всегда нужен Dopełniacz мн.ч.: dwadzieścia jeden złotych!',
         },
       ],
     },
@@ -1025,11 +1138,19 @@ export const MODULE_A1_02: CourseModule = {
     },
     {
       tag: 'ERR_VERB_GOV',
-      title: '1 złoty • 2, 3, 4 złote • 5–20 złotych',
-      wrongPl: 'Płacę cztery złotych / piętnaście złote.',
-      correctPl: 'Płacę cztery złote / piętnaście złotych.',
+      title: '1 złoty • 2–4, 22–24, 102 złote • 5–21, 25–31, 101, 121 złotych (kurtek, okien)',
+      wrongPl: 'Płacę dwadzieścia jeden złoty / Kupiłam dwadzieścia jedną kurtkę i sto jeden złoty.',
+      correctPl: 'Płacę dwadzieścia jeden złotych (sto dwa złote) / W sklepie jest dwadzieścia jeden kurtek i pięćdziesiąt jeden okien.',
       explanationRu:
-        'После 2, 3, 4 (кроме 12, 13, 14) всегда идёт złote (tysiące), а от 5 до 20 и после круглых десятков — złotych (tysięcy).',
+        'В польском языке единственное число используется ТОЛЬКО с числом 1! Во всех составных числах на «jeden» (21, 31, 51, 101, 121) слово jeden не меняется по родам, а существительное всегда ставится в Родительный падеж мн.ч. (złotych, kurtek, książek, okien).',
+    },
+    {
+      tag: 'ERR_FALSE_FRIEND',
+      title: 'Правило „Десять Е” (dwa tygodnie, klucze, talerze) vs исключения (rzeczy, myśli, części)',
+      wrongPl: 'Dwa tydzień, trzy kluczy, cztery dniów, ważne rzecze.',
+      correctPl: 'Dwa tygodnie, trzy klucze, cztery dni, ważne rzeczy, myśli i odpowiedzi.',
+      explanationRu:
+        'Существительные на -c, -ca, -j, -ja, -l, -ż, -cz, -rz, -sz и с беглым -e- (tydzień → tygodnie, pieniądz → pieniądze) во мн.ч. получают -e, а слова женского рода на согласную rzecz, myśl, część, kość, odpowiedź — исключения на -y/-i!',
     },
     {
       tag: 'ERR_FALSE_FRIEND',

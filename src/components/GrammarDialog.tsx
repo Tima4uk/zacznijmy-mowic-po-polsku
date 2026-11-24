@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useId, useRef, useState } from 'react';
-import { X, ShieldAlert, CheckCircle2, Sparkles, HelpCircle, Hash, BookOpen } from 'lucide-react';
+import { X, ShieldAlert, CheckCircle2, Sparkles, HelpCircle, Hash, BookOpen, Layers } from 'lucide-react';
 import { getModuleById } from '@/content/modules';
 import { useAppStore } from '@/store/useAppStore';
 
@@ -11,8 +11,8 @@ interface GrammarDialogProps {
 }
 
 /**
- * Модальное окно справочника грамматики, падежей, вопросительных слов, числительных
- * и «Клиники типичных ошибок белоруса» (Error Clinic).
+ * Модальное окно справочника грамматики, падежей, вопросительных слов, числительных,
+ * множественного числа («Правило 10 Е») и «Клиники типичных ошибок белоруса» (Error Clinic).
  * Использует нативный <dialog closedby="any"> с fallback-обработчиком клика по backdrop.
  */
 export function GrammarDialog({ isOpen, onClose }: GrammarDialogProps) {
@@ -20,9 +20,9 @@ export function GrammarDialog({ isOpen, onClose }: GrammarDialogProps) {
   const activeModule = getModuleById(selectedModuleId);
   const dialogRef = useRef<HTMLDialogElement>(null);
   const titleId = useId();
-  const [cheatTab, setCheatTab] = useState<'verbs_clinic' | 'cases_questions' | 'numerals'>(
-    'verbs_clinic'
-  );
+  const [cheatTab, setCheatTab] = useState<
+    'verbs_clinic' | 'cases_questions' | 'numerals' | 'plural_10e'
+  >('verbs_clinic');
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -127,7 +127,20 @@ export function GrammarDialog({ isOpen, onClose }: GrammarDialogProps) {
             }`}
           >
             <Hash className="h-3.5 w-3.5" aria-hidden="true" />
-            Числительные (0 – 1 000 000, даты и цены)
+            Числительные и правило «2–4 vs 5–21»
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setCheatTab('plural_10e')}
+            className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-bold transition-colors ${
+              cheatTab === 'plural_10e'
+                ? 'bg-red-600 text-white'
+                : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+            }`}
+          >
+            <Layers className="h-3.5 w-3.5" aria-hidden="true" />
+            Мн. число: «10 Е» и исключения
           </button>
         </div>
       </div>
@@ -137,69 +150,248 @@ export function GrammarDialog({ isOpen, onClose }: GrammarDialogProps) {
         {cheatTab === 'verbs_clinic' && (
           <>
             <section className="space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h3 className="text-sm font-semibold tracking-wider text-slate-500 uppercase">
+                  Система 4 спряжений и неправильных глаголов (13 500 глаголов)
+                </h3>
+                <span className="rounded-lg bg-red-50 px-2.5 py-1 text-xs font-bold text-red-700 border border-red-200">
+                  Czas teraźniejszy
+                </span>
+              </div>
+
+              <p className="text-xs sm:text-sm text-slate-700 leading-relaxed">
+                В польском языке около <strong>13 500 глаголов</strong>. Все они делятся на{' '}
+                <strong>4 спряжения</strong> и группу <strong>неправильных глаголов (~40)</strong>. Самые простые —
+                III и IV спряжения, самое сложное — I спряжение. В I, II и III спряжениях примерно по{' '}
+                <strong>4 000+ глаголов (~1/3 в каждом)</strong>, а более 10 глаголов могут спрягаться по двум разным спряжениям.
+              </p>
+
+              <div className="overflow-x-auto rounded-xl border border-slate-200">
+                <table className="w-full text-left text-xs sm:text-sm">
+                  <thead className="bg-slate-900 text-xs font-semibold text-white uppercase">
+                    <tr>
+                      <th className="px-3 py-2.5">Лицо / Местоимение</th>
+                      <th className="px-3 py-2.5">
+                        I спряжение
+                        <span className="block text-[10px] font-normal text-slate-300">
+                          ~1/3 (~4 000+ гл.)
+                        </span>
+                      </th>
+                      <th className="px-3 py-2.5">
+                        II спряжение
+                        <span className="block text-[10px] font-normal text-slate-300">
+                          ~1/3 (~4 000+ гл.)
+                        </span>
+                      </th>
+                      <th className="px-3 py-2.5">
+                        III спряжение
+                        <span className="block text-[10px] font-normal text-slate-300">
+                          ~1/3 (~4 000+ гл.)
+                        </span>
+                      </th>
+                      <th className="px-3 py-2.5">
+                        IV спряжение
+                        <span className="block text-[10px] font-normal text-amber-300">
+                          7 глаголов (-umieć, śmieć)
+                        </span>
+                      </th>
+                      <th className="px-3 py-2.5">
+                        Неправильные
+                        <span className="block text-[10px] font-normal text-rose-300">
+                          ~40 гл. (być, 13 на -wiedzieć)
+                        </span>
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-200">
+                    <tr>
+                      <td className="px-3 py-2 font-bold text-slate-800">ja</td>
+                      <td className="px-3 py-2 font-bold text-red-700">-ę</td>
+                      <td className="px-3 py-2 font-bold text-indigo-700">-ę</td>
+                      <td className="px-3 py-2 font-bold text-emerald-700">-m</td>
+                      <td className="px-3 py-2 font-bold text-amber-800">-m</td>
+                      <td className="px-3 py-2 font-semibold text-slate-900">jestem, -m</td>
+                    </tr>
+                    <tr className="bg-slate-50/70">
+                      <td className="px-3 py-2 font-bold text-slate-800">ty</td>
+                      <td className="px-3 py-2 font-bold text-red-700">-esz</td>
+                      <td className="px-3 py-2 font-bold text-indigo-700">-isz, -ysz</td>
+                      <td className="px-3 py-2 font-bold text-emerald-700">-asz</td>
+                      <td className="px-3 py-2 font-bold text-amber-800">-esz</td>
+                      <td className="px-3 py-2 font-semibold text-slate-900">jesteś, -esz, -asz</td>
+                    </tr>
+                    <tr className="bg-amber-50/60">
+                      <td className="px-3 py-2 font-bold text-amber-950">
+                        on, ona, ono, pan, pani
+                      </td>
+                      <td className="px-3 py-2 font-bold text-red-700">-e</td>
+                      <td className="px-3 py-2 font-bold text-indigo-700">-i, -y</td>
+                      <td className="px-3 py-2 font-bold text-emerald-700">-a</td>
+                      <td className="px-3 py-2 font-bold text-amber-800">-e</td>
+                      <td className="px-3 py-2 font-bold text-slate-900">jest, -e, -a</td>
+                    </tr>
+                    <tr>
+                      <td className="px-3 py-2 font-bold text-slate-800">my</td>
+                      <td className="px-3 py-2 font-semibold text-slate-800">-my</td>
+                      <td className="px-3 py-2 font-semibold text-slate-800">-my</td>
+                      <td className="px-3 py-2 font-semibold text-slate-800">-my</td>
+                      <td className="px-3 py-2 font-semibold text-slate-800">-my</td>
+                      <td className="px-3 py-2 font-semibold text-slate-900">jesteśmy, -my</td>
+                    </tr>
+                    <tr className="bg-slate-50/70">
+                      <td className="px-3 py-2 font-bold text-slate-800">wy</td>
+                      <td className="px-3 py-2 font-semibold text-slate-800">-cie</td>
+                      <td className="px-3 py-2 font-semibold text-slate-800">-cie</td>
+                      <td className="px-3 py-2 font-semibold text-slate-800">-cie</td>
+                      <td className="px-3 py-2 font-semibold text-slate-800">-cie</td>
+                      <td className="px-3 py-2 font-semibold text-slate-900">jesteście, -cie</td>
+                    </tr>
+                    <tr className="bg-amber-50/60">
+                      <td className="px-3 py-2 font-bold text-amber-950">
+                        oni, one, panowie, panie, państwo
+                      </td>
+                      <td className="px-3 py-2 font-bold text-red-700">-ją (-ą)</td>
+                      <td className="px-3 py-2 font-bold text-indigo-700">-ją (-ą)</td>
+                      <td className="px-3 py-2 font-bold text-emerald-700">-ją</td>
+                      <td className="px-3 py-2 font-bold text-amber-800">-ją</td>
+                      <td className="px-3 py-2 font-bold text-slate-900">są, -ją (-dzą)</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 p-3.5 text-emerald-950 space-y-1.5">
+                  <p className="font-bold">🎯 Универсальные закономерности окончаний:</p>
+                  <ul className="list-disc pl-4 space-y-1">
+                    <li>
+                      <strong>2 л. ед. ч. (ty):</strong> все глаголы заканчиваются на <strong>-sz</strong> (кроме <em>jesteś</em>).
+                    </li>
+                    <li>
+                      <strong>3 л. ед. ч. (on, ona, pan, pani):</strong> всегда заканчивается на гласную{' '}
+                      <strong>-a, -e, -i, -y</strong>. В русском языке на конце всегда «т» (<em>читает, говорит</em>), а в польском буквы «т» на конце НЕТ (кроме <em>jest</em>)!
+                    </li>
+                    <li>
+                      <strong>1 л. мн. ч. (my):</strong> у всех глаголов окончание <strong>-my</strong>.
+                    </li>
+                    <li>
+                      <strong>2 л. мн. ч. (wy):</strong> у всех глаголов окончание <strong>-cie</strong>.
+                    </li>
+                    <li>
+                      <strong>3 л. мн. ч. (oni, one, państwo):</strong> все глаголы оканчиваются на носовую{' '}
+                      <strong>-ą</strong> (<strong>-ją / -ą</strong>).
+                    </li>
+                  </ul>
+                </div>
+
+                <div className="rounded-xl border border-amber-200 bg-amber-50/70 p-3.5 text-amber-950 space-y-1.5">
+                  <p className="font-bold">🔍 Особые группы (IV спряжение и неправильные):</p>
+                  <ul className="list-disc pl-4 space-y-1">
+                    <li>
+                      <strong>IV спряжение (всего 7 глаголов!):</strong> 6 из 7 заканчиваются на{' '}
+                      <strong>-umieć</strong> (<em>umieć, rozumieć, zrozumieć, porozumieć się</em> и др.), а 7-й глагол —{' '}
+                      <strong>śmieć</strong> (сметь → <em>śmiem, śmiesz, śmie, śmiemy, śmiecie, śmieją</em>).
+                    </li>
+                    <li>
+                      <strong>Неправильные глаголы (~40):</strong> 13 из них заканчиваются на{' '}
+                      <strong>-wiedzieć</strong> (<em>wiedzieć, powiedzieć, odpowiedzieć...</em>), плюс <em>być, mieć, jeść, dać</em>.
+                    </li>
+                    <li>
+                      <strong>Двойное спряжение (&gt;10 глаголов):</strong> более 10 глаголов могут спрягаться сразу по двум разным спряжениям (например, <em>klaskać → klaszczę / klaskam</em>, <em>gwizdać → gwiżdżę / gwizdam</em>).
+                    </li>
+                  </ul>
+                </div>
+              </div>
+            </section>
+
+            <section className="space-y-3">
               <h3 className="text-sm font-semibold tracking-wider text-slate-500 uppercase">
-                Спряжение базовых глаголов (Czas teraźniejszy)
+                Примеры спряжения по всем типам (Czas teraźniejszy)
               </h3>
               <div className="overflow-x-auto rounded-xl border border-slate-200">
-                <table className="w-full text-left text-sm">
+                <table className="w-full text-left text-xs sm:text-sm">
                   <thead className="bg-slate-50 text-xs font-semibold text-slate-600 uppercase">
                     <tr>
                       <th className="px-3 py-2.5">Лицо</th>
-                      <th className="px-3 py-2.5">BYĆ (быть)</th>
-                      <th className="px-3 py-2.5">MIEĆ (иметь)</th>
-                      <th className="px-3 py-2.5">MIESZKAĆ (-am)</th>
-                      <th className="px-3 py-2.5">PRACOWAĆ (-uję)</th>
+                      <th className="px-3 py-2.5">I спр.: PRACOWAĆ (-ę/-esz)</th>
+                      <th className="px-3 py-2.5">II спр.: MÓWIĆ (-ę/-isz)</th>
+                      <th className="px-3 py-2.5">III спр.: MIESZKAĆ (-m/-asz)</th>
+                      <th className="px-3 py-2.5">IV спр.: ROZUMIEĆ (-m/-esz)</th>
+                      <th className="px-3 py-2.5">Неправ.: BYĆ / WIEDZIEĆ</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-200">
                     <tr>
                       <td className="px-3 py-2 font-medium text-slate-700">1 л. (ja)</td>
-                      <td className="px-3 py-2 font-semibold text-red-700">jestem</td>
-                      <td className="px-3 py-2">mam</td>
-                      <td className="px-3 py-2">mieszkam</td>
-                      <td className="px-3 py-2">pracuję</td>
+                      <td className="px-3 py-2">pracuj<strong>ę</strong></td>
+                      <td className="px-3 py-2">mówi<strong>ę</strong></td>
+                      <td className="px-3 py-2">mieszka<strong>m</strong></td>
+                      <td className="px-3 py-2">rozumie<strong>m</strong></td>
+                      <td className="px-3 py-2 font-semibold text-red-700">jestem / wiem</td>
                     </tr>
                     <tr>
                       <td className="px-3 py-2 font-medium text-slate-700">2 л. (ty — другу)</td>
-                      <td className="px-3 py-2 font-semibold text-red-700">jesteś</td>
-                      <td className="px-3 py-2">masz</td>
-                      <td className="px-3 py-2">mieszkasz</td>
-                      <td className="px-3 py-2">pracujesz</td>
+                      <td className="px-3 py-2">pracuj<strong>esz</strong></td>
+                      <td className="px-3 py-2">mów<strong>isz</strong></td>
+                      <td className="px-3 py-2">mieszka<strong>sz</strong></td>
+                      <td className="px-3 py-2">rozumie<strong>sz</strong></td>
+                      <td className="px-3 py-2 font-semibold text-red-700">jesteś / wiesz</td>
                     </tr>
                     <tr className="bg-amber-50/60">
                       <td className="px-3 py-2 font-bold text-amber-900">
                         3 л. (on/ona / Pan/Pani)
                       </td>
-                      <td className="px-3 py-2 font-bold text-red-700">jest</td>
-                      <td className="px-3 py-2 font-bold text-slate-900">ma</td>
+                      <td className="px-3 py-2 font-bold text-slate-900">pracuj<strong>e</strong></td>
+                      <td className="px-3 py-2 font-bold text-slate-900">mów<strong>i</strong></td>
                       <td className="px-3 py-2 font-bold text-slate-900">mieszka</td>
-                      <td className="px-3 py-2 font-bold text-slate-900">pracuje</td>
+                      <td className="px-3 py-2 font-bold text-slate-900">rozumie</td>
+                      <td className="px-3 py-2 font-bold text-red-700">jest / wie</td>
                     </tr>
                     <tr>
                       <td className="px-3 py-2 font-medium text-slate-700">1 л. мн. (my)</td>
-                      <td className="px-3 py-2 font-semibold text-red-700">jesteśmy</td>
-                      <td className="px-3 py-2">mamy</td>
-                      <td className="px-3 py-2">mieszkamy</td>
-                      <td className="px-3 py-2">pracujemy</td>
+                      <td className="px-3 py-2">pracuje<strong>my</strong></td>
+                      <td className="px-3 py-2">mówi<strong>my</strong></td>
+                      <td className="px-3 py-2">mieszka<strong>my</strong></td>
+                      <td className="px-3 py-2">rozumie<strong>my</strong></td>
+                      <td className="px-3 py-2 font-semibold text-red-700">jesteśmy / wiemy</td>
                     </tr>
                     <tr>
                       <td className="px-3 py-2 font-medium text-slate-700">2 л. мн. (wy — друзьям)</td>
-                      <td className="px-3 py-2 font-semibold text-red-700">jesteście</td>
-                      <td className="px-3 py-2">macie</td>
-                      <td className="px-3 py-2">mieszkacie</td>
-                      <td className="px-3 py-2">pracujecie</td>
+                      <td className="px-3 py-2">pracuje<strong>cie</strong></td>
+                      <td className="px-3 py-2">mówi<strong>cie</strong></td>
+                      <td className="px-3 py-2">mieszka<strong>cie</strong></td>
+                      <td className="px-3 py-2">rozumie<strong>cie</strong></td>
+                      <td className="px-3 py-2 font-semibold text-red-700">jesteście / wiecie</td>
                     </tr>
                     <tr className="bg-amber-50/60">
                       <td className="px-3 py-2 font-bold text-amber-900">
                         3 л. мн. (oni/one / Państwo)
                       </td>
-                      <td className="px-3 py-2 font-bold text-red-700">są</td>
-                      <td className="px-3 py-2 font-bold text-slate-900">mają</td>
-                      <td className="px-3 py-2 font-bold text-slate-900">mieszkają</td>
-                      <td className="px-3 py-2 font-bold text-slate-900">pracują</td>
+                      <td className="px-3 py-2 font-bold text-slate-900">pracu<strong>ją</strong></td>
+                      <td className="px-3 py-2 font-bold text-slate-900">mów<strong>ią</strong></td>
+                      <td className="px-3 py-2 font-bold text-slate-900">mieszka<strong>ją</strong></td>
+                      <td className="px-3 py-2 font-bold text-slate-900">rozumie<strong>ją</strong></td>
+                      <td className="px-3 py-2 font-bold text-red-700">są / wiedzą (→ wiedz!)</td>
                     </tr>
                   </tbody>
                 </table>
+              </div>
+              <div className="rounded-xl border border-indigo-200 bg-indigo-50/70 p-3.5 text-xs text-indigo-950 space-y-1.5">
+                <p className="font-bold">
+                  💡 Семья глагола „wiedzieć” (13 неправильных глаголов на -wiedzieć) и повелительное наклонение (3 л. мн.ч. минус «ą»):
+                </p>
+                <p>
+                  • <strong>wiedzieć</strong> (знать) → oni wiedzą → <strong>wiedz!</strong> (знай!) •{' '}
+                  <em>o ile wiem</em> (насколько я знаю), <em>chciałbym wiedzieć</em> (я хотел бы знать).
+                </p>
+                <p>
+                  • <strong>powiedzieć</strong> (сказать) → <strong>powiedz!</strong> (скажи!) •{' '}
+                  <strong>odpowiedzieć</strong> (ответить) → <strong>odpowiedz!</strong> •{' '}
+                  <strong>opowiedzieć</strong> (рассказать) → <strong>opowiedz!</strong> •{' '}
+                  <strong>podpowiedzieć</strong> (подсказать) → <strong>podpowiedz!</strong> •{' '}
+                  <strong>dowiedzieć się</strong> (узнать) → <strong>dowiedz się!</strong> •{' '}
+                  <strong>wypowiedzieć umowę / swoje zdanie</strong> (расторгнуть договор / высказать мнение).
+                </p>
               </div>
             </section>
 
@@ -385,8 +577,11 @@ export function GrammarDialog({ isOpen, onClose }: GrammarDialogProps) {
                 </p>
                 <ul className="list-disc pl-4 space-y-1">
                   <li>
-                    <strong>Цены и тысячи:</strong> 1 <em>złoty (tysiąc)</em> • 2, 3, 4 (22, 23, 24){' '}
-                    <em>złote (tysiące)</em> • 5–20 (включая 12, 13, 14!) и десятки <em>złotych (tysięcy)</em>.
+                    <strong>Цены, предметы и ловушка «21, 31, 101, 121»:</strong> 1 <em>złoty / kurtka / okno</em>{' '}
+                    (ТОЛЬКО для единицы!) • 2, 3, 4 (22–24, 32–34, 102–104) <em>złote / kurtki / okna</em> •{' '}
+                    <strong>5–21</strong> (включая 12–14 и ВСЕ составные числа на <strong>jeden</strong>: 21, 31, 101, 121!){' '}
+                    требуют Р.п. мн.ч.: <strong>dwadzieścia jeden złotych / kurtek / okien</strong>,{' '}
+                    <strong>sto dwadzieścia jeden złotych</strong> (слово <em>jeden</em> в 21+ не меняется по родам!).
                   </li>
                   <li>
                     <strong>Двузначные порядковые (21–99):</strong> ОБА слова порядковые! 21-й ={' '}
@@ -398,6 +593,39 @@ export function GrammarDialog({ isOpen, onClose }: GrammarDialogProps) {
                     <strong>trzylecie</strong> (не «trzechlecie»).
                   </li>
                 </ul>
+              </div>
+
+              <div className="overflow-x-auto rounded-xl border border-slate-200">
+                <table className="w-full text-left text-xs sm:text-sm">
+                  <thead className="bg-slate-50 text-xs font-semibold text-slate-600 uppercase">
+                    <tr>
+                      <th className="px-3 py-2">Диапазон чисел</th>
+                      <th className="px-3 py-2">złoty / dom (м.р.)</th>
+                      <th className="px-3 py-2">kurtka / książka (ж.р.)</th>
+                      <th className="px-3 py-2">okno (ср.р.)</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-200">
+                    <tr>
+                      <td className="px-3 py-1.5 font-bold">Только 1</td>
+                      <td className="px-3 py-1.5">jeden złoty / dom</td>
+                      <td className="px-3 py-1.5">jedna kurtka / książka</td>
+                      <td className="px-3 py-1.5">jedno okno</td>
+                    </tr>
+                    <tr className="bg-emerald-50/50">
+                      <td className="px-3 py-1.5 font-bold text-emerald-900">2–4, 22–24, 32–34, 102–104</td>
+                      <td className="px-3 py-1.5 font-semibold">dwa złote / domy</td>
+                      <td className="px-3 py-1.5 font-semibold">dwie kurtki / książki</td>
+                      <td className="px-3 py-1.5 font-semibold">dwa okna</td>
+                    </tr>
+                    <tr className="bg-red-50/50">
+                      <td className="px-3 py-1.5 font-bold text-red-800">5–21, 25–31, 100, 101, 121</td>
+                      <td className="px-3 py-1.5 font-bold text-red-700">pięć / 21 złotych, domów</td>
+                      <td className="px-3 py-1.5 font-bold text-red-700">pięć / 21 kurtek, książek</td>
+                      <td className="px-3 py-1.5 font-bold text-red-700">pięć / 21 okien</td>
+                    </tr>
+                  </tbody>
+                </table>
               </div>
 
               <div className="overflow-x-auto rounded-xl border border-slate-200">
@@ -509,6 +737,131 @@ export function GrammarDialog({ isOpen, onClose }: GrammarDialogProps) {
                     </tr>
                   </tbody>
                 </table>
+              </div>
+            </section>
+          </>
+        )}
+
+        {/* ВКЛАДКА 4: МНОЖЕСТВЕННОЕ ЧИСЛО — ПРАВИЛО «10 Е» И ИСКЛЮЧЕНИЯ */}
+        {cheatTab === 'plural_10e' && (
+          <>
+            <section className="space-y-3">
+              <h3 className="text-sm font-semibold tracking-wider text-slate-500 uppercase">
+                Женско-вещная форма (niemęskoosobowy): Правило «Десять Е» (-e / -ie)
+              </h3>
+              <p className="text-xs text-slate-600 leading-relaxed">
+                Твёрдые существительные м.р. и ж.р. во мн.ч. (2–4) получают <strong>-y</strong> или{' '}
+                <strong>-i</strong> (после <em>k, g</em>): <em>dom → domy, kot → koty, bank → banki, kurtka → kurtki</em>,
+                а средний род — <strong>-a</strong> (<em>okno → okna, krzesło → krzesła</em>). Но слова на{' '}
+                <strong>мягкие и отвердевшие согласные</strong> подчиняются правилу <strong>«Десять Е»</strong> и
+                получают окончание <strong>-e (-ie)</strong>:
+              </p>
+              <div className="overflow-x-auto rounded-xl border border-slate-200">
+                <table className="w-full text-left text-xs sm:text-sm">
+                  <thead className="bg-slate-50 text-xs font-semibold text-slate-600 uppercase">
+                    <tr>
+                      <th className="px-3 py-2">#</th>
+                      <th className="px-3 py-2">Финаль ед.ч. → мн.ч.</th>
+                      <th className="px-3 py-2">Примеры (2–4: Mianownik / Biernik l.mn.)</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-200">
+                    <tr>
+                      <td className="px-3 py-1.5 font-bold">1</td>
+                      <td className="px-3 py-1.5 font-semibold text-indigo-800">-c / -ca → -ce</td>
+                      <td className="px-3 py-1.5">miesiąc → miesiące, owoc → owoce, plac → place, ulica → ulice, stolica → stolice</td>
+                    </tr>
+                    <tr>
+                      <td className="px-3 py-1.5 font-bold">2</td>
+                      <td className="px-3 py-1.5 font-semibold text-indigo-800">-i / -ia → -ie</td>
+                      <td className="px-3 py-1.5">pani → panie, gospodyni → gospodynie, kawiarnia → kawiarnie, kuchnia → kuchnie</td>
+                    </tr>
+                    <tr>
+                      <td className="px-3 py-1.5 font-bold">3</td>
+                      <td className="px-3 py-1.5 font-semibold text-indigo-800">-j / -ja → -je</td>
+                      <td className="px-3 py-1.5">kraj → kraje, pokój → pokoje, tramwaj → tramwaje, stacja → stacje, kolacja → kolacje</td>
+                    </tr>
+                    <tr>
+                      <td className="px-3 py-1.5 font-bold">4</td>
+                      <td className="px-3 py-1.5 font-semibold text-indigo-800">-l / -la → -le</td>
+                      <td className="px-3 py-1.5">hotel → hotele, cel → cele, koszula → koszule, cebula → cebule, sala → sale</td>
+                    </tr>
+                    <tr>
+                      <td className="px-3 py-1.5 font-bold">5</td>
+                      <td className="px-3 py-1.5 font-semibold text-indigo-800">-ż / -ża → -że</td>
+                      <td className="px-3 py-1.5">garaż → garaże, nóż → noże, podróż → podróże, plaża → plaże, róża → róże</td>
+                    </tr>
+                    <tr>
+                      <td className="px-3 py-1.5 font-bold">6</td>
+                      <td className="px-3 py-1.5 font-semibold text-indigo-800">-cz / -cza → -cze</td>
+                      <td className="px-3 py-1.5">klucz → klucze, mecz → mecze, płaszcz → płaszcze, pomarańcza → pomarańcze</td>
+                    </tr>
+                    <tr>
+                      <td className="px-3 py-1.5 font-bold">7</td>
+                      <td className="px-3 py-1.5 font-semibold text-indigo-800">-rz / -rza → -rze</td>
+                      <td className="px-3 py-1.5">talerz → talerze, cmentarz → cmentarze, twarz → twarze, burza → burze</td>
+                    </tr>
+                    <tr>
+                      <td className="px-3 py-1.5 font-bold">8</td>
+                      <td className="px-3 py-1.5 font-semibold text-indigo-800">-sz / -sza → -sze</td>
+                      <td className="px-3 py-1.5">grosz → grosze, kosz → kosze, kapelusz → kapelusze</td>
+                    </tr>
+                    <tr>
+                      <td className="px-3 py-1.5 font-bold">9</td>
+                      <td className="px-3 py-1.5 font-semibold text-indigo-800">-ć, -ń, -ś, -ź → -cie, -nie</td>
+                      <td className="px-3 py-1.5">liść → liście, dłoń → dłonie, koń → konie (но с числами всегда: dwa/pięć dni!)</td>
+                    </tr>
+                    <tr className="bg-amber-50/50">
+                      <td className="px-3 py-1.5 font-bold text-red-700">10</td>
+                      <td className="px-3 py-1.5 font-bold text-red-700">Беглая -e- и особые на -e</td>
+                      <td className="px-3 py-1.5 font-medium">
+                        tydzień → <strong>tygodnie</strong>, ręka → <strong>ręce</strong>, pieniądz →{' '}
+                        <strong>pieniądze</strong>, mebel → <strong>meble</strong>, widelec → <strong>widelce</strong>,
+                        dworzec → <strong>dworce</strong>, palec → <strong>palce</strong>, szansa →{' '}
+                        <strong>szanse</strong>, złoty → <strong>złote</strong>
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </section>
+
+            <section className="grid gap-3 sm:grid-cols-2">
+              <div className="rounded-xl border border-red-200 bg-red-50/60 p-3.5 text-xs text-red-950 space-y-1.5">
+                <p className="font-bold text-red-800">
+                  ⚠️ Исключения ж.р. на согласную (получают -i / -y вместо -e!):
+                </p>
+                <p>
+                  • <strong>rzecz → rzeczy</strong> (вещи), <strong>mysz → myszy</strong> (мыши)
+                </p>
+                <p>
+                  • <strong>myśl → myśli</strong> (мысли), <strong>brew → brwi</strong> (брови),{' '}
+                  <strong>pieśń → pieśni</strong> (песни)
+                </p>
+                <p>
+                  • На <strong>-ć / -dź</strong>: <strong>część → części</strong> (части),{' '}
+                  <strong>kość → kości</strong> (кости), <strong>miłość → miłości</strong>,{' '}
+                  <strong>powieść → powieści</strong>, <strong>nić → nici</strong>,{' '}
+                  <strong>odpowiedź → odpowiedzi</strong> (ответы).
+                </p>
+              </div>
+
+              <div className="rounded-xl border border-emerald-200 bg-emerald-50/60 p-3.5 text-xs text-emerald-950 space-y-1.5">
+                <p className="font-bold text-emerald-900">
+                  👥 Лично-мужская форма (męskoosobowy) на -e и -owie:
+                </p>
+                <p>
+                  • <strong>Окончание -e (-ie):</strong> rodzic → <strong>rodzice</strong>, kibic →{' '}
+                  <strong>kibice</strong>, nauczyciel → <strong>nauczyciele</strong>, obywatel →{' '}
+                  <strong>obywatele</strong>, przyjaciel → <strong>przyjaciele</strong>, lekarz →{' '}
+                  <strong>lekarze</strong>, dziennikarz → <strong>dziennikarze</strong>, żołnierz →{' '}
+                  <strong>żołnierze</strong>, koszykarz → <strong>koszykarze</strong>, gracz →{' '}
+                  <strong>gracze</strong>, listonosz → <strong>listonosze</strong>, gość → <strong>goście</strong>.
+                </p>
+                <p>
+                  • <strong>Почётное окончание -owie:</strong> ojciec → <strong>ojcowie</strong>, uczeń →{' '}
+                  <strong>uczniowie</strong>, konsul → <strong>konsulowie</strong>, pan → <strong>panowie</strong>.
+                </p>
               </div>
             </section>
           </>

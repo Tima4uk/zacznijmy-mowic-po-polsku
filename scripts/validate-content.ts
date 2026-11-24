@@ -65,6 +65,38 @@ for (const mod of ALL_MODULES) {
         }
       }
     }
+
+    // Проверка эталонов conjugation_matrix
+    if (ex.type === 'conjugation_matrix') {
+      for (const cell of ex.cells) {
+        if (!cell.prefilledValue) {
+          const accepted = cell.acceptedAnswers ?? [];
+          if (accepted.length === 0) {
+            console.error(`  ❌ Упражнение ${ex.id} (conjugation_matrix): пустые acceptedAnswers для "${cell.personLabel}"`);
+            hasErrors = true;
+          } else {
+            const res = validatePolishAnswer(accepted[0], accepted, ex.interferenceChecks);
+            if (!res.isCorrect) {
+              console.error(`  ❌ Упражнение ${ex.id} (conjugation_matrix): эталон "${accepted[0]}" не проходит валидатор!`);
+              hasErrors = true;
+            }
+          }
+        }
+      }
+    }
+
+    // Проверка эталонов error_detector
+    if (ex.type === 'error_detector') {
+      if (ex.errorWordIndex < 0 || ex.errorWordIndex >= ex.words.length) {
+        console.error(`  ❌ Упражнение ${ex.id} (error_detector): errorWordIndex=${ex.errorWordIndex} вне границ words!`);
+        hasErrors = true;
+      }
+      const res = validatePolishAnswer(ex.acceptedCorrections[0], ex.acceptedCorrections, ex.interferenceChecks);
+      if (!res.isCorrect) {
+        console.error(`  ❌ Упражнение ${ex.id} (error_detector): эталон "${ex.acceptedCorrections[0]}" не проходит валидатор!`);
+        hasErrors = true;
+      }
+    }
   }
 
   console.log(

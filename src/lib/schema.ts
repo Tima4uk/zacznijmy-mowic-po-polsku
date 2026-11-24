@@ -89,6 +89,43 @@ export const ExerciseSchema = z.discriminatedUnion('type', [
     acceptedAnswers: z.array(z.string().min(1)).min(1),
     hintTokens: z.array(z.string()).optional(),
   }),
+  ExerciseBaseSchema.extend({
+    type: z.literal('matching_pairs'),
+    leftColumnLabel: z.string().optional(),
+    rightColumnLabel: z.string().optional(),
+    pairs: z
+      .array(
+        z.object({
+          id: z.string().min(1),
+          leftText: z.string().min(1),
+          rightText: z.string().min(1),
+        })
+      )
+      .min(3),
+  }),
+  ExerciseBaseSchema.extend({
+    type: z.literal('conjugation_matrix'),
+    verbInfinitivePl: z.string().min(1),
+    verbTranslationRu: z.string().min(1),
+    conjugationGroup: z.string().min(1),
+    cells: z
+      .array(
+        z.object({
+          personLabel: z.string().min(1),
+          prefilledValue: z.string().optional(),
+          acceptedAnswers: z.array(z.string().min(1)).optional(),
+          endingHint: z.string().optional(),
+        })
+      )
+      .length(6),
+  }),
+  ExerciseBaseSchema.extend({
+    type: z.literal('error_detector'),
+    words: z.array(z.string().min(1)).min(3),
+    errorWordIndex: z.number().int().nonnegative(),
+    acceptedCorrections: z.array(z.string().min(1)).min(1),
+    errorHintRu: z.string().optional(),
+  }),
 ]);
 
 export const CourseModuleSchema = z.object({
