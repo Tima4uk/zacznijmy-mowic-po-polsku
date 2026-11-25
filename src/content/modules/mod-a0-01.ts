@@ -177,6 +177,92 @@ export const MODULE_A0_01: CourseModule = {
           explanationRu:
             'После глаголов mówić / rozumieć используется устойчивая форма «po polsku» (а не «po polski»).',
         },
+        {
+          id: 'ex-a0-01-1-5',
+          type: 'matching_pairs',
+          skill: 'vocabulary',
+          difficulty: 1,
+          promptRu:
+            'Сопоставьте «ложных друзей переводчика» и польские названия этажей с их настоящим значением:',
+          leftColumnLabel: 'Польское слово',
+          rightColumnLabel: 'Настоящее значение по-русски',
+          grammarTag: 'False Friends & Piętro',
+          explanationRu:
+            'jutro = завтра, rano = утром, sklep = магазин, parter = 1-й этаж (кнопка 0), pierwsze piętro = 2-й этаж (кнопка 1).',
+          pairs: [
+            {
+              id: 'ff-1',
+              leftText: 'jutro',
+              rightText: 'завтра (а не утро!)',
+            },
+            {
+              id: 'ff-2',
+              leftText: 'rano',
+              rightText: 'утром / утро',
+            },
+            {
+              id: 'ff-3',
+              leftText: 'sklep',
+              rightText: 'магазин (а не склеп)',
+            },
+            {
+              id: 'ff-4',
+              leftText: 'parter',
+              rightText: '1-й этаж на уровне земли (кнопка 0)',
+            },
+            {
+              id: 'ff-5',
+              leftText: 'pierwsze piętro',
+              rightText: '2-й этаж (кнопка 1 в лифте)',
+            },
+          ],
+        },
+        {
+          id: 'ex-a0-01-1-6',
+          type: 'multiple_choice',
+          skill: 'reading',
+          difficulty: 1,
+          promptRu:
+            'Проверьте правило чтения и ударения в словах «przepraszam», «Warszawa» и «do widzenia»: выберите верное описание польской фонетики.',
+          grammarTag: 'Fonetyka: akcent i dwuznaki',
+          explanationRu:
+            'В польском языке ударение падает на предпоследний слог (War-SZA-wa), безударное «o» не «акает», а диграф «rz» после глухих согласных (p, t, k, ch) оглушается в твёрдое [ш].',
+          options: [
+            {
+              id: 'opt-1',
+              text: 'Ударение падает на предпоследний слог (War-SZA-wa), безударное «o» читается чётко [о], а «rz» после «p» оглушается в твёрдое [ш] (пшэпра́шам).',
+              isCorrect: true,
+              feedbackRu: 'Точно! Это три главных секрета чистого польского произношения.',
+            },
+            {
+              id: 'opt-2',
+              text: 'Ударение всегда падает на первый слог, а безударное «o» читается как «а» («да видзенья»).',
+              isCorrect: false,
+              feedbackRu: 'Наоборот: ударение падает на предпоследний слог, а «аканья» в польском нет.',
+            },
+            {
+              id: 'opt-3',
+              text: 'Диграф «rz» после «p» всегда читается мягко как [рь], а «cz» и «sz» мягкие, как в русском.',
+              isCorrect: false,
+              feedbackRu: 'Шипящие «sz», «cz» и «rz/ż» в польском всегда твёрдые, а «prz» читается как [пш].',
+            },
+          ],
+        },
+        {
+          id: 'ex-a0-01-1-7',
+          type: 'error_detector',
+          skill: 'grammar',
+          difficulty: 2,
+          promptRu:
+            'Найдите частую кальку в выражении «говорить по-польски» и замените ошибочное слово:',
+          words: ['Przepraszam,', 'ale', 'mówię', 'po', 'polski', 'jeszcze', 'bardzo', 'słabo.'],
+          errorWordIndex: 4,
+          acceptedCorrections: ['polsku'],
+          errorHintRu: 'После «mówić po...» в польском используется устойчивая форма на -u: po polsku!',
+          grammarTag: 'Pułapka: mówić po polsku (nie po polski)',
+          explanationRu:
+            'Наречная форма с языками всегда оканчивается на -u: po polsku, po rosyjsku, po białorusku.',
+        },
       ],
     },
     {
@@ -658,6 +744,108 @@ export const MODULE_A0_01: CourseModule = {
               feedbackRu: 'В польском нельзя опускать глагол być: обязательно «Jestem z Białorusi»!',
             },
           ],
+        },
+        {
+          id: 'ex-a0-01-3-5',
+          type: 'matching_pairs',
+          skill: 'vocabulary',
+          difficulty: 1,
+          promptRu:
+            'Соедините ключевые поля польского бланка (wniosek) с их точным значением на русском:',
+          leftColumnLabel: 'Поле польской анкеты',
+          rightColumnLabel: 'Значение на русском',
+          grammarTag: 'Słownik formularza w urzędzie',
+          explanationRu:
+            'В польских анкетах: imię — имя, nazwisko — фамилия, obywatelstwo — гражданство, adres zamieszkania — адрес проживания, podpis — подпись.',
+          pairs: [
+            {
+              id: 'form-1',
+              leftText: 'imię',
+              rightText: 'имя (Mam na imię...)',
+            },
+            {
+              id: 'form-2',
+              leftText: 'nazwisko',
+              rightText: 'фамилия (Nazywam się...)',
+            },
+            {
+              id: 'form-3',
+              leftText: 'obywatelstwo',
+              rightText: 'гражданство (białoruskie)',
+            },
+            {
+              id: 'form-4',
+              leftText: 'adres zamieszkania',
+              rightText: 'адрес фактического проживания',
+            },
+            {
+              id: 'form-5',
+              leftText: 'podpis',
+              rightText: 'подпись заявителя',
+            },
+          ],
+        },
+        {
+          id: 'ex-a0-01-3-6',
+          type: 'conjugation_matrix',
+          skill: 'grammar',
+          difficulty: 2,
+          promptRu:
+            'Заполните матрицу спряжения глагола MIESZKAĆ (жить / проживать) в настоящем времени:',
+          verbInfinitivePl: 'MIESZKAĆ',
+          verbTranslationRu: 'жить / проживать (в городе, стране)',
+          conjugationGroup: 'III спряжение (-am / -asz)',
+          grammarTag: 'Koniugacja III: mieszkać (6 osób)',
+          explanationRu:
+            'Глаголы III спряжения на -am/-asz: ja mieszkam, ty mieszkasz, on/ona/Pan/Pani mieszka, my mieszkamy, wy mieszkacie, oni/Państwo mieszkają.',
+          cells: [
+            {
+              personLabel: '1 л. ед. ч. (ja)',
+              acceptedAnswers: ['mieszkam'],
+              endingHint: 'окончание -am',
+            },
+            {
+              personLabel: '2 л. ед. ч. (ty)',
+              acceptedAnswers: ['mieszkasz'],
+              endingHint: 'окончание -asz',
+            },
+            {
+              personLabel: '3 л. ед. ч. (on / ona / Pan / Pani)',
+              acceptedAnswers: ['mieszka'],
+              endingHint: 'без «т» на конце',
+            },
+            {
+              personLabel: '1 л. мн. ч. (my)',
+              prefilledValue: 'mieszkamy',
+              endingHint: 'окончание -my',
+            },
+            {
+              personLabel: '2 л. мн. ч. (wy)',
+              prefilledValue: 'mieszkacie',
+              endingHint: 'окончание -cie',
+            },
+            {
+              personLabel: '3 л. мн. ч. (oni / one / Państwo)',
+              acceptedAnswers: ['mieszkają'],
+              endingHint: 'окончание -ają',
+            },
+          ],
+        },
+        {
+          id: 'ex-a0-01-3-7',
+          type: 'error_detector',
+          skill: 'grammar',
+          difficulty: 2,
+          promptRu:
+            'Найдите неверный предлог-кальку во фразе о подаче заявления на PESEL и замените его:',
+          words: ['Chcę', 'złożyć', 'wniosek', 'na', 'numer', 'PESEL', 'w', 'urzędzie.'],
+          errorWordIndex: 3,
+          acceptedCorrections: ['o'],
+          errorHintRu:
+            'Подать заявление НА что-либо по-польски всегда строится с предлогом «o»: złożyć wniosek o...',
+          grammarTag: 'Rekcja: złożyć wniosek o + Biernik',
+          explanationRu:
+            'Устойчивое управление в польском языке: złożyć wniosek o + Biernik (o numer PESEL, o kartę pobytu).',
         },
       ],
     },

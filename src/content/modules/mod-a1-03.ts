@@ -183,6 +183,108 @@ export const MODULE_A1_03: CourseModule = {
           explanationRu:
             'В утверждении было бы «Rozumiem to trudne zadanie», но после «nie rozumiem» используется Dopełniacz: tego trudnego zadania.',
         },
+        {
+          id: 'ex-a1-03-1-5',
+          type: 'matching_pairs',
+          skill: 'grammar',
+          difficulty: 1,
+          promptRu:
+            'Соедините утверждение в Винительном падеже (Biernik) с правильным отрицанием в Родительном падеже (Dopełniacz):',
+          leftColumnLabel: 'Утверждение (Biernik)',
+          rightColumnLabel: 'Отрицание (Dopełniacz)',
+          grammarTag: 'Transformacja: Biernik → Dopełniacz po NIE',
+          explanationRu:
+            'Любое прямое дополнение в Biernik после частицы NIE обязательно переходит в Dopełniacz.',
+          pairs: [
+            {
+              id: 'neg-1',
+              leftText: 'Mam wolny czas',
+              rightText: 'Nie mam wolnego czasu',
+            },
+            {
+              id: 'neg-2',
+              leftText: 'Piję czarną kawę',
+              rightText: 'Nie piję czarnej kawy',
+            },
+            {
+              id: 'neg-3',
+              leftText: 'Rozumiem nowe zadanie',
+              rightText: 'Nie rozumiem nowego zadania',
+            },
+            {
+              id: 'neg-4',
+              leftText: 'Kupuję świeży chleb',
+              rightText: 'Nie kupuję świeżego chleba',
+            },
+            {
+              id: 'neg-5',
+              leftText: 'Mam ważny bilet',
+              rightText: 'Nie mam ważnego biletu',
+            },
+          ],
+        },
+        {
+          id: 'ex-a1-03-1-6',
+          type: 'conjugation_matrix',
+          skill: 'grammar',
+          difficulty: 2,
+          promptRu:
+            'Заполните матрицу спряжения глагола SZUKAĆ (искать + Dopełniacz) в настоящем времени:',
+          verbInfinitivePl: 'SZUKAĆ',
+          verbTranslationRu: 'искать (+ Dopełniacz!)',
+          conjugationGroup: 'III спряжение (-am / -asz)',
+          grammarTag: 'Koniugacja III: szukać (6 osób)',
+          explanationRu:
+            'ja szukam, ty szukasz, on/ona/Pan/Pani szuka, my szukamy, wy szukacie, oni/Państwo szukają.',
+          cells: [
+            {
+              personLabel: '1 л. ед. ч. (ja)',
+              acceptedAnswers: ['szukam'],
+              endingHint: 'окончание -am',
+            },
+            {
+              personLabel: '2 л. ед. ч. (ty)',
+              acceptedAnswers: ['szukasz'],
+              endingHint: 'окончание -asz',
+            },
+            {
+              personLabel: '3 л. ед. ч. (on / ona / Pan / Pani)',
+              acceptedAnswers: ['szuka'],
+              endingHint: 'без «т» на конце',
+            },
+            {
+              personLabel: '1 л. мн. ч. (my)',
+              prefilledValue: 'szukamy',
+              endingHint: 'окончание -my',
+            },
+            {
+              personLabel: '2 л. мн. ч. (wy)',
+              prefilledValue: 'szukacie',
+              endingHint: 'окончание -cie',
+            },
+            {
+              personLabel: '3 л. мн. ч. (oni / one / Państwo)',
+              acceptedAnswers: ['szukają'],
+              endingHint: 'окончание -ają',
+            },
+          ],
+        },
+        {
+          id: 'ex-a1-03-1-7',
+          type: 'error_detector',
+          skill: 'grammar',
+          difficulty: 2,
+          promptRu:
+            'Найдите падежную ошибку после глагола «uczyć się» и исправьте слово на форму Родительного падежа (Dopełniacz):',
+          words: ['Codziennie', 'wieczorem', 'uczę', 'się', 'język', 'polskiego', 'w', 'domu.'],
+          errorWordIndex: 4,
+          acceptedCorrections: ['języka'],
+          errorHintRu:
+            'Глагол «uczyć się» всегда требует Родительного падежа (Dopełniacz): języka polskiego!',
+          grammarTag: 'uczyć się + Dopełniacz (języka polskiego)',
+          explanationRu:
+            'Учить что-либо (uczyć się + Kogo? Czego?) в польском всегда требует Dopełniacz: uczę się języka polskiego.',
+        },
       ],
     },
 
@@ -618,6 +720,112 @@ export const MODULE_A1_03: CourseModule = {
           grammarTag: 'Nie mam wolnego czasu + idę do lekarza',
           explanationRu:
             'Отрицание требует Dopełniacza (nie mam wolnego czasu), а направление к человеку/месту — предлога do + Dopełniacz (do lekarza).',
+        },
+        {
+          id: 'ex-a1-03-3-4',
+          type: 'matching_pairs',
+          skill: 'vocabulary',
+          difficulty: 1,
+          promptRu:
+            'Соедините ключевые словосочетания с Родительным падежом из писем и диалогов в ужонде с их переводом:',
+          leftColumnLabel: 'Польская фраза в ужонде',
+          rightColumnLabel: 'Перевод на русский',
+          grammarTag: 'Dopełniacz w dokumentach urzędowych',
+          explanationRu:
+            'После слов brakuje, kopia, zaświadczenie, podpis, dowód существительные стоят в Dopełniaczu.',
+          pairs: [
+            {
+              id: 'urz-1',
+              leftText: 'brakuje jednego podpisu',
+              rightText: 'не хватает одной подписи',
+            },
+            {
+              id: 'urz-2',
+              leftText: 'kopia umowy najmu',
+              rightText: 'копия договора аренды',
+            },
+            {
+              id: 'urz-3',
+              leftText: 'zaświadczenie z ZUS',
+              rightText: 'справка из ZUS (соцстрах)',
+            },
+            {
+              id: 'urz-4',
+              leftText: 'podpis właściciela mieszkania',
+              rightText: 'подпись владельца квартиры',
+            },
+            {
+              id: 'urz-5',
+              leftText: 'dowód opłaty skarbowej',
+              rightText: 'квитанция об оплате госпошлины',
+            },
+          ],
+        },
+        {
+          id: 'ex-a1-03-3-5',
+          type: 'word_bank',
+          skill: 'speaking',
+          difficulty: 2,
+          promptRu:
+            'Соберите вежливый вопрос инспектору: «Извините, каких документов не хватает в моём заявлении?»',
+          targetSentences: ['Przepraszam, jakich dokumentów brakuje w moim wniosku?'],
+          tokens: [
+            'Przepraszam,',
+            'jakich',
+            'dokumentów',
+            'brakuje',
+            'w',
+            'moim',
+            'wniosku?',
+            'dokumenty',
+            'nie',
+          ],
+          grammarTag: 'jakich dokumentów brakuje + Dopełniacz l.mn.',
+          explanationRu:
+            'После «brakuje» вопрос задаётся в Dopełniaczu мн.ч.: jakich dokumentów brakuje?',
+        },
+        {
+          id: 'ex-a1-03-3-6',
+          type: 'cloze_input',
+          skill: 'grammar',
+          difficulty: 2,
+          promptRu:
+            'Поставьте существительные в цепочку Родительного падежа принадлежности (копия чего? номер чего? владельца чего?):',
+          sentenceTemplate:
+            'Do wniosku potrzebuję kopii {{0}} (paszport) oraz numeru {{1}} (telefon) właściciela {{2}} (mieszkanie).',
+          grammarTag: 'Dopełniacz przynależności (kopia paszportu, numer telefonu)',
+          explanationRu:
+            'paszport → paszportu (-u), telefon → telefonu (-u), mieszkanie → mieszkania (-a).',
+          blanks: [
+            {
+              acceptedAnswers: ['paszportu'],
+              baseWordHint: 'paszport (Р.п.)',
+            },
+            {
+              acceptedAnswers: ['telefonu'],
+              baseWordHint: 'telefon (Р.п.)',
+            },
+            {
+              acceptedAnswers: ['mieszkania'],
+              baseWordHint: 'mieszkanie (Р.п.)',
+            },
+          ],
+        },
+        {
+          id: 'ex-a1-03-3-7',
+          type: 'error_detector',
+          skill: 'grammar',
+          difficulty: 2,
+          promptRu:
+            'Найдите ошибку после глагола «brakuje» (не хватает чего?) и замените существительное на форму Родительного падежа:',
+          words: ['Niestety', 'we', 'wniosku', 'brakuje', 'jednego', 'podpis', 'oraz', 'pieczątki.'],
+          errorWordIndex: 5,
+          acceptedCorrections: ['podpisu'],
+          errorHintRu:
+            'Глагол «brakuje» всегда требует Родительного падежа (Dopełniacz): jednego podpisu!',
+          grammarTag: 'brakuje + Dopełniacz (jednego podpisu)',
+          explanationRu:
+            'После безличного глагола «brakuje» ставим Dopełniacz: brakuje jednego podpisu (а не podpis).',
         },
       ],
     },

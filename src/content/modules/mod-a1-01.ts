@@ -22,11 +22,12 @@ export const MODULE_A1_01: CourseModule = {
       number: '2.1',
       titlePl: 'Czas teraźniejszy: koniugacja -am/-asz oraz -ę/-esz (-ować -> -uję)',
       titleRu: 'Настоящее время: как работают польские глаголы и секрет суффикса -ować',
-      estimatedMinutes: 20,
+      estimatedMinutes: 25,
       objectivesRu: [
-        'Освоить окончания спряжения -am/-asz (mieszkać, читać, czekać, przepraszać).',
+        'Освоить окончания спряжения -am/-asz (mieszkać, czytać, czekać, przepraszać).',
         'Освоить спряжение -ę/-esz и превращение суффикса -ować в -uję (pracować -> pracuję, kupować -> kupuję).',
         'Обезвредить ложные друзья zawód и pensja.',
+        'Называть языки с конструкцией mówić po + -u, оценивать уровень владения языком и различать uczyć (преподавать) и uczyć się (учиться).',
       ],
       theory: {
         title: 'Система 4 спряжений и неправильных глаголов (13 500 глаголов польского языка)',
@@ -36,7 +37,7 @@ export const MODULE_A1_01: CourseModule = {
           {
             ruleTitle: '1. Четыре спряжения (I, II, III, IV) и универсальные окончания лиц',
             explanationRu:
-              'I спряжение (~1/3 глаголов): ja -ę, ty -esz, on/ona/Pan/Pani -e, my -my, wy -cie, oni/Państwo -ją (-ą) — сюда входят и глаголы на -ować (pracuję, pracujesz). II спряжение (~1/3 глаголов): ja -ę, ty -isz/-ysz, on/ona -i/-y, my -my, wy -cie, oni -ją (-ą) (mówię, mówisz, mówi; robię, robisz). III спряжение (~1/3 глаголов): ja -m, ty -asz, on/ona -a, my -my, wy -cie, oni -ją (mieszkam, czytam, czekam). IV спряжение (всего 7 глаголов! 6 из 7 заканчиваются на -umieć + 7-й глагол śmieć «сметь»): ja -m, ty -esz, on/ona -e, my -my, wy -cie, oni -ją (rozumiem, rozumiesz, rozumie, rozumiemy, rozumiecie, rozumieją; umiem; śmiem). ОБЩАЯ ЗАКОНОМЕРНОСТЬ: в ty всегда на конце -sz; в 3-м лице ед. ч. (on/ona/Pan/Pani) всегда гласная -a, -e, -i, -y БЕЗ русской буквы «т» на конце; в my всегда -my; в wy всегда -cie; в 3-м лице мн. ч. всегда -ą!',
+              'I спряжение (~1/3 глаголов): ja -ę, ty -esz, on/ona/Pan/Pani -e, my -my, wy -cie, oni/Państwo -ą — сюда входят и глаголы на -ować (pracuję, pracujesz, работают: pracują, но piszą!). II спряжение (~1/3 глаголов): ja -ę, ty -isz/-ysz, on/ona -i/-y, my -my, wy -cie, oni -ą (mówię, mówisz, mówi, mówią; robię, robią; palę, palą). III спряжение (~1/3 глаголов): ja -m, ty -asz, on/ona -a, my -my, wy -cie, oni -ą (mieszkam, czytam, czekam → mieszkają, czytają). IV спряжение (всего 7 глаголов! 6 из 7 заканчиваются на -umieć + 7-й глагол śmieć «сметь»): ja -m, ty -esz, on/ona -e, my -my, wy -cie, oni -ą (rozumiem, rozumiesz, rozumie, rozumiemy, rozumiecie, rozumieją; umiem; śmiem). ОБЩАЯ ЗАКОНОМЕРНОСТЬ: в ty всегда на конце -sz; в 3-м лице ед. ч. (on/ona/Pan/Pani) всегда гласная -a, -e, -i, -y БЕЗ русской буквы «т» на конце; в my всегда -my; в wy всегда -cie; в 3-м лице мн. ч. всегда носовая буква -ą (согласная j перед -ą остаётся только там, где она есть в основе: pracują, czytają, rozumieją; но piszą, mówią, robią, wiedzą)!',
             wrongExample: 'On mówit po polsku. Ja rozumię. Oni rozumią.',
             correctExample: 'On mówi po polsku. Dobrze rozumiem. Państwo wszystko rozumieją i umieją.',
             translationRu: 'Он говорит по-польски. Я хорошо понимаю. Вы (группа) всё понимаете и умеете.',
@@ -65,6 +66,14 @@ export const MODULE_A1_01: CourseModule = {
             correctExample: 'O ile wiem, oni już wszystko wiedzą. Powiedz mi prawdę i odpowiedz na pytanie!',
             translationRu: 'Насколько я знаю, они уже всё знают. Скажи мне правду и ответь на вопрос!',
           },
+          {
+            ruleTitle: '5. Языки (mówić po + -u), шкала владения и контраст uczyć vs uczyć się',
+            explanationRu:
+              'После глаголов mówić / rozumieć названия языков в польском ставятся с предлогом po и окончанием -u: po polsku, po angielsku, po czesku (Czechy), po grecku (Grecja), po portugalsku (Portugalia), po rumuńsku (Rumunia), po bułgarsku (Bułgaria), po turecku (Turcja), po słoweńsku (ze Słowenii), po słowacku (ze Słowacji), po litewsku (Litwa), po łotewsku (Łotwa), po duńsku (Dania), а для Австрии — z Austrii, mówi po niemiecku! Шкала владения: świetnie (отлично) → bardzo dobrze → dobrze → tak sobie (так себе) → trochę (немного) → Niestety, nie mówię po... Важный контраст II спряжения: uczyć (без się) = преподавать кому-л. (Sylwia jest nauczycielką i uczy języka polskiego), а uczyć się (с się) = учиться / учить самому (Uczę się języka polskiego).',
+            wrongExample: 'Jestem nauczycielką i uczę się języka polskiego studentom. On mówi na czeskim.',
+            correctExample: 'Sylwia jest nauczycielką i uczy języka polskiego. Zdenek jest z Czech i świetnie mówi po czesku.',
+            translationRu: 'Сильвия — учительница и преподаёт польский язык. Зденек из Чехии и отлично говорит по-чешски.',
+          },
         ],
         table: {
           headers: [
@@ -81,7 +90,7 @@ export const MODULE_A1_01: CourseModule = {
             ['3 л. (on/ona/Pan/Pani)', '-e (pracuje)', '-i/-y (mówi)', '-a (czyta)', '-e (rozumie)', 'jest / wie (-e/-a)'],
             ['1 л. мн. (my)', '-my (pracujemy)', '-my (mówimy)', '-my (czytamy)', '-my (rozumiemy)', 'jesteśmy / wiemy (-my)'],
             ['2 л. мн. (wy)', '-cie (pracujecie)', '-cie (mówicie)', '-cie (czytacie)', '-cie (rozumiecie)', 'jesteście / wiecie (-cie)'],
-            ['3 л. мн. (oni/one/Państwo)', '-ją (pracują)', '-ją (mówią)', '-ją (czytają)', '-ją (rozumieją)', 'są / wiedzą (-ją)'],
+            ['3 л. мн. (oni/one/Państwo)', '-ą (pracują, piszą)', '-ą (mówią, robią)', '-ą (czytają)', '-ą (rozumieją)', 'są / wiedzą (-ą)'],
           ],
         },
       },
@@ -408,7 +417,7 @@ export const MODULE_A1_01: CourseModule = {
           rightColumnLabel: 'Универсальное окончание во всех спряжениях',
           grammarTag: 'Uniwersalne końcówki osobowe',
           explanationRu:
-            'Во всех спряжениях: ty → -sz; on/ona/Pan/Pani → гласная -a, -e, -i, -y (без «т»); my → -my; wy → -cie; oni/one/Państwo → -ą (-ją).',
+            'Во всех спряжениях: ty → -sz; on/ona/Pan/Pani → гласная -a, -e, -i, -y (без «т»); my → -my; wy → -cie; oni/one/Państwo → -ą (pracują, mówią, czytają, wiedzą).',
           pairs: [
             {
               id: 'u-ty',
@@ -433,7 +442,229 @@ export const MODULE_A1_01: CourseModule = {
             {
               id: 'u-oni',
               leftText: '3 л. мн. ч. (oni, one, panowie, panie, państwo)',
-              rightText: 'Всегда носовая буква -ą на конце (-ją / -ą)',
+              rightText: 'Всегда носовая буква -ą на конце (pracują, mówią, czytają, wiedzą)',
+            },
+          ],
+        },
+        {
+          id: 'ex-a1-01-1-12',
+          type: 'matching_pairs',
+          skill: 'vocabulary',
+          difficulty: 1,
+          promptRu:
+            'Страны и языки (mówić po + -u): соедините страну происхождения с языком, на котором говорят её жители (осторожно с Австрией!):',
+          leftColumnLabel: 'Откуда? (Skąd jest?)',
+          rightColumnLabel: 'На каком языке говорит? (Jak mówi?)',
+          grammarTag: 'Języki: mówić po + -u',
+          explanationRu:
+            'Языки после mówić: z Czech → po czesku, z Grecji → po grecku, z Portugalii → po portugalsku, z Rumunii → po rumuńsku, z Bułgarii → po bułgarsku, z Turcji → po turecku, ze Słowenii → po słoweńsku, ze Słowacji → po słowacku, z Litwy → po litewsku, z Łotwy → po łotewsku, z Austrii → po niemiecku, z Danii → po duńsku.',
+          pairs: [
+            {
+              id: 'lang-1',
+              leftText: 'z Czech (Чехия)',
+              rightText: 'po czesku',
+            },
+            {
+              id: 'lang-2',
+              leftText: 'z Grecji (Греция)',
+              rightText: 'po grecku',
+            },
+            {
+              id: 'lang-3',
+              leftText: 'z Litwy (Литва)',
+              rightText: 'po litewsku',
+            },
+            {
+              id: 'lang-4',
+              leftText: 'ze Słowacji (Словакия)',
+              rightText: 'po słowacku',
+            },
+            {
+              id: 'lang-5',
+              leftText: 'z Austrii (Австрия)',
+              rightText: 'po niemiecku',
+            },
+            {
+              id: 'lang-6',
+              leftText: 'z Danii (Дания)',
+              rightText: 'po duńsku',
+            },
+          ],
+        },
+        {
+          id: 'ex-a1-01-1-13',
+          type: 'conjugation_matrix',
+          skill: 'grammar',
+          difficulty: 2,
+          promptRu:
+            'Заполните матрицу спряжения для глагола II спряжения DZWONIĆ (звонить). Помните: в 3-м лице ед. ч. нет буквы «т» на конце, а в 3-м лице мн. ч. мягкое «n» смягчается через -i- (dzwonią):',
+          verbInfinitivePl: 'DZWONIĆ',
+          verbTranslationRu: 'звонить',
+          conjugationGroup: 'II спряжение (-ę / -isz, -i)',
+          grammarTag: 'Koniugacja II: dzwonić (6 osób)',
+          explanationRu:
+            'ja dzwonię, ty dzwonisz, on/ona/Pan/Pani dzwoni (без «т»!), my dzwonimy, wy dzwonicie, oni/one/Państwo dzwonią.',
+          cells: [
+            {
+              personLabel: '1 л. ед. ч. (ja)',
+              prefilledValue: 'dzwonię',
+              endingHint: 'окончание -ę',
+            },
+            {
+              personLabel: '2 л. ед. ч. (ty)',
+              acceptedAnswers: ['dzwonisz'],
+              endingHint: 'окончание -isz',
+            },
+            {
+              personLabel: '3 л. ед. ч. (on / ona / Pan / Pani)',
+              acceptedAnswers: ['dzwoni'],
+              endingHint: 'гласная -i (без «т»!)',
+            },
+            {
+              personLabel: '1 л. мн. ч. (my)',
+              acceptedAnswers: ['dzwonimy'],
+              endingHint: 'окончание -my',
+            },
+            {
+              personLabel: '2 л. мн. ч. (wy)',
+              acceptedAnswers: ['dzwonicie'],
+              endingHint: 'окончание -cie',
+            },
+            {
+              personLabel: '3 л. мн. ч. (oni / one / Państwo)',
+              acceptedAnswers: ['dzwonią'],
+              endingHint: 'окончание -ą (с i после n)',
+            },
+          ],
+          interferenceChecks: [
+            {
+              patternRegex: 'dzwonit$',
+              tag: 'ERR_VERB_GOV',
+              feedbackRu:
+                'В польском в 3-м лице ед. ч. нет буквы «т» на конце: on/ona/Pan/Pani dzwoni!',
+            },
+          ],
+        },
+        {
+          id: 'ex-a1-01-1-14',
+          type: 'conjugation_matrix',
+          skill: 'grammar',
+          difficulty: 2,
+          promptRu:
+            'Заполните матрицу спряжения для глагола II спряжения PALIĆ (курить). Обратите внимание: после «l» перед -ę и -ą буква «i» НЕ пишется (palę, palą)!',
+          verbInfinitivePl: 'PALIĆ',
+          verbTranslationRu: 'курить',
+          conjugationGroup: 'II спряжение (-ę / -isz, -i; после l без i в ja/oni!)',
+          grammarTag: 'Koniugacja II: palić (6 osób)',
+          explanationRu:
+            'ja palę, ty palisz, on/ona/Pan/Pani pali, my palimy, wy palicie, oni/one/Państwo palą (после l перед -ę/-ą не пишется i!).',
+          cells: [
+            {
+              personLabel: '1 л. ед. ч. (ja)',
+              prefilledValue: 'palę',
+              endingHint: 'после l сразу -ę',
+            },
+            {
+              personLabel: '2 л. ед. ч. (ty)',
+              acceptedAnswers: ['palisz'],
+              endingHint: 'окончание -isz',
+            },
+            {
+              personLabel: '3 л. ед. ч. (on / ona / Pan / Pani)',
+              acceptedAnswers: ['pali'],
+              endingHint: 'гласная -i (без «т»!)',
+            },
+            {
+              personLabel: '1 л. мн. ч. (my)',
+              acceptedAnswers: ['palimy'],
+              endingHint: 'окончание -my',
+            },
+            {
+              personLabel: '2 л. мн. ч. (wy)',
+              acceptedAnswers: ['palicie'],
+              endingHint: 'окончание -cie',
+            },
+            {
+              personLabel: '3 л. мн. ч. (oni / one / Państwo)',
+              acceptedAnswers: ['palą'],
+              endingHint: 'после l сразу -ą (без i!)',
+            },
+          ],
+          interferenceChecks: [
+            {
+              patternRegex: 'palit$',
+              tag: 'ERR_VERB_GOV',
+              feedbackRu: 'В 3-м лице ед. ч. только гласная -i без «т»: on/ona/Pan/Pani pali!',
+            },
+            {
+              patternRegex: 'pali[aą]$',
+              tag: 'ERR_VERB_GOV',
+              feedbackRu: 'После мягкого «l» буква «i» перед -ę и -ą НЕ пишется: ja palę, oni palą!',
+            },
+          ],
+        },
+        {
+          id: 'ex-a1-01-1-15',
+          type: 'cloze_input',
+          skill: 'grammar',
+          difficulty: 2,
+          promptRu:
+            'Различайте uczyć (преподавать) и uczyć się (учить самому), а также проспрягайте глагол II спряжения kończyć (заканчивать):',
+          sentenceTemplate:
+            'Sylwia jest nauczycielką i {{0}} (преподаёт — uczyć) języka polskiego, a jej student {{1}} (учит сам — uczyć się) polskiego i właśnie {{2}} (заканчивает — kończyć) czytać tekst.',
+          blanks: [
+            {
+              acceptedAnswers: ['uczy'],
+              baseWordHint: 'uczyć (преподаёт — без się!)',
+            },
+            {
+              acceptedAnswers: ['uczy się', 'się uczy'],
+              baseWordHint: 'uczyć się (учит сам — с się!)',
+            },
+            {
+              acceptedAnswers: ['kończy'],
+              baseWordHint: 'kończyć (3 л. ед. ч. на -y)',
+            },
+          ],
+          grammarTag: 'Contrast: uczyć vs uczyć się & kończyć',
+          explanationRu:
+            'Без возвратной частицы się глагол uczyć означает «преподавать/учить кого-то» (Sylwia uczy), а с się — «учиться самому» (student uczy się). Глагол kończyć в 3 л. ед. ч. оканчивается на -y (kończy).',
+          interferenceChecks: [
+            {
+              patternRegex: '(uczyt|ko[nń]czyt)$',
+              tag: 'ERR_VERB_GOV',
+              feedbackRu: 'В 3-м лице ед. ч. нет русского окончания «-т»: on/ona uczy, kończy!',
+            },
+          ],
+        },
+        {
+          id: 'ex-a1-01-1-16',
+          type: 'multiple_choice',
+          skill: 'speaking',
+          difficulty: 1,
+          promptRu:
+            'Коллега спрашивает: «Czy mówisz po angielsku i po francusku?». Как естественно ответить по-польски, что по-английски вы говорите отлично, а по-французски — так себе (средне)?',
+          grammarTag: 'Skala znajomości języka (świetnie / tak sobie)',
+          explanationRu:
+            'Шкала владения языком: świetnie (отлично) → bardzo dobrze → dobrze → tak sobie (так себе) → trochę (немного) → niestety, nie mówię.',
+          options: [
+            {
+              id: 'opt-1',
+              text: 'Po angielsku mówię świetnie, a po francusku — tak sobie.',
+              isCorrect: true,
+              feedbackRu: 'Отлично! Świetnie = отлично, tak sobie = так себе.',
+            },
+            {
+              id: 'opt-2',
+              text: 'Po angielsku mówię dobrze, a po francusku — trochę.',
+              isCorrect: false,
+              feedbackRu: 'Здесь сказано «хорошо» и «немного», а нужно «отлично» (świetnie) и «так себе» (tak sobie).',
+            },
+            {
+              id: 'opt-3',
+              text: 'Po angielsku mówię bardzo dobrze, a po francusku — niestety, nie mówię.',
+              isCorrect: false,
+              feedbackRu: 'Это означает «очень хорошо» и «к сожалению, не говорю».',
             },
           ],
         },

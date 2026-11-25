@@ -353,6 +353,104 @@ AUDIO_MODULES = {
             "dużo, mało. W tym tygodniu mam dużo pracy i mało czasu.",
         ),
     ],
+    "mod-a1-04": [
+        (
+            "ex-pkp-komunikat.mp3",
+            VOICE_FEMALE,
+            "Uwaga, pasażerowie! Pociąg Intercity ze stacji Wrocław Główny do Krakowa Głównego wjedzie na peron trzeci, tor drugi, z opóźnieniem piętnastu minut.",
+        ),
+        ("dlg-1.mp3", VOICE_FEMALE, "Dzień dobry! W czym mogę Panu pomóc?"),
+        (
+            "dlg-2.mp3",
+            VOICE_MALE,
+            "Dzień dobry! Poproszę jeden bilet normalny na pociąg do Krakowa na dzisiaj po południu. Czy jest połączenie bezpośrednie?",
+        ),
+        (
+            "dlg-3.mp3",
+            VOICE_FEMALE,
+            "Tak, pociąg Intercity odjeżdża o czternastej piętnaście z peronu trzeciego, tor drugi. Czy woli Pan miejsce przy oknie czy przy korytarzu?",
+        ),
+        (
+            "dlg-4.mp3",
+            VOICE_MALE,
+            "Poproszę miejsce przy oknie, przodem do kierunku jazdy. Ile kosztuje ten bilet i czy pociąg nie ma opóźnienia?",
+        ),
+        (
+            "dlg-5.mp3",
+            VOICE_FEMALE,
+            "Bilet kosztuje sześćdziesiąt osiem złotych. Pociąg jedzie zgodnie z rozkładem. Proszę, oto Pana bilet i paragon. Szerokiej drogi!",
+        ),
+        (
+            "quest-npc-1.mp3",
+            VOICE_FEMALE,
+            "Dzień dobry! Dokąd Pan jedzie i jaki bilet Pan wybiera?",
+        ),
+        (
+            "quest-npc-2.mp3",
+            VOICE_MALE,
+            "Przepraszam, czy wie Pan, skąd odjeżdża autobus na lotnisko i gdzie kupię bilet?",
+        ),
+        (
+            "voc-jechac.mp3",
+            VOICE_FEMALE,
+            "jechać. Jadę pociągiem do Krakowa, a oni jadą nad morze.",
+        ),
+        (
+            "voc-isc.mp3",
+            VOICE_MALE,
+            "iść. Idę na dworzec pieszo, bo mieszkam bardzo blisko.",
+        ),
+        (
+            "voc-polaczenie.mp3",
+            VOICE_FEMALE,
+            "połączenie bezpośrednie. Czy na tej trasie jest połączenie bezpośrednie do Gdańska?",
+        ),
+        (
+            "voc-przesiadka.mp3",
+            VOICE_MALE,
+            "przesiadka, z przesiadką. Ten pociąg jedzie niestety z przesiadką w Poznaniu.",
+        ),
+        (
+            "voc-peron.mp3",
+            VOICE_FEMALE,
+            "peron, tor. Pociąg odjeżdża z peronu trzeciego przy torze drugim.",
+        ),
+        (
+            "voc-rozklad.mp3",
+            VOICE_MALE,
+            "rozkład jazdy. Na przystanku wisi nowy rozkład jazdy autobusów.",
+        ),
+        (
+            "voc-kasownik.mp3",
+            VOICE_FEMALE,
+            "kasownik, skasować bilet. Po wejściu do tramwaju trzeba od razu skasować bilet w kasowniku.",
+        ),
+        (
+            "voc-ulgowy.mp3",
+            VOICE_MALE,
+            "bilet normalny, bilet ulgowy. Studenci kupują bilet ulgowy, a dorośli bilet normalny.",
+        ),
+        (
+            "voc-kierunek.mp3",
+            VOICE_FEMALE,
+            "kierunek, przodem do kierunku jazdy. Zawsze wybieram w pociągu miejsce przodem do kierunku jazdy.",
+        ),
+        (
+            "voc-rondo.mp3",
+            VOICE_MALE,
+            "rondo. Na rondzie trzeba skręcić w drugi zjazd w prawo.",
+        ),
+        (
+            "voc-poczta.mp3",
+            VOICE_FEMALE,
+            "poczta, na poczcie. Muszę wysłać list polecony na poczcie głównej.",
+        ),
+        (
+            "voc-biuro.mp3",
+            VOICE_MALE,
+            "biuro, w biurze. Od poniedziałku do środy pracuję w biurze w centrum.",
+        ),
+    ],
 }
 
 

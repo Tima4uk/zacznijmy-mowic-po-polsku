@@ -1,7 +1,7 @@
 // Service Worker for "Zaczynam mówić po polsku" PWA
-const PAGES_CACHE = 'po-polsku-pages-v2';
-const STATIC_CACHE = 'po-polsku-static-v2';
-const AUDIO_CACHE = 'po-polsku-audio-v2';
+const PAGES_CACHE = 'po-polsku-pages-v3';
+const STATIC_CACHE = 'po-polsku-static-v3';
+const AUDIO_CACHE = 'po-polsku-audio-v3';
 const CURRENT_CACHES = [PAGES_CACHE, STATIC_CACHE, AUDIO_CACHE];
 
 // Хешированные чанки /_next/static/ накапливаются с каждым деплоем — храним только последние N

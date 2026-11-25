@@ -38,15 +38,15 @@ export const MODULE_A1_02: CourseModule = {
           {
             ruleTitle: '1. Правило „два, три, четыре” и главная ловушка чисел 21, 31, 101, 121!',
             explanationRu:
-              'В русском языке после составных чисел на «один» существительное стоит в единственном числе (21 злотый, 31 куртка, 51 окно). В польском языке единственное число употребляется ТОЛЬКО с числом 1 (jeden złoty, jedna kurtka, jedno okno)! Начиная с 21 и до бесконечности: 1) если число оканчивается на 2, 3, 4 (кроме 12, 13, 14!) — используется форма Именительного мн.ч. «2–4» (dwa, trzy, cztery złote / kurtki / okna; 22 = dwadzieścia dwa złote, 102 = sto dwa złote); 2) если на конце стоит 5, 6, 7, 8, 9, 0 или 1 (включая 11–14, 21, 31, 101, 121!) — слово jeden НЕ меняется по родам, а существительное обязательно ставится в Родительный падеж мн.ч. «5–21»: dwadzieścia jeden złotych (21 зл.), sto jeden złotych (101 зл.), sto dwadzieścia jeden złotych (121 зл.), dwadzieścia jeden kurtek (21 куртка), pięćdziesiąt jeden okien (51 окно).',
+              'В русском языке после составных чисел на «один» существительное стоит в единственном числе (21 злотый, 31 куртка, 51 окно). В польском языке единственное число употребляется ТОЛЬКО с числом 1 (jeden złoty / grosz, jedna kurtka, jedno okno)! Начиная с 21 и до бесконечности (для не-мужско-личных существительных — niemęskoosobowy): 1) если число оканчивается на 2, 3, 4 (кроме 12, 13, 14!) — используется форма Именительного мн.ч. «2–4» (dwa, trzy, cztery złote / grosze / kurtki / okna; 22 = dwadzieścia dwa złote, 102 = sto dwa złote); 2) если на конце стоит 5, 6, 7, 8, 9, 0 или 1 (включая 11–14, 21, 31, 101, 121!) — слово jeden НЕ меняется по родам, а существительное обязательно ставится в Родительный падеж мн.ч. «5–21»: dwadzieścia jeden złotych / groszy (21 зл./грош), sto jeden złotych / groszy, sto dwadzieścia jeden złotych, dwadzieścia jeden kurtek (21 куртка), pięćdziesiąt jeden okien (51 окно).',
             wrongExample: 'Dwadzieścia jeden złoty / Dwadzieścia jedna kurtka / Sto jeden złoty',
-            correctExample: 'Jeden złoty, dwa złote, dwadzieścia jeden złotych, sto dwa złote, dwadzieścia jeden kurtek.',
-            translationRu: 'Один злотый, два злотых, двадцать один злотый, сто два злотых, двадцать одна куртка.',
+            correctExample: 'Jeden złoty (grosz), dwa złote (grosze), dwadzieścia jeden złotych (groszy), sto dwa złote, dwadzieścia jeden kurtek.',
+            translationRu: 'Один злотый (грош), два злотых (гроша), двадцать один злотый (грош), сто два злотых, двадцать одна куртка.',
           },
           {
-            ruleTitle: '2. Орфографические ловушки числительных 11–900',
+            ruleTitle: '2. Орфографические ловушки числительных 11–900 и разговорные деньги',
             explanationRu:
-              'Обратите внимание на написание: 15 = piętnaście (с ę и t), 40 = czterdzieści (не «сорок»!), 50–90 пишутся с окончанием -dziesiąt (pięćdziesiąt, osiemdziesiąt — обязательно через i после s!, dziewięćdziesiąt). В сотнях: 200 = dwieście, 300 = trzysta, 400 = czterysta, а 500–900 пишутся слитно с -set и ударением на первый слог (pię́ćset, széśćset).',
+              'Обратите внимание на написание: 15 = piętnaście (с ę и t), 40 = czterdzieści (не «сорок»!), 50–90 пишутся с окончанием -dziesiąt (pięćdziesiąt, osiemdziesiąt — обязательно через i после s!, dziewięćdziesiąt). В сотнях: 200 = dwieście, 300 = trzysta, 400 = czterysta, а 500–900 пишутся слитно с -set и ударением на первый слог (pię́ćset, széśćset). В живой речи 10 злотых часто называют dycha, а 100 злотых — stówka.',
             wrongExample: 'osemdziesiąt / czterysta pięćdziesiąt złote',
             correctExample: 'osiemdziesiąt złotych, czterysta pięćdziesiąt złotych',
             translationRu: 'восемьдесят злотых, четыреста пятьдесят злотых',
@@ -62,20 +62,20 @@ export const MODULE_A1_02: CourseModule = {
           {
             ruleTitle: '4. Правило „Десять Е” во множественном числе (dwa tygodnie, trzy klucze) и исключения (-i/-y)',
             explanationRu:
-              'После числительных 2, 3, 4 (и во множественном числе вообще) женско-вещные существительные с основой на мягкие и отвердевшие согласные (-c/-ca, -i/-ia, -j/-ja, -l/-la, -ż, -cz, -rz, -sz, -ć, -ń, -ś, -ź и группа с беглым -e-) получают окончание -e (-ie): miesiąc → dwa miesiące, ulica → dwie ulice, kawiarnia → dwie kawiarnie, pokój → trzy pokoje, stacja → dwie stacje, hotel → dwa hotele, klucz → dwa klucze, talerz → cztery talerze, kosz → dwa kosze, tydzień → dwa tygodnie, pieniądz → pieniądze, ręka → dwie ręce (но со счётом дней всегда dni: dwa dni!). Исключения женского рода на согласную получают -i или -y: rzecz → rzeczy (вещи), myśl → myśli (мысли), część → części (части), odpowiedź → odpowiedzi (ответы), kość → kości.',
+              'После числительных 2, 3, 4 (и во множественном числе вообще) женско-вещные существительные с основой на мягкие и отвердевшие согласные (-c/-ca, -i/-ia, -j/-ja, -l/-la, -ż, -cz, -rz, -sz, -ć, -ń, -ś, -ź и группа с беглым -e-) получают окончание -e (-ie): miesiąc → dwa miesiące, ulica → dwie ulice, kawiarnia → dwie kawiarnie, pokój → trzy pokoje, stacja → dwie stacje, hotel → dwa hotele, klucz → dwa klucze, talerz → cztery talerze, kosz → dwa kosze, tydzień → dwa tygodnie, łokieć → łokcie, paznokieć → paznokcie, pieniądz → pieniądze, ręka → dwie ręce (но со счётом дней всегда dni: dwa dni!). Исключения женского рода на согласную получают -i или -y: rzecz → rzeczy (вещи), myśl → myśli (мысли), część → części (части), odpowiedź → odpowiedzi (ответы), kość → kości, gęś → gęsi.',
             wrongExample: 'Dwa tydzień / Trzy kluczy / Dwie ulicy / Te rzecze',
             correctExample: 'Dwa tygodnie, trzy dni, cztery miesiące, dwa klucze, dwie ulice, ważne rzeczy i myśli.',
             translationRu: 'Две недели, три дня, четыре месяца, два ключа, две улицы, важные вещи и мысли.',
           },
         ],
         table: {
-          headers: ['Диапазон чисел', 'złoty (м.р.)', 'kurtka / książka (ж.р.)', 'okno (ср.р.)'],
+          headers: ['Диапазон чисел', 'złoty / grosz (м.р.)', 'kurtka / książka (ж.р.)', 'okno (ср.р.)'],
           rows: [
-            ['1 (только ед.ч.!)', 'jeden złoty', 'jedna kurtka / książka', 'jedno okno'],
-            ['2, 3, 4 (И.п. мн.ч.)', 'dwa, trzy, cztery złote', 'dwie, trzy, cztery kurtki / książki', 'dwa, trzy, cztery okna'],
-            ['5 – 21 (Р.п. мн.ч., вкл. 11–14 и 21!)', 'pięć ... dwadzieścia jeden złotych', 'pięć ... dwadzieścia jeden kurtek / książek', 'pięć ... dwadzieścia jeden okien'],
-            ['22–24, 32–34, 102–104 (на 2, 3, 4)', 'dwadzieścia dwa / sto dwa złote', 'dwadzieścia dwie kurtki / książki', 'dwadzieścia dwa okna'],
-            ['25–31, 100, 101, 121 (на 5–9, 0, 1)', 'trzydzieści jeden / sto jeden złotych', 'trzydzieści jeden kurtek / książek', 'pięćdziesiąt jeden okien'],
+            ['1 (только ед.ч.!)', 'jeden złoty / grosz', 'jedna kurtka / książka', 'jedno okno'],
+            ['2, 3, 4 (И.п. мн.ч.)', 'dwa, trzy, cztery złote / grosze', 'dwie, trzy, cztery kurtki / książki', 'dwa, trzy, cztery okna'],
+            ['5 – 21 (Р.п. мн.ч., вкл. 11–14 и 21!)', 'pięć ... dwadzieścia jeden złotych / groszy', 'pięć ... dwadzieścia jeden kurtek / książek', 'pięć ... dwadzieścia jeden okien'],
+            ['22–24, 32–34, 102–104 (на 2, 3, 4)', 'dwadzieścia dwa / sto dwa złote / grosze', 'dwadzieścia dwie kurtki / książki', 'dwadzieścia dwa okna'],
+            ['25–31, 100, 101, 121 (на 5–9, 0, 1)', 'trzydzieści jeden / sto jeden złotych / groszy', 'trzydzieści jeden kurtek / książek', 'pięćdziesiąt jeden okien'],
           ],
         },
       },
@@ -437,6 +437,108 @@ export const MODULE_A1_02: CourseModule = {
             },
           ],
         },
+        {
+          id: 'ex-a1-02-2-4',
+          type: 'matching_pairs',
+          skill: 'vocabulary',
+          difficulty: 1,
+          promptRu:
+            'Соедините отчислительные существительные (rzeczowniki odliczebnikowe) с их значением в живой речи:',
+          leftColumnLabel: 'Польское слово',
+          rightColumnLabel: 'Значение в живой речи',
+          grammarTag: 'Rzeczowniki odliczebnikowe',
+          explanationRu:
+            'Поляки активно используют слова zerówka, jedynka, dwójka (we dwójkę), szóstka, ósemka для маршрутов, классов, оценок и совместных дел.',
+          pairs: [
+            {
+              id: 'odl-1',
+              leftText: 'zerówka',
+              rightText: 'нулевой подготовительный класс в школе',
+            },
+            {
+              id: 'odl-2',
+              leftText: 'jedynka',
+              rightText: 'трамвай №1 или одноместный номер',
+            },
+            {
+              id: 'odl-3',
+              leftText: 'we dwójkę',
+              rightText: 'вдвоём (пойти куда-то)',
+            },
+            {
+              id: 'odl-4',
+              leftText: 'szóstka',
+              rightText: 'высшая школьная оценка «6»',
+            },
+            {
+              id: 'odl-5',
+              leftText: 'ósemka',
+              rightText: 'маршрут №8 или квартира №8',
+            },
+          ],
+        },
+        {
+          id: 'ex-a1-02-2-5',
+          type: 'cloze_input',
+          skill: 'grammar',
+          difficulty: 2,
+          promptRu:
+            'Напишите точное время (O której godzinie? — окончание -ej / -iej после g):',
+          sentenceTemplate: 'Spotkanie zaczyna się o godzinie {{0}} (2:00), a kończy o {{1}} (6:00) po południu.',
+          grammarTag: 'O której godzinie? (o drugiej, o szóstej)',
+          explanationRu:
+            'На вопрос «во сколько?» (o której godzinie?) порядковое числительное женского рода получает -ej, а после g/k пишется -iej: o drugiej, o szóstej.',
+          blanks: [
+            {
+              acceptedAnswers: ['drugiej'],
+              baseWordHint: 'druga → o ... (после g: -iej!)',
+            },
+            {
+              acceptedAnswers: ['szóstej'],
+              baseWordHint: 'szósta → o ... (через ó)',
+            },
+          ],
+        },
+        {
+          id: 'ex-a1-02-2-6',
+          type: 'word_bank',
+          skill: 'speaking',
+          difficulty: 2,
+          promptRu: 'Соберите фразу: «Сейчас восемь тридцать, я жду восьмёрку на остановке».',
+          targetSentences: ['Teraz jest ósma trzydzieści, czekam na ósemkę na przystanku.'],
+          tokens: [
+            'Teraz',
+            'jest',
+            'ósma',
+            'trzydzieści,',
+            'czekam',
+            'na',
+            'ósemkę',
+            'na',
+            'przystanku.',
+            'osiem',
+            'ósmej',
+          ],
+          grammarTag: 'Godzina (ósma) vs tramwaj (ósemka)',
+          explanationRu:
+            'Часы — порядковое числительное ж.р. (jest ósma trzydzieści), а трамвай №8 после czekam na стоит в Bierniku (czekam na ósemkę).',
+        },
+        {
+          id: 'ex-a1-02-2-7',
+          type: 'error_detector',
+          skill: 'grammar',
+          difficulty: 2,
+          promptRu:
+            'Найдите русско-белорусскую кальку в составном порядковом числительном (21-й век) и замените слово:',
+          words: ['Żyjemy', 'w', 'dwadzieścia', 'pierwszym', 'wieku', 'w', 'Europie.'],
+          errorWordIndex: 2,
+          acceptedCorrections: ['dwudziestym'],
+          errorHintRu:
+            'В двузначных порядковых числительных (21–99) в польском языке ОБА слова становятся порядковыми и склоняются!',
+          grammarTag: 'Liczebniki porządkowe złożone: w dwudziestym pierwszym wieku',
+          explanationRu:
+            '21-й по-польски — dwudziesty pierwszy, а в Miejscowniku («в 21-м веке») оба слова меняются: w dwudziestym pierwszym wieku!',
+        },
       ],
     },
 
@@ -642,6 +744,88 @@ export const MODULE_A1_02: CourseModule = {
           grammarTag: 'Po ile + Czyj',
           explanationRu:
             '«По сколько (почём) эти яблоки?» = «Po ile są te jabłka?», «Чей это дом?» = «Czyj to jest dom? / Czyj jest ten dom?».',
+        },
+        {
+          id: 'ex-a1-02-3-5',
+          type: 'matching_pairs',
+          skill: 'grammar',
+          difficulty: 1,
+          promptRu: 'Соедините вопросительные слова с их точным значением и функцией:',
+          leftColumnLabel: 'Вопросительное слово',
+          rightColumnLabel: 'Значение и функция',
+          grammarTag: 'Słowa pytające (przestrzeń, przyczyna, cel)',
+          explanationRu:
+            'Gdzie = где (место), Dokąd = куда (направление), Którędy = какой дорогой, Po co = зачем (цель), Dlaczego / Czemu = почему (причина).',
+          pairs: [
+            {
+              id: 'pyt-1',
+              leftText: 'Gdzie?',
+              rightText: 'Где? (местонахождение)',
+            },
+            {
+              id: 'pyt-2',
+              leftText: 'Dokąd?',
+              rightText: 'Куда? (направление движения)',
+            },
+            {
+              id: 'pyt-3',
+              leftText: 'Którędy?',
+              rightText: 'Какой дорогой? Каким путём?',
+            },
+            {
+              id: 'pyt-4',
+              leftText: 'Po co?',
+              rightText: 'Зачем? (с какой целью?)',
+            },
+            {
+              id: 'pyt-5',
+              leftText: 'Dlaczego? / Czemu?',
+              rightText: 'Почему? (по какой причине?)',
+            },
+          ],
+        },
+        {
+          id: 'ex-a1-02-3-6',
+          type: 'cloze_input',
+          skill: 'grammar',
+          difficulty: 2,
+          promptRu:
+            'Вставьте частицу вопроса «Czy» и различайте «jaki» (качество) vs «który» (порядок/номер):',
+          sentenceTemplate:
+            '{{0}} (ли — вопрос да/нет) wiesz, {{1}} (какой по качеству) jest ten film i na {{2}} (котором по счёту) peronie stoi pociąg?',
+          grammarTag: 'Czy + Jaki vs Który',
+          explanationRu:
+            'Общий вопрос начинается с «Czy», о качестве фильма спрашивает «jaki», а о номере перрона из списка — «który» (na którym peronie).',
+          blanks: [
+            {
+              acceptedAnswers: ['Czy', 'czy'],
+              baseWordHint: 'частица вопроса (Czy)',
+            },
+            {
+              acceptedAnswers: ['jaki', 'Jaki'],
+              baseWordHint: 'какой по качеству (jaki)',
+            },
+            {
+              acceptedAnswers: ['którym', 'Którym'],
+              baseWordHint: 'który → na ... (П.п.)',
+            },
+          ],
+        },
+        {
+          id: 'ex-a1-02-3-7',
+          type: 'error_detector',
+          skill: 'grammar',
+          difficulty: 2,
+          promptRu:
+            'Найдите ошибку в вопросе о времени на часах («Который сейчас час?») и исправьте вопросительное слово:',
+          words: ['Przepraszam,', 'czy', 'wie', 'Pan,', 'jaka', 'jest', 'teraz', 'godzina?'],
+          errorWordIndex: 4,
+          acceptedCorrections: ['która'],
+          errorHintRu:
+            'Для времени, этажа и номера маршрута поляки используют który/która, а не jaki/jaka!',
+          grammarTag: 'Pułapka: Która jest godzina? (nie Jaka!)',
+          explanationRu:
+            'Время на часах — это выбор конкретного часа из 24 вариантов, поэтому всегда спрашиваем: Która jest godzina?',
         },
       ],
     },
@@ -1138,11 +1322,11 @@ export const MODULE_A1_02: CourseModule = {
     },
     {
       tag: 'ERR_VERB_GOV',
-      title: '1 złoty • 2–4, 22–24, 102 złote • 5–21, 25–31, 101, 121 złotych (kurtek, okien)',
+      title: '1 złoty / grosz • 2–4, 22–24, 102 złote / grosze • 5–21, 25–31, 101, 121 złotych / groszy (kurtek, okien)',
       wrongPl: 'Płacę dwadzieścia jeden złoty / Kupiłam dwadzieścia jedną kurtkę i sto jeden złoty.',
-      correctPl: 'Płacę dwadzieścia jeden złotych (sto dwa złote) / W sklepie jest dwadzieścia jeden kurtek i pięćdziesiąt jeden okien.',
+      correctPl: 'Płacę dwadzieścia jeden złotych (pięćdziesiąt groszy / sto dwa złote) / W sklepie jest dwadzieścia jeden kurtek i pięćdziesiąt jeden okien.',
       explanationRu:
-        'В польском языке единственное число используется ТОЛЬКО с числом 1! Во всех составных числах на «jeden» (21, 31, 51, 101, 121) слово jeden не меняется по родам, а существительное всегда ставится в Родительный падеж мн.ч. (złotych, kurtek, książek, okien).',
+        'В польском языке единственное число используется ТОЛЬКО с числом 1 (jeden złoty / grosz)! Во всех составных числах на «jeden» (21, 31, 51, 101, 121) слово jeden не меняется по родам, а существительное (для niemęskoosobowy) всегда ставится в Родительный падеж мн.ч. (złotych, groszy, kurtek, książek, okien).',
     },
     {
       tag: 'ERR_FALSE_FRIEND',

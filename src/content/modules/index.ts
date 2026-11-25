@@ -3,6 +3,7 @@ import { MODULE_A0_01 } from './mod-a0-01';
 import { MODULE_A1_01 } from './mod-a1-01';
 import { MODULE_A1_02 } from './mod-a1-02';
 import { MODULE_A1_03 } from './mod-a1-03';
+import { MODULE_A1_04 } from './mod-a1-04';
 
 /**
  * Единый реестр всех разработанных учебных модулей.
@@ -15,6 +16,7 @@ export const ALL_MODULES: CourseModule[] = [
   MODULE_A1_01,
   MODULE_A1_02,
   MODULE_A1_03,
+  MODULE_A1_04,
 ];
 
 export function getModuleById(moduleId: string): CourseModule {

@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useId, useRef, useState } from 'react';
-import { X, ShieldAlert, CheckCircle2, Sparkles, HelpCircle, Hash, BookOpen, Layers } from 'lucide-react';
+import { X, ShieldAlert, CheckCircle2, Sparkles, HelpCircle, Hash, BookOpen, Layers, Users } from 'lucide-react';
 import { getModuleById } from '@/content/modules';
 import { useAppStore } from '@/store/useAppStore';
 
@@ -12,7 +12,7 @@ interface GrammarDialogProps {
 
 /**
  * Модальное окно справочника грамматики, падежей, вопросительных слов, числительных,
- * множественного числа («Правило 10 Е») и «Клиники типичных ошибок белоруса» (Error Clinic).
+ * множественного числа («Правило 10 Е»), местоимений в 5 родах и «Клиники типичных ошибок белоруса» (Error Clinic).
  * Использует нативный <dialog closedby="any"> с fallback-обработчиком клика по backdrop.
  */
 export function GrammarDialog({ isOpen, onClose }: GrammarDialogProps) {
@@ -21,7 +21,7 @@ export function GrammarDialog({ isOpen, onClose }: GrammarDialogProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const titleId = useId();
   const [cheatTab, setCheatTab] = useState<
-    'verbs_clinic' | 'cases_questions' | 'numerals' | 'plural_10e'
+    'verbs_clinic' | 'cases_questions' | 'numerals' | 'plural_10e' | 'pronouns_5g'
   >('verbs_clinic');
 
   useEffect(() => {
@@ -142,6 +142,19 @@ export function GrammarDialog({ isOpen, onClose }: GrammarDialogProps) {
             <Layers className="h-3.5 w-3.5" aria-hidden="true" />
             Мн. число: «10 Е» и исключения
           </button>
+
+          <button
+            type="button"
+            onClick={() => setCheatTab('pronouns_5g')}
+            className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-bold transition-colors ${
+              cheatTab === 'pronouns_5g'
+                ? 'bg-red-600 text-white'
+                : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+            }`}
+          >
+            <Users className="h-3.5 w-3.5" aria-hidden="true" />
+            Местоимения: 5 родов (ten/ci)
+          </button>
         </div>
       </div>
 
@@ -250,11 +263,11 @@ export function GrammarDialog({ isOpen, onClose }: GrammarDialogProps) {
                       <td className="px-3 py-2 font-bold text-amber-950">
                         oni, one, panowie, panie, państwo
                       </td>
-                      <td className="px-3 py-2 font-bold text-red-700">-ją (-ą)</td>
-                      <td className="px-3 py-2 font-bold text-indigo-700">-ją (-ą)</td>
-                      <td className="px-3 py-2 font-bold text-emerald-700">-ją</td>
-                      <td className="px-3 py-2 font-bold text-amber-800">-ją</td>
-                      <td className="px-3 py-2 font-bold text-slate-900">są, -ją (-dzą)</td>
+                      <td className="px-3 py-2 font-bold text-red-700">-ą</td>
+                      <td className="px-3 py-2 font-bold text-indigo-700">-ą</td>
+                      <td className="px-3 py-2 font-bold text-emerald-700">-ą</td>
+                      <td className="px-3 py-2 font-bold text-amber-800">-ą</td>
+                      <td className="px-3 py-2 font-bold text-slate-900">są, -ą</td>
                     </tr>
                   </tbody>
                 </table>
@@ -279,7 +292,8 @@ export function GrammarDialog({ isOpen, onClose }: GrammarDialogProps) {
                     </li>
                     <li>
                       <strong>3 л. мн. ч. (oni, one, państwo):</strong> все глаголы оканчиваются на носовую{' '}
-                      <strong>-ą</strong> (<strong>-ją / -ą</strong>).
+                      <strong>-ą</strong> (-j- перед <strong>-ą</strong> пишется только там, где оно есть в основе:{' '}
+                      <em>czytają, pracują, rozumieją</em>; но <em>piszą, mówią, robią, wiedzą</em>).
                     </li>
                   </ul>
                 </div>
@@ -376,7 +390,7 @@ export function GrammarDialog({ isOpen, onClose }: GrammarDialogProps) {
                   </tbody>
                 </table>
               </div>
-              <div className="rounded-xl border border-indigo-200 bg-indigo-50/70 p-3.5 text-xs text-indigo-950 space-y-1.5">
+              <div className="rounded-xl border border-indigo-200 bg-indigo-50/70 p-3.5 text-xs text-indigo-950 space-y-2">
                 <p className="font-bold">
                   💡 Семья глагола „wiedzieć” (13 неправильных глаголов на -wiedzieć) и повелительное наклонение (3 л. мн.ч. минус «ą»):
                 </p>
@@ -391,6 +405,31 @@ export function GrammarDialog({ isOpen, onClose }: GrammarDialogProps) {
                   <strong>podpowiedzieć</strong> (подсказать) → <strong>podpowiedz!</strong> •{' '}
                   <strong>dowiedzieć się</strong> (узнать) → <strong>dowiedz się!</strong> •{' '}
                   <strong>wypowiedzieć umowę / swoje zdanie</strong> (расторгнуть договор / высказать мнение).
+                </p>
+                <div className="rounded-lg border border-indigo-200 bg-white/80 p-2.5 space-y-1">
+                  <p className="font-bold text-indigo-900">
+                    ⏳ Czas przeszły (прошедшее время) глагола „wiedzieć” (чередование a → e в męskoosobowy):
+                  </p>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-[11px] sm:text-xs">
+                    <div>
+                      <span className="font-semibold text-slate-700">Ед. ч.:</span>{' '}
+                      ja <strong>wiedziałem / wiedziałam</strong>, ty <strong>wiedziałeś / wiedziałaś</strong>,{' '}
+                      on (pan) <strong>wiedział</strong> • ona (pani) <strong>wiedziała</strong> • ono{' '}
+                      <strong>wiedziało</strong>
+                    </div>
+                    <div>
+                      <span className="font-semibold text-slate-700">Мн. ч.:</span>{' '}
+                      my <strong>wiedzieliśmy / wiedziałyśmy</strong>, wy{' '}
+                      <strong>wiedzieliście / wiedziałyście</strong>, oni (panowie, państwo){' '}
+                      <strong>wiedzieli</strong> • one (panie) <strong>wiedziały</strong>
+                    </div>
+                  </div>
+                </div>
+                <p>
+                  • <strong>Идиомы уровня B1/B2:</strong> <em>wiedzieć z góry</em> (знать заранее),{' '}
+                  <em>to się wie</em> (само собой разумеется), <em>powiedzmy</em> (скажем),{' '}
+                  <em>że tak powiem</em> (так сказать), <em>nie jest powiedziane</em> (не факт / неизвестно),{' '}
+                  <em>wiedzieć, skąd wiatr wieje</em> (чуять, откуда ветер дует).
                 </p>
               </div>
             </section>
@@ -563,6 +602,36 @@ export function GrammarDialog({ isOpen, onClose }: GrammarDialogProps) {
                   </tbody>
                 </table>
               </div>
+              <p className="text-xs text-slate-600">
+                Мужско-личные формы вопросов <strong>jacy, którzy, czyi</strong> (для группы с мужчинами) собраны во вкладке{' '}
+                <strong>«Местоимения: 5 родов»</strong>.
+              </p>
+            </section>
+
+            <section className="space-y-3">
+              <h3 className="text-sm font-semibold tracking-wider text-slate-500 uppercase">
+                Польские имена и неочевидные уменьшительные (для общения и Wołacz)
+              </h3>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                <div className="rounded-xl border border-rose-200 bg-rose-50/50 p-3.5 text-rose-950 space-y-1.5">
+                  <p className="font-bold text-rose-900">👩 Женские имена:</p>
+                  <p>
+                    <strong>Aleksandra → Ola</strong> • <strong>Joanna → Asia</strong> •{' '}
+                    <strong>Małgorzata → Gosia</strong> • <strong>Katarzyna → Kasia</strong> •{' '}
+                    <strong>Barbara → Basia</strong> • <strong>Zofia → Zosia</strong> •{' '}
+                    <strong>Magdalena → Magda</strong>
+                  </p>
+                </div>
+                <div className="rounded-xl border border-indigo-200 bg-indigo-50/50 p-3.5 text-indigo-950 space-y-1.5">
+                  <p className="font-bold text-indigo-900">👨 Мужские имена:</p>
+                  <p>
+                    <strong>Jakub → Kuba</strong> • <strong>Wojciech → Wojtek</strong> •{' '}
+                    <strong>Krzysztof → Krzysiek</strong> • <strong>Aleksander → Olek</strong> •{' '}
+                    <strong>Jan → Janek / Jaś</strong> • <strong>Stanisław → Staszek</strong> •{' '}
+                    <strong>Grzegorz → Grzesiek</strong>
+                  </p>
+                </div>
+              </div>
             </section>
           </>
         )}
@@ -577,10 +646,11 @@ export function GrammarDialog({ isOpen, onClose }: GrammarDialogProps) {
                 </p>
                 <ul className="list-disc pl-4 space-y-1">
                   <li>
-                    <strong>Цены, предметы и ловушка «21, 31, 101, 121»:</strong> 1 <em>złoty / kurtka / okno</em>{' '}
-                    (ТОЛЬКО для единицы!) • 2, 3, 4 (22–24, 32–34, 102–104) <em>złote / kurtki / okna</em> •{' '}
-                    <strong>5–21</strong> (включая 12–14 и ВСЕ составные числа на <strong>jeden</strong>: 21, 31, 101, 121!){' '}
-                    требуют Р.п. мн.ч.: <strong>dwadzieścia jeden złotych / kurtek / okien</strong>,{' '}
+                    <strong>Цены, предметы и ловушка «21, 31, 101, 121»:</strong> 1{' '}
+                    <em>złoty / grosz / kurtka / okno</em> (ТОЛЬКО для единицы!) • 2, 3, 4 (22–24, 32–34, 102–104){' '}
+                    <em>złote / grosze / kurtki / okna</em> • <strong>5–21</strong> (включая 12–14 и ВСЕ составные числа на{' '}
+                    <strong>jeden</strong>: 21, 31, 101, 121!) требуют Р.п. мн.ч.:{' '}
+                    <strong>dwadzieścia jeden złotych / groszy / kurtek / okien</strong>,{' '}
                     <strong>sto dwadzieścia jeden złotych</strong> (слово <em>jeden</em> в 21+ не меняется по родам!).
                   </li>
                   <li>
@@ -600,7 +670,7 @@ export function GrammarDialog({ isOpen, onClose }: GrammarDialogProps) {
                   <thead className="bg-slate-50 text-xs font-semibold text-slate-600 uppercase">
                     <tr>
                       <th className="px-3 py-2">Диапазон чисел</th>
-                      <th className="px-3 py-2">złoty / dom (м.р.)</th>
+                      <th className="px-3 py-2">złoty / grosz / dom (м.р.)</th>
                       <th className="px-3 py-2">kurtka / książka (ж.р.)</th>
                       <th className="px-3 py-2">okno (ср.р.)</th>
                     </tr>
@@ -608,25 +678,28 @@ export function GrammarDialog({ isOpen, onClose }: GrammarDialogProps) {
                   <tbody className="divide-y divide-slate-200">
                     <tr>
                       <td className="px-3 py-1.5 font-bold">Только 1</td>
-                      <td className="px-3 py-1.5">jeden złoty / dom</td>
+                      <td className="px-3 py-1.5">jeden złoty / grosz / dom</td>
                       <td className="px-3 py-1.5">jedna kurtka / książka</td>
                       <td className="px-3 py-1.5">jedno okno</td>
                     </tr>
                     <tr className="bg-emerald-50/50">
                       <td className="px-3 py-1.5 font-bold text-emerald-900">2–4, 22–24, 32–34, 102–104</td>
-                      <td className="px-3 py-1.5 font-semibold">dwa złote / domy</td>
+                      <td className="px-3 py-1.5 font-semibold">dwa złote / grosze / domy</td>
                       <td className="px-3 py-1.5 font-semibold">dwie kurtki / książki</td>
                       <td className="px-3 py-1.5 font-semibold">dwa okna</td>
                     </tr>
                     <tr className="bg-red-50/50">
                       <td className="px-3 py-1.5 font-bold text-red-800">5–21, 25–31, 100, 101, 121</td>
-                      <td className="px-3 py-1.5 font-bold text-red-700">pięć / 21 złotych, domów</td>
+                      <td className="px-3 py-1.5 font-bold text-red-700">pięć / 21 złotych / groszy / domów</td>
                       <td className="px-3 py-1.5 font-bold text-red-700">pięć / 21 kurtek, książek</td>
                       <td className="px-3 py-1.5 font-bold text-red-700">pięć / 21 okien</td>
                     </tr>
                   </tbody>
                 </table>
               </div>
+              <p className="text-xs text-slate-600">
+                Примечание: для лично-мужской формы (dwóch/trzech/pięciu panów) правило «2–4» в таком виде не действует.
+              </p>
 
               <div className="overflow-x-auto rounded-xl border border-slate-200">
                 <table className="w-full text-left text-xs sm:text-sm">
@@ -685,7 +758,7 @@ export function GrammarDialog({ isOpen, onClose }: GrammarDialogProps) {
                       <td className="px-3 py-1.5 font-bold">9 / 10</td>
                       <td className="px-3 py-1.5">dziewięć / dziesięć</td>
                       <td className="px-3 py-1.5">dziewiąty / dziesiąty</td>
-                      <td className="px-3 py-1.5">dziewiątka / dziesiątka</td>
+                      <td className="px-3 py-1.5">dziewiątka / dziesiątka (разг. <strong>dycha</strong> = 10 zł)</td>
                     </tr>
                     <tr className="bg-amber-50/40">
                       <td className="px-3 py-1.5 font-bold">11 / 12</td>
@@ -721,7 +794,7 @@ export function GrammarDialog({ isOpen, onClose }: GrammarDialogProps) {
                       <td className="px-3 py-1.5 font-bold">100 / 200</td>
                       <td className="px-3 py-1.5">sto / dwieście</td>
                       <td className="px-3 py-1.5">setny / dwusetny</td>
-                      <td className="px-3 py-1.5">setka</td>
+                      <td className="px-3 py-1.5">setka (разг. <strong>stówka</strong> = 100 zł)</td>
                     </tr>
                     <tr>
                       <td className="px-3 py-1.5 font-bold">300 / 400 / 500</td>
@@ -734,6 +807,22 @@ export function GrammarDialog({ isOpen, onClose }: GrammarDialogProps) {
                       <td className="px-3 py-1.5">tysiąc (2 tysiące, 5 tysięcy) / milion</td>
                       <td className="px-3 py-1.5">tysięczny / milionowy</td>
                       <td className="px-3 py-1.5">—</td>
+                    </tr>
+                    <tr className="bg-slate-50/70">
+                      <td className="px-3 py-1.5 font-bold">2000–9000</td>
+                      <td className="px-3 py-1.5">dwa–cztery tysiące, pięć–dziewięć tysięcy</td>
+                      <td className="px-3 py-1.5">
+                        dwutysięczny, trzytysięczny, czterotysięczny, pięciotysięczny, sześciotysięczny, siedmiotysięczny, ośmiotysięczny, dziewięciotysięczny
+                      </td>
+                      <td className="px-3 py-1.5">—</td>
+                    </tr>
+                    <tr>
+                      <td className="px-3 py-1.5 font-bold">10 000 / 100 000</td>
+                      <td className="px-3 py-1.5">dziesięć tysięcy / sto tysięcy</td>
+                      <td className="px-3 py-1.5">dziesięciotysięczny / stutysięczny</td>
+                      <td className="px-3 py-1.5 text-xs text-slate-600">
+                        примеры: 156 (sto pięćdziesiąt sześć), 1989, 2015
+                      </td>
                     </tr>
                   </tbody>
                 </table>
@@ -809,16 +898,21 @@ export function GrammarDialog({ isOpen, onClose }: GrammarDialogProps) {
                     <tr>
                       <td className="px-3 py-1.5 font-bold">9</td>
                       <td className="px-3 py-1.5 font-semibold text-indigo-800">-ć, -ń, -ś, -ź → -cie, -nie</td>
-                      <td className="px-3 py-1.5">liść → liście, dłoń → dłonie, koń → konie (но с числами всегда: dwa/pięć dni!)</td>
+                      <td className="px-3 py-1.5">
+                        liść → liście, garść → garście / garści, dłoń → dłonie, koń → konie, baśń → baśni / baśnie, dzień → dni / dnie (с числами только: dwa/pięć dni!), wieś → wsi / wsie
+                      </td>
                     </tr>
                     <tr className="bg-amber-50/50">
                       <td className="px-3 py-1.5 font-bold text-red-700">10</td>
                       <td className="px-3 py-1.5 font-bold text-red-700">Беглая -e- и особые на -e</td>
                       <td className="px-3 py-1.5 font-medium">
-                        tydzień → <strong>tygodnie</strong>, ręka → <strong>ręce</strong>, pieniądz →{' '}
-                        <strong>pieniądze</strong>, mebel → <strong>meble</strong>, widelec → <strong>widelce</strong>,
-                        dworzec → <strong>dworce</strong>, palec → <strong>palce</strong>, szansa →{' '}
-                        <strong>szanse</strong>, złoty → <strong>złote</strong>
+                        tydzień → <strong>tygodnie</strong>, ręka → <strong>ręce</strong>, gołąb →{' '}
+                        <strong>gołębie</strong>, łokieć → <strong>łokcie</strong>, paznokieć →{' '}
+                        <strong>paznokcie</strong>, pieniądz → <strong>pieniądze</strong>, mebel →{' '}
+                        <strong>meble</strong>, widelec → <strong>widelce</strong>, dworzec → <strong>dworce</strong>,{' '}
+                        palec → <strong>palce</strong>, kwadrans → <strong>kwadranse</strong>, marchew →{' '}
+                        <strong>marchwie</strong>, szansa → <strong>szanse</strong>, awans / bilans / seans →{' '}
+                        <strong>-e / -y</strong>, złoty → <strong>złote</strong>
                       </td>
                     </tr>
                   </tbody>
@@ -836,7 +930,7 @@ export function GrammarDialog({ isOpen, onClose }: GrammarDialogProps) {
                 </p>
                 <p>
                   • <strong>myśl → myśli</strong> (мысли), <strong>brew → brwi</strong> (брови),{' '}
-                  <strong>pieśń → pieśni</strong> (песни)
+                  <strong>pieśń → pieśni</strong> (песни), <strong>gęś → gęsi</strong> (гуси)
                 </p>
                 <p>
                   • На <strong>-ć / -dź</strong>: <strong>część → części</strong> (части),{' '}
@@ -852,15 +946,300 @@ export function GrammarDialog({ isOpen, onClose }: GrammarDialogProps) {
                 </p>
                 <p>
                   • <strong>Окончание -e (-ie):</strong> rodzic → <strong>rodzice</strong>, kibic →{' '}
-                  <strong>kibice</strong>, nauczyciel → <strong>nauczyciele</strong>, obywatel →{' '}
-                  <strong>obywatele</strong>, przyjaciel → <strong>przyjaciele</strong>, lekarz →{' '}
-                  <strong>lekarze</strong>, dziennikarz → <strong>dziennikarze</strong>, żołnierz →{' '}
-                  <strong>żołnierze</strong>, koszykarz → <strong>koszykarze</strong>, gracz →{' '}
-                  <strong>gracze</strong>, listonosz → <strong>listonosze</strong>, gość → <strong>goście</strong>.
+                  <strong>kibice</strong>, złodziej → <strong>złodzieje</strong>, nauczyciel →{' '}
+                  <strong>nauczyciele</strong>, obywatel → <strong>obywatele</strong>, przyjaciel →{' '}
+                  <strong>przyjaciele</strong>, cieśla → <strong>cieśle</strong>, lekarz →{' '}
+                  <strong>lekarze</strong>, dziennikarz → <strong>dziennikarze</strong>, murarz →{' '}
+                  <strong>murarze</strong>, żołnierz → <strong>żołnierze</strong>, koszykarz →{' '}
+                  <strong>koszykarze</strong>, gracz → <strong>gracze</strong>, słuchacz →{' '}
+                  <strong>słuchacze</strong>, listonosz → <strong>listonosze</strong>, gość →{' '}
+                  <strong>goście</strong>, przechodzień → <strong>przechodnie</strong>.
                 </p>
                 <p>
                   • <strong>Почётное окончание -owie:</strong> ojciec → <strong>ojcowie</strong>, uczeń →{' '}
-                  <strong>uczniowie</strong>, konsul → <strong>konsulowie</strong>, pan → <strong>panowie</strong>.
+                  <strong>uczniowie</strong>, konsul → <strong>konsulowie</strong>, pan →{' '}
+                  <strong>panowie</strong>, stróż → <strong>stróże / stróżowie</strong>.
+                </p>
+              </div>
+            </section>
+          </>
+        )}
+
+        {/* ВКЛАДКА 5: МЕСТОИМЕНИЯ И ОПРЕДЕЛИТЕЛИ В 5 ФОРМАХ РОДА И ЧИСЛА */}
+        {cheatTab === 'pronouns_5g' && (
+          <>
+            <section className="space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h3 className="text-sm font-semibold tracking-wider text-slate-500 uppercase">
+                  Местоимения и определители: 5 форм рода и числа
+                </h3>
+                <span className="rounded-lg bg-red-50 px-2.5 py-1 text-xs font-bold text-red-700 border border-red-200">
+                  5 rodzajów i liczb
+                </span>
+              </div>
+
+              <p className="text-xs sm:text-sm text-slate-700 leading-relaxed">
+                Во множественном числе польского языка два рода:{' '}
+                <strong>niemęskoosobowy (one)</strong> — женщины, дети, животные, предметы; и{' '}
+                <strong>męskoosobowy (oni)</strong> — группа людей, в которой есть хотя бы один мужчина
+                (меняет окончания и согласные в основе: <em>te panie</em>, но <em>ci panowie</em>).
+              </p>
+
+              <div className="overflow-x-auto rounded-xl border border-slate-200">
+                <table className="w-full text-left text-xs sm:text-sm">
+                  <thead className="bg-slate-900 text-xs font-semibold text-white uppercase">
+                    <tr>
+                      <th className="px-2.5 py-2">#</th>
+                      <th className="px-2.5 py-2">М.р. (męski)</th>
+                      <th className="px-2.5 py-2">Ж.р. (żeński)</th>
+                      <th className="px-2.5 py-2">Ср.р. (nijaki)</th>
+                      <th className="px-2.5 py-2">Мн.ч. не-муж.-личн. (one)</th>
+                      <th className="px-2.5 py-2 text-amber-300">Мн.ч. муж.-личн. (oni)</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-200">
+                    <tr>
+                      <td className="px-2.5 py-1.5 font-bold">1</td>
+                      <td className="px-2.5 py-1.5">cały</td>
+                      <td className="px-2.5 py-1.5">cała</td>
+                      <td className="px-2.5 py-1.5">całe</td>
+                      <td className="px-2.5 py-1.5">całe</td>
+                      <td className="px-2.5 py-1.5 font-bold text-red-700">cali</td>
+                    </tr>
+                    <tr>
+                      <td className="px-2.5 py-1.5 font-bold">2</td>
+                      <td className="px-2.5 py-1.5">czyj</td>
+                      <td className="px-2.5 py-1.5">czyja</td>
+                      <td className="px-2.5 py-1.5">czyje</td>
+                      <td className="px-2.5 py-1.5">czyje</td>
+                      <td className="px-2.5 py-1.5 font-bold text-red-700">czyi</td>
+                    </tr>
+                    <tr>
+                      <td className="px-2.5 py-1.5 font-bold">3</td>
+                      <td className="px-2.5 py-1.5">czyjś</td>
+                      <td className="px-2.5 py-1.5">czyjaś</td>
+                      <td className="px-2.5 py-1.5">czyjeś</td>
+                      <td className="px-2.5 py-1.5">czyjeś</td>
+                      <td className="px-2.5 py-1.5 font-bold text-red-700">czyiś</td>
+                    </tr>
+                    <tr>
+                      <td className="px-2.5 py-1.5 font-bold">4</td>
+                      <td className="px-2.5 py-1.5">inny</td>
+                      <td className="px-2.5 py-1.5">inna</td>
+                      <td className="px-2.5 py-1.5">inne</td>
+                      <td className="px-2.5 py-1.5">inne</td>
+                      <td className="px-2.5 py-1.5 font-bold text-red-700">inni</td>
+                    </tr>
+                    <tr className="bg-amber-50/50">
+                      <td className="px-2.5 py-1.5 font-bold">5</td>
+                      <td className="px-2.5 py-1.5">jaki</td>
+                      <td className="px-2.5 py-1.5">jaka</td>
+                      <td className="px-2.5 py-1.5">jakie</td>
+                      <td className="px-2.5 py-1.5">jakie</td>
+                      <td className="px-2.5 py-1.5 font-bold text-red-700">jacy</td>
+                    </tr>
+                    <tr>
+                      <td className="px-2.5 py-1.5 font-bold">6</td>
+                      <td className="px-2.5 py-1.5">jakiś</td>
+                      <td className="px-2.5 py-1.5">jakaś</td>
+                      <td className="px-2.5 py-1.5">jakieś</td>
+                      <td className="px-2.5 py-1.5">jakieś</td>
+                      <td className="px-2.5 py-1.5 font-bold text-red-700">jacyś</td>
+                    </tr>
+                    <tr>
+                      <td className="px-2.5 py-1.5 font-bold">7</td>
+                      <td className="px-2.5 py-1.5">jeden</td>
+                      <td className="px-2.5 py-1.5">jedna</td>
+                      <td className="px-2.5 py-1.5">jedno</td>
+                      <td className="px-2.5 py-1.5">jedne</td>
+                      <td className="px-2.5 py-1.5 font-bold text-red-700">jedni</td>
+                    </tr>
+                    <tr>
+                      <td className="px-2.5 py-1.5 font-bold">8</td>
+                      <td className="px-2.5 py-1.5">jedyny</td>
+                      <td className="px-2.5 py-1.5">jedyna</td>
+                      <td className="px-2.5 py-1.5">jedyne</td>
+                      <td className="px-2.5 py-1.5">jedyne</td>
+                      <td className="px-2.5 py-1.5 font-bold text-red-700">jedyni</td>
+                    </tr>
+                    <tr className="bg-amber-50/50">
+                      <td className="px-2.5 py-1.5 font-bold">9</td>
+                      <td className="px-2.5 py-1.5">każdy</td>
+                      <td className="px-2.5 py-1.5">każda</td>
+                      <td className="px-2.5 py-1.5">każde</td>
+                      <td className="px-2.5 py-1.5">wszystkie</td>
+                      <td className="px-2.5 py-1.5 font-bold text-red-700">wszyscy</td>
+                    </tr>
+                    <tr className="bg-amber-50/50">
+                      <td className="px-2.5 py-1.5 font-bold">10</td>
+                      <td className="px-2.5 py-1.5">który</td>
+                      <td className="px-2.5 py-1.5">która</td>
+                      <td className="px-2.5 py-1.5">które</td>
+                      <td className="px-2.5 py-1.5">które</td>
+                      <td className="px-2.5 py-1.5 font-bold text-red-700">którzy</td>
+                    </tr>
+                    <tr>
+                      <td className="px-2.5 py-1.5 font-bold">11</td>
+                      <td className="px-2.5 py-1.5">któryś</td>
+                      <td className="px-2.5 py-1.5">któraś</td>
+                      <td className="px-2.5 py-1.5">któreś</td>
+                      <td className="px-2.5 py-1.5">niektóre (редк. niektóreś)</td>
+                      <td className="px-2.5 py-1.5 font-bold text-red-700">niektórzy (редк. niektórzyś)</td>
+                    </tr>
+                    <tr>
+                      <td className="px-2.5 py-1.5 font-bold">12</td>
+                      <td className="px-2.5 py-1.5">mój</td>
+                      <td className="px-2.5 py-1.5">moja</td>
+                      <td className="px-2.5 py-1.5">moje</td>
+                      <td className="px-2.5 py-1.5">moje</td>
+                      <td className="px-2.5 py-1.5 font-bold text-red-700">moi</td>
+                    </tr>
+                    <tr>
+                      <td className="px-2.5 py-1.5 font-bold">13</td>
+                      <td className="px-2.5 py-1.5">nasz</td>
+                      <td className="px-2.5 py-1.5">nasza</td>
+                      <td className="px-2.5 py-1.5">nasze</td>
+                      <td className="px-2.5 py-1.5">nasze</td>
+                      <td className="px-2.5 py-1.5 font-bold text-red-700">nasi</td>
+                    </tr>
+                    <tr>
+                      <td className="px-2.5 py-1.5 font-bold">14</td>
+                      <td className="px-2.5 py-1.5">niejeden</td>
+                      <td className="px-2.5 py-1.5">niejedna</td>
+                      <td className="px-2.5 py-1.5">niejedno</td>
+                      <td className="px-2.5 py-1.5">niejedne</td>
+                      <td className="px-2.5 py-1.5 font-bold text-red-700">niejedni</td>
+                    </tr>
+                    <tr className="bg-amber-50/50">
+                      <td className="px-2.5 py-1.5 font-bold">15</td>
+                      <td className="px-2.5 py-1.5">on</td>
+                      <td className="px-2.5 py-1.5">ona</td>
+                      <td className="px-2.5 py-1.5">ono</td>
+                      <td className="px-2.5 py-1.5">one</td>
+                      <td className="px-2.5 py-1.5 font-bold text-red-700">oni</td>
+                    </tr>
+                    <tr>
+                      <td className="px-2.5 py-1.5 font-bold">16</td>
+                      <td className="px-2.5 py-1.5">ów (тот, оный)</td>
+                      <td className="px-2.5 py-1.5">owa</td>
+                      <td className="px-2.5 py-1.5">owo</td>
+                      <td className="px-2.5 py-1.5">owe</td>
+                      <td className="px-2.5 py-1.5 font-bold text-red-700">owi</td>
+                    </tr>
+                    <tr>
+                      <td className="px-2.5 py-1.5 font-bold">17</td>
+                      <td className="px-2.5 py-1.5">pewien</td>
+                      <td className="px-2.5 py-1.5">pewna</td>
+                      <td className="px-2.5 py-1.5">pewne</td>
+                      <td className="px-2.5 py-1.5">pewne</td>
+                      <td className="px-2.5 py-1.5 font-bold text-red-700">pewni</td>
+                    </tr>
+                    <tr>
+                      <td className="px-2.5 py-1.5 font-bold">18</td>
+                      <td className="px-2.5 py-1.5">sam</td>
+                      <td className="px-2.5 py-1.5">sama</td>
+                      <td className="px-2.5 py-1.5">samo</td>
+                      <td className="px-2.5 py-1.5">same</td>
+                      <td className="px-2.5 py-1.5 font-bold text-red-700">sami</td>
+                    </tr>
+                    <tr>
+                      <td className="px-2.5 py-1.5 font-bold">19</td>
+                      <td className="px-2.5 py-1.5">swój</td>
+                      <td className="px-2.5 py-1.5">swoja</td>
+                      <td className="px-2.5 py-1.5">swoje</td>
+                      <td className="px-2.5 py-1.5">swoje</td>
+                      <td className="px-2.5 py-1.5 font-bold text-red-700">swoi</td>
+                    </tr>
+                    <tr className="bg-amber-50/50">
+                      <td className="px-2.5 py-1.5 font-bold">20</td>
+                      <td className="px-2.5 py-1.5">taki</td>
+                      <td className="px-2.5 py-1.5">taka</td>
+                      <td className="px-2.5 py-1.5">takie</td>
+                      <td className="px-2.5 py-1.5">takie</td>
+                      <td className="px-2.5 py-1.5 font-bold text-red-700">tacy</td>
+                    </tr>
+                    <tr>
+                      <td className="px-2.5 py-1.5 font-bold">21</td>
+                      <td className="px-2.5 py-1.5">taki sam</td>
+                      <td className="px-2.5 py-1.5">taka sama</td>
+                      <td className="px-2.5 py-1.5">takie samo</td>
+                      <td className="px-2.5 py-1.5">takie same</td>
+                      <td className="px-2.5 py-1.5 font-bold text-red-700">tacy sami</td>
+                    </tr>
+                    <tr className="bg-amber-50/50">
+                      <td className="px-2.5 py-1.5 font-bold">22</td>
+                      <td className="px-2.5 py-1.5">tamten</td>
+                      <td className="px-2.5 py-1.5">tamta</td>
+                      <td className="px-2.5 py-1.5">tamto</td>
+                      <td className="px-2.5 py-1.5">tamte</td>
+                      <td className="px-2.5 py-1.5 font-bold text-red-700">tamci</td>
+                    </tr>
+                    <tr className="bg-amber-50/50">
+                      <td className="px-2.5 py-1.5 font-bold">23</td>
+                      <td className="px-2.5 py-1.5">ten</td>
+                      <td className="px-2.5 py-1.5">ta</td>
+                      <td className="px-2.5 py-1.5">to</td>
+                      <td className="px-2.5 py-1.5">te</td>
+                      <td className="px-2.5 py-1.5 font-bold text-red-700">ci</td>
+                    </tr>
+                    <tr>
+                      <td className="px-2.5 py-1.5 font-bold">24</td>
+                      <td className="px-2.5 py-1.5">ten sam</td>
+                      <td className="px-2.5 py-1.5">ta sama</td>
+                      <td className="px-2.5 py-1.5">to samo</td>
+                      <td className="px-2.5 py-1.5">te same</td>
+                      <td className="px-2.5 py-1.5 font-bold text-red-700">ci sami</td>
+                    </tr>
+                    <tr>
+                      <td className="px-2.5 py-1.5 font-bold">25</td>
+                      <td className="px-2.5 py-1.5">twój</td>
+                      <td className="px-2.5 py-1.5">twoja</td>
+                      <td className="px-2.5 py-1.5">twoje</td>
+                      <td className="px-2.5 py-1.5">twoje</td>
+                      <td className="px-2.5 py-1.5 font-bold text-red-700">twoi</td>
+                    </tr>
+                    <tr>
+                      <td className="px-2.5 py-1.5 font-bold">26</td>
+                      <td className="px-2.5 py-1.5">wasz</td>
+                      <td className="px-2.5 py-1.5">wasza</td>
+                      <td className="px-2.5 py-1.5">wasze</td>
+                      <td className="px-2.5 py-1.5">wasze</td>
+                      <td className="px-2.5 py-1.5 font-bold text-red-700">wasi</td>
+                    </tr>
+                    <tr className="bg-amber-50/50">
+                      <td className="px-2.5 py-1.5 font-bold">27</td>
+                      <td className="px-2.5 py-1.5">wszystek (chleb)</td>
+                      <td className="px-2.5 py-1.5">wszystka (woda)</td>
+                      <td className="px-2.5 py-1.5">wszystko (wino)</td>
+                      <td className="px-2.5 py-1.5">wszystkie (panie)</td>
+                      <td className="px-2.5 py-1.5 font-bold text-red-700">wszyscy (panowie)</td>
+                    </tr>
+                    <tr className="bg-amber-50/50">
+                      <td className="px-2.5 py-1.5 font-bold">28</td>
+                      <td className="px-2.5 py-1.5">żaden</td>
+                      <td className="px-2.5 py-1.5">żadna</td>
+                      <td className="px-2.5 py-1.5">żadne</td>
+                      <td className="px-2.5 py-1.5">żadne</td>
+                      <td className="px-2.5 py-1.5 font-bold text-red-700">żadni</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+
+              <div className="rounded-xl border border-amber-200 bg-amber-50/70 p-3.5 text-xs text-amber-950 space-y-1.5">
+                <p className="font-bold">
+                  🔑 Закономерные чередования в мужско-личной форме (męskoosobowy):
+                </p>
+                <p>
+                  • <strong>k → c:</strong> <em>jaki → jacy, taki → tacy</em> •{' '}
+                  <strong>t → ci:</strong> <em>ten → ci, tamten → tamci</em> •{' '}
+                  <strong>r → rz:</strong> <em>który → którzy</em> •{' '}
+                  <strong>sz → si:</strong> <em>nasz → nasi, wasz → wasi</em> •{' '}
+                  <strong>n → ni:</strong> <em>inny → inni, żaden → żadni</em>.
+                </p>
+                <p>
+                  • В современном польском вместо редких форм <em>niektóreś / niektórzyś</em> почти всегда употребляются{' '}
+                  <strong>niektóre</strong> (для <em>one</em>) и <strong>niektórzy</strong> (для <em>oni</em>).
                 </p>
               </div>
             </section>

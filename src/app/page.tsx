@@ -147,7 +147,7 @@ export default function HomePage() {
                 Zaczynam mówić po polsku
               </span>
               <span className="block text-xs font-medium text-slate-500">
-                Путь A0 → B1 (Rezydent UE) → B2 • Релиз 4 (v0.4.0)
+                Путь A0 → B1 (Rezydent UE) → B2 • Релиз 5 (v0.5.0)
               </span>
             </div>
           </button>

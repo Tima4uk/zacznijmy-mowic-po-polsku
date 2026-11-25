@@ -53,7 +53,7 @@ export function LessonRunner({ lessonId, onOpenGrammar }: LessonRunnerProps) {
           className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
         >
           <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-          К карте Модуля 1
+          К карте Модуля {activeModule.releaseNumber}
         </button>
 
         <button
@@ -62,7 +62,7 @@ export function LessonRunner({ lessonId, onOpenGrammar }: LessonRunnerProps) {
           className="inline-flex items-center gap-2 rounded-xl border border-red-200 bg-red-50 px-3.5 py-2 text-xs font-semibold text-red-800 hover:bg-red-100"
         >
           <Sparkles className="h-4 w-4 text-red-600" aria-hidden="true" />
-          Шпаргалка Pan/Pani и ловушки
+          Шпаргалка и кальки
         </button>
       </div>
 
