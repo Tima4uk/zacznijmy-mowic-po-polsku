@@ -12,9 +12,13 @@ import { createInitialSrsCard, scheduleNextReview, SrsCardState, SrsRating } fro
 import {
   NotificationSettings,
   getDefaultNotificationSettings,
+  getTodayIsoDate,
   loadNotificationSettings,
   saveNotificationSettings,
   normalizeSettingsForToday,
+  computeStreakOnOpen,
+  computeStreakOnExercise,
+  pruneDailyHistory,
 } from '@/lib/notifications';
 import { ALL_MODULES } from '@/content/modules';
 import { getAllPackWords } from '@/content/vocab-packs';
@@ -83,10 +87,6 @@ interface AppState {
   reviewSrsCard: (vocabId: string, rating: SrsRating) => Promise<void>;
 }
 
-function getTodayIso(): string {
-  return new Date().toISOString().slice(0, 10);
-}
-
 const STORAGE_ACTIVE_PROFILE_KEY = 'active_polish_profile_id';
 
 export const useAppStore = create<AppState>((set, get) => ({
@@ -102,7 +102,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   srsCards: {},
   customWords: [],
   interferenceLogs: [],
-  streakDays: 1,
+  streakDays: 0,
   totalExercisesSolved: 0,
   correctFirstTryCount: 0,
   notificationSettings: getDefaultNotificationSettings(),
@@ -111,10 +111,28 @@ export const useAppStore = create<AppState>((set, get) => ({
 
   updateNotificationSettings: (updates) => {
     const { currentProfile, notificationSettings } = get();
-    const normalized = normalizeSettingsForToday(notificationSettings, getTodayIso());
-    const nextSettings: NotificationSettings = {
+    const today = getTodayIsoDate();
+    const normalized = normalizeSettingsForToday(notificationSettings, today);
+    const merged: NotificationSettings = {
       ...normalized,
       ...updates,
+    };
+    const nextHistory =
+      merged.todayExercisesDone > 0 || merged.dailyHistory[today]
+        ? pruneDailyHistory(
+            {
+              ...merged.dailyHistory,
+              [today]: {
+                exercisesDone: merged.todayExercisesDone,
+                goal: Math.max(1, merged.dailyGoalExercises),
+              },
+            },
+            today
+          )
+        : merged.dailyHistory;
+    const nextSettings: NotificationSettings = {
+      ...merged,
+      dailyHistory: nextHistory,
     };
     if (currentProfile) {
       saveNotificationSettings(currentProfile.id, nextSettings);
@@ -141,8 +159,8 @@ export const useAppStore = create<AppState>((set, get) => ({
         avatar: '🦉',
         color: 'indigo',
         createdAt: Date.now(),
-        streakDays: legacyMeta?.streakDays ?? 1,
-        lastActiveDate: legacyMeta?.lastActiveDate ?? getTodayIso(),
+        streakDays: legacyMeta?.streakDays ?? 0,
+        lastActiveDate: legacyMeta?.lastActiveDate ?? getTodayIsoDate(),
         totalExercisesSolved: legacyMeta?.totalExercisesSolved ?? 0,
         correctFirstTryCount: legacyMeta?.correctFirstTryCount ?? 0,
       };
@@ -170,8 +188,8 @@ export const useAppStore = create<AppState>((set, get) => ({
       avatar: input.avatar || '🧑‍🎓',
       color: input.color || 'indigo',
       createdAt: Date.now(),
-      streakDays: 1,
-      lastActiveDate: getTodayIso(),
+      streakDays: 0,
+      lastActiveDate: getTodayIsoDate(),
       totalExercisesSolved: 0,
       correctFirstTryCount: 0,
     };
@@ -196,20 +214,17 @@ export const useAppStore = create<AppState>((set, get) => ({
       localStorage.setItem(STORAGE_ACTIVE_PROFILE_KEY, target.id);
     }
 
-    const today = getTodayIso();
-    let streakDays = target.streakDays;
-    if (target.lastActiveDate !== today) {
-      const prevDate = new Date(target.lastActiveDate);
-      const currDate = new Date(today);
-      const diffDays = Math.round(
-        (currDate.getTime() - prevDate.getTime()) / (1000 * 60 * 60 * 24)
-      );
-      if (diffDays === 1) {
-        streakDays += 1;
-      } else if (diffDays > 1) {
-        streakDays = 1;
-      }
-      target = { ...target, streakDays, lastActiveDate: today };
+    const today = getTodayIsoDate();
+    const profileNotifSettings = loadNotificationSettings(target.id, today);
+    const streakDays = computeStreakOnOpen({
+      storedStreakDays: target.streakDays,
+      lastActivityDate: profileNotifSettings.lastActivityDate,
+      profileLastActiveDate: target.lastActiveDate,
+      totalExercisesSolved: target.totalExercisesSolved,
+      todayIso: today,
+    });
+    if (streakDays !== target.streakDays) {
+      target = { ...target, streakDays };
       if (db) {
         await db.profiles.put(target);
       }
@@ -272,8 +287,6 @@ export const useAppStore = create<AppState>((set, get) => ({
         await db.srsCards.bulkPut(newCardsToInsert);
       }
     }
-
-    const profileNotifSettings = loadNotificationSettings(target.id, today);
 
     set({
       currentProfile: target,
@@ -425,24 +438,50 @@ export const useAppStore = create<AppState>((set, get) => ({
     const { currentProfile, profiles, notificationSettings } = get();
     if (!currentProfile) return;
 
-    const today = getTodayIso();
+    const today = getTodayIsoDate();
     const totalExercisesSolved = currentProfile.totalExercisesSolved + 1;
     const correctFirstTryCount =
       currentProfile.correctFirstTryCount + (isCorrectFirstTry ? 1 : 0);
+
+    const normalizedNotif = normalizeSettingsForToday(notificationSettings, today);
+    const prevActivityDate =
+      normalizedNotif.lastActivityDate ||
+      (currentProfile.totalExercisesSolved > 0 ? currentProfile.lastActiveDate : '');
+
+    const nextStreakDays = computeStreakOnExercise({
+      currentStreakDays: currentProfile.streakDays,
+      prevActivityDate,
+      todayIso: today,
+    });
+
+    const nextTodayDone = normalizedNotif.todayExercisesDone + 1;
+    const nextHistory = pruneDailyHistory(
+      {
+        ...normalizedNotif.dailyHistory,
+        [today]: {
+          exercisesDone: nextTodayDone,
+          goal: Math.max(1, normalizedNotif.dailyGoalExercises),
+        },
+      },
+      today
+    );
+
+    const nextNotif: NotificationSettings = {
+      ...normalizedNotif,
+      todayDate: today,
+      todayExercisesDone: nextTodayDone,
+      dailyHistory: nextHistory,
+      lastActivityDate: today,
+    };
+    saveNotificationSettings(currentProfile.id, nextNotif);
 
     const updatedProfile: UserProfile = {
       ...currentProfile,
       totalExercisesSolved,
       correctFirstTryCount,
+      streakDays: nextStreakDays,
       lastActiveDate: today,
     };
-
-    const normalizedNotif = normalizeSettingsForToday(notificationSettings, today);
-    const nextNotif: NotificationSettings = {
-      ...normalizedNotif,
-      todayExercisesDone: normalizedNotif.todayExercisesDone + 1,
-    };
-    saveNotificationSettings(currentProfile.id, nextNotif);
 
     if (db) {
       await db.profiles.put(updatedProfile);
@@ -453,6 +492,7 @@ export const useAppStore = create<AppState>((set, get) => ({
       profiles: profiles.map((p) =>
         p.id === updatedProfile.id ? updatedProfile : p
       ),
+      streakDays: nextStreakDays,
       totalExercisesSolved,
       correctFirstTryCount,
       notificationSettings: nextNotif,

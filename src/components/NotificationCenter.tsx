@@ -4,6 +4,8 @@ import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
 import {
   Bell,
   BellRing,
+  CalendarDays,
+  CalendarPlus,
   CheckCircle2,
   Clock,
   Flame,
@@ -14,18 +16,34 @@ import {
 } from 'lucide-react';
 import { useAppStore } from '@/store/useAppStore';
 import {
+  buildScheduledNotificationMessage,
+  computeMissedProgressSummary,
   computeProgressAlerts,
-  countDueSrsCards,
+  downloadDailyReminderIcs,
+  formatRuDays,
+  getTodayIsoDate,
+  ProgressAlertItem,
+  registerPeriodicProgressSync,
   requestBrowserNotificationPermission,
   sendStudyNotification,
   shouldTriggerScheduledNotification,
-  getTodayIsoDate,
-  ProgressAlertItem,
+  syncProgressSnapshotToSw,
+  unregisterPeriodicProgressSync,
+  updateAppBadge,
 } from '@/lib/notifications';
 
-export function NotificationCenter() {
+interface NotificationCenterProps {
+  externalOpen?: boolean;
+  onExternalOpenChange?: (open: boolean) => void;
+}
+
+export function NotificationCenter({
+  externalOpen,
+  onExternalOpenChange,
+}: NotificationCenterProps) {
   const {
     isHydrated,
+    currentProfile,
     streakDays,
     srsCards,
     interferenceLogs,
@@ -34,10 +52,37 @@ export function NotificationCenter() {
     setView,
   } = useAppStore();
 
-  const [isOpen, setIsOpen] = useState(false);
+  const [internalOpen, setInternalOpen] = useState(false);
   const [testFeedback, setTestFeedback] = useState<string | null>(null);
+  const [dayTick, setDayTick] = useState(0);
   const dialogRef = useRef<HTMLDialogElement>(null);
   const titleId = useId();
+
+  const isOpen = externalOpen ?? internalOpen;
+  const setIsOpen = onExternalOpenChange ?? setInternalOpen;
+
+  const summary = useMemo(
+    () =>
+      computeMissedProgressSummary({
+        settings: notificationSettings,
+        streakDays,
+        srsCards,
+        totalExercisesSolved: currentProfile?.totalExercisesSolved,
+        profileLastActiveDate: currentProfile?.lastActiveDate,
+        profileCreatedAt: currentProfile?.createdAt,
+      }),
+    // dayTick refreshes calendar summary when crossing midnight
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [
+      notificationSettings,
+      streakDays,
+      srsCards,
+      currentProfile?.totalExercisesSolved,
+      currentProfile?.lastActiveDate,
+      currentProfile?.createdAt,
+      dayTick,
+    ]
+  );
 
   const alerts = useMemo(
     () =>
@@ -46,8 +91,22 @@ export function NotificationCenter() {
         streakDays,
         srsCards,
         interferenceErrorsCount: interferenceLogs.length,
+        totalExercisesSolved: currentProfile?.totalExercisesSolved,
+        profileLastActiveDate: currentProfile?.lastActiveDate,
+        profileCreatedAt: currentProfile?.createdAt,
       }),
-    [notificationSettings, streakDays, srsCards, interferenceLogs.length]
+    // dayTick keeps urgent missed-progress alerts fresh after midnight
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [
+      notificationSettings,
+      streakDays,
+      srsCards,
+      interferenceLogs.length,
+      currentProfile?.totalExercisesSolved,
+      currentProfile?.lastActiveDate,
+      currentProfile?.createdAt,
+      dayTick,
+    ]
   );
 
   const urgentCount = useMemo(
@@ -58,45 +117,100 @@ export function NotificationCenter() {
   const progressPercent = Math.min(
     100,
     Math.round(
-      (notificationSettings.todayExercisesDone /
-        Math.max(1, notificationSettings.dailyGoalExercises)) *
-        100
+      (summary.todayExercisesDone / Math.max(1, summary.todayGoal)) * 100
     )
   );
 
-  // Фоновая проверка расписания напоминаний (каждые 45 секунд)
+  // Синхронизация снимка прогресса для Service Worker и обновление бейджа на иконке PWA
   useEffect(() => {
-    if (!isHydrated || !notificationSettings.enabled) return;
+    if (!isHydrated) return;
+    const basePath = process.env.NEXT_PUBLIC_BASE_PATH || '';
 
-    const checkSchedule = () => {
+    void syncProgressSnapshotToSw({
+      profileId: currentProfile?.id ?? 'prof-default',
+      basePath,
+      enabled: notificationSettings.enabled,
+      reminderTime: notificationSettings.reminderTime,
+      dailyGoalExercises: notificationSettings.dailyGoalExercises,
+      todayDate: summary.todayIso,
+      todayExercisesDone: summary.todayExercisesDone,
+      lastActivityDate: notificationSettings.lastActivityDate,
+      lastNotifiedDate: notificationSettings.lastNotifiedDate,
+      streakDays,
+      dueSrsCount: summary.dueSrsCount,
+      updatedAt: Date.now(),
+    });
+
+    void updateAppBadge(summary.badgeCount);
+  }, [
+    isHydrated,
+    currentProfile?.id,
+    notificationSettings.enabled,
+    notificationSettings.reminderTime,
+    notificationSettings.dailyGoalExercises,
+    notificationSettings.lastActivityDate,
+    notificationSettings.lastNotifiedDate,
+    summary.todayIso,
+    summary.todayExercisesDone,
+    summary.dueSrsCount,
+    summary.badgeCount,
+    streakDays,
+  ]);
+
+  // Фоновая проверка расписания (таймер + смена суток + возврат на вкладку)
+  useEffect(() => {
+    if (!isHydrated) return;
+
+    const checkSchedule = async () => {
       const now = new Date();
+      const currentToday = getTodayIsoDate(now);
+      if (notificationSettings.todayDate !== currentToday) {
+        updateNotificationSettings({});
+        setDayTick((t) => t + 1);
+      }
+
       if (shouldTriggerScheduledNotification(notificationSettings, now)) {
-        const { dueReviewedCount } = countDueSrsCards(srsCards, now.getTime());
-        const remaining = Math.max(
-          0,
-          notificationSettings.dailyGoalExercises -
-            notificationSettings.todayExercisesDone
-        );
-        const sent = sendStudyNotification(
-          `🦉 Czas na polski! Серия: ${streakDays} дн.`,
-          `До дневной нормы осталось ${remaining} упр.${
-            dueReviewedCount > 0 ? ` • Слов к повторению SRS: ${dueReviewedCount}` : ''
-          }`
-        );
+        const freshSummary = computeMissedProgressSummary({
+          settings: notificationSettings,
+          streakDays,
+          srsCards,
+          nowDate: now,
+          totalExercisesSolved: currentProfile?.totalExercisesSolved,
+          profileLastActiveDate: currentProfile?.lastActiveDate,
+          profileCreatedAt: currentProfile?.createdAt,
+        });
+        const msg = buildScheduledNotificationMessage(freshSummary, streakDays);
+        const sent = await sendStudyNotification(msg.title, msg.body);
         if (sent) {
-          updateNotificationSettings({ lastNotifiedDate: getTodayIsoDate() });
+          updateNotificationSettings({ lastNotifiedDate: currentToday });
         }
       }
     };
 
-    checkSchedule();
-    const timer = window.setInterval(checkSchedule, 45_000);
-    return () => window.clearInterval(timer);
+    const handleVisibility = () => {
+      if (document.visibilityState === 'visible') {
+        void checkSchedule();
+      }
+    };
+
+    void checkSchedule();
+    const timer = window.setInterval(() => {
+      void checkSchedule();
+    }, 45_000);
+    document.addEventListener('visibilitychange', handleVisibility);
+
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', handleVisibility);
+    };
   }, [
     isHydrated,
     notificationSettings,
     srsCards,
     streakDays,
+    currentProfile?.totalExercisesSolved,
+    currentProfile?.lastActiveDate,
+    currentProfile?.createdAt,
     updateNotificationSettings,
   ]);
 
@@ -137,51 +251,77 @@ export function NotificationCenter() {
       dialog.removeEventListener('close', handleClose);
       dialog.removeEventListener('click', handleBackdropClick);
     };
-  }, []);
+  }, [setIsOpen]);
 
   const handleToggleBrowserNotifications = async (nextEnabled: boolean) => {
     setTestFeedback(null);
     if (!nextEnabled) {
       updateNotificationSettings({ enabled: false });
+      await unregisterPeriodicProgressSync();
+      setTestFeedback('🔕 Ежедневные браузерные напоминания выключены.');
       return;
     }
 
     const perm = await requestBrowserNotificationPermission();
     if (perm === 'granted') {
       updateNotificationSettings({ enabled: true });
-      setTestFeedback(
-        '✅ Браузерные уведомления включены! Напоминание придёт в выбранное время.'
-      );
+      const syncStatus = await registerPeriodicProgressSync();
+      if (syncStatus === 'registered') {
+        setTestFeedback(
+          '✅ Уведомления и фоновая проверка PWA (Periodic Sync) включены! Напоминания с учётом пропусков будут приходить автоматически.'
+        );
+      } else {
+        setTestFeedback(
+          '✅ Браузерные уведомления включены! Чтобы получать сигналы даже при полностью закрытом браузере на Android/iOS, добавьте напоминание в календарь (.ics) ниже.'
+        );
+      }
     } else if (perm === 'unsupported') {
       updateNotificationSettings({ enabled: true });
       setTestFeedback(
-        'ℹ️ Ваш браузер не поддерживает системные push-окна, но внутренние напоминания в приложении активны.'
+        'ℹ️ Системные push-окна не поддерживаются этим браузером, но баннер пропусков внутри приложения и экспорт в календарь (.ics) работают без ограничений.'
       );
     } else {
       updateNotificationSettings({ enabled: false });
       setTestFeedback(
-        '⚠️ Разрешение на уведомления отклонено в настройках браузера. Вы всё равно будете видеть напоминания внутри приложения.'
+        '⚠️ Разрешение на уведомления отклонено в настройках браузера. Вы по-прежнему видите баннер пропусков в приложении и можете добавить расписание в календарь (.ics).'
       );
     }
   };
 
   const handleSendTestNotification = async () => {
     const perm = await requestBrowserNotificationPermission();
-    const { dueReviewedCount } = countDueSrsCards(srsCards);
+    const msg = buildScheduledNotificationMessage(summary, streakDays);
     if (perm === 'granted') {
-      const ok = sendStudyNotification(
-        `🦉 Czas na polski! Серия: ${streakDays} дн.`,
-        `Дневная цель: ${notificationSettings.todayExercisesDone}/${notificationSettings.dailyGoalExercises} упр. • К повторению SRS: ${dueReviewedCount} сл.`
+      const ok = await sendStudyNotification(
+        msg.title,
+        msg.body,
+        'polish-study-reminder-test'
       );
       if (ok) {
         setTestFeedback(
-          '🔔 Тестовое уведомление отправлено! Проверьте системную панель уведомлений.'
+          `🔔 Тестовое уведомление отправлено! Заголовок: «${msg.title}».`
         );
         return;
       }
     }
     setTestFeedback(
-      `🦉 Напоминание (внутри приложения): Серия ${streakDays} дн. • Дневная цель: ${notificationSettings.todayExercisesDone}/${notificationSettings.dailyGoalExercises} упр.`
+      `🦉 Напоминание (внутри приложения): ${msg.title} — ${msg.body}`
+    );
+  };
+
+  const handleDownloadCalendarIcs = () => {
+    const basePath = process.env.NEXT_PUBLIC_BASE_PATH || '';
+    const appUrl =
+      typeof window !== 'undefined'
+        ? `${window.location.origin}${basePath}/`
+        : 'https://tima4uk.github.io/zacznijmy-mowic-po-polsku/';
+    downloadDailyReminderIcs({
+      reminderTime: notificationSettings.reminderTime,
+      dailyGoalExercises: notificationSettings.dailyGoalExercises,
+      appUrl,
+    });
+    setTestFeedback(
+      `📅 Файл календаря (.ics) скачан — откройте его, чтобы получать ежедневные напоминания в ${notificationSettings.reminderTime}, даже когда браузер закрыт.`
     );
   };
 
@@ -196,9 +336,7 @@ export function NotificationCenter() {
     }
   };
 
-  const isGoalDone =
-    notificationSettings.todayExercisesDone >=
-    notificationSettings.dailyGoalExercises;
+  const isGoalDone = summary.todayRemaining === 0;
 
   return (
     <>
@@ -210,7 +348,7 @@ export function NotificationCenter() {
             ? 'border-emerald-200 bg-emerald-50 text-emerald-900 hover:bg-emerald-100'
             : 'border-slate-200 bg-slate-50 text-slate-800 hover:bg-slate-100'
         }`}
-        title="Уведомления, дневная цель и напоминания о занятиях"
+        title="Уведомления, пропущенный прогресс и дневная цель"
       >
         {notificationSettings.enabled ? (
           <BellRing className="h-4 w-4 text-red-600" aria-hidden="true" />
@@ -218,8 +356,7 @@ export function NotificationCenter() {
           <Bell className="h-4 w-4 text-slate-600" aria-hidden="true" />
         )}
         <span className="hidden md:inline">
-          Цель: {notificationSettings.todayExercisesDone}/
-          {notificationSettings.dailyGoalExercises}
+          Цель: {summary.todayExercisesDone}/{summary.todayGoal}
         </span>
         {urgentCount > 0 && (
           <span
@@ -262,8 +399,8 @@ export function NotificationCenter() {
               <div className="flex items-center gap-2">
                 <Target className="h-4 w-4 text-red-600" aria-hidden="true" />
                 <span className="text-sm font-extrabold text-slate-900">
-                  Дневная норма: {notificationSettings.todayExercisesDone} из{' '}
-                  {notificationSettings.dailyGoalExercises} упр. ({progressPercent}%)
+                  Дневная норма: {summary.todayExercisesDone} из {summary.todayGoal}{' '}
+                  упр. ({progressPercent}%)
                 </span>
               </div>
 
@@ -304,6 +441,89 @@ export function NotificationCenter() {
                   </button>
                 ))}
               </div>
+            </div>
+          </section>
+
+          {/* 1b. Мини-календарь активности за 7 дней */}
+          <section className="rounded-2xl border border-slate-200 bg-white p-4 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <CalendarDays className="h-4 w-4 text-slate-600" aria-hidden="true" />
+                <h3 className="text-sm font-extrabold text-slate-900">
+                  Активность за последние 7 дней
+                </h3>
+              </div>
+              <span
+                className={`rounded-lg px-2 py-0.5 text-xs font-bold ${
+                  summary.missedDaysLast7 > 0
+                    ? 'bg-red-50 text-red-800 border border-red-200'
+                    : 'bg-emerald-50 text-emerald-800 border border-emerald-200'
+                }`}
+              >
+                Пропущено: {summary.missedDaysLast7} дн.
+              </span>
+            </div>
+
+            {(summary.missedConsecutiveDays > 0 || summary.yesterdayShortfall > 0) && (
+              <p className="rounded-xl border border-amber-200 bg-amber-50/70 px-3 py-2 text-xs text-amber-950 font-medium">
+                {summary.missedConsecutiveDays > 0
+                  ? `Подряд пропущено ${formatRuDays(summary.missedConsecutiveDays)}. Сегодня нужно ${summary.todayRemaining} упр., чтобы перезапустить серию.`
+                  : `Вчера выполнено ${summary.yesterdayExercisesDone} из ${summary.yesterdayGoal} упр. (не хватило ${summary.yesterdayShortfall} упр.).`}
+              </p>
+            )}
+
+            <div className="grid grid-cols-4 sm:grid-cols-7 gap-1.5">
+              {summary.last7Days.map((day) => {
+                let cardStyle =
+                  'border-slate-200 bg-slate-50 text-slate-400';
+                let mark = '—';
+                if (day.status === 'completed') {
+                  cardStyle = 'border-emerald-300 bg-emerald-50 text-emerald-900';
+                  mark = '✓';
+                } else if (day.status === 'partial') {
+                  cardStyle = 'border-amber-300 bg-amber-50 text-amber-900';
+                  mark = '•';
+                } else if (day.status === 'missed') {
+                  cardStyle = 'border-red-200 bg-red-50 text-red-800';
+                  mark = '×';
+                } else if (day.status === 'today_pending') {
+                  cardStyle = 'border-red-300 bg-white text-slate-800';
+                  mark = '…';
+                }
+
+                return (
+                  <div
+                    key={day.date}
+                    title={`${day.date}: ${day.exercisesDone}/${day.goal} упр.`}
+                    className={`rounded-xl border p-2 text-center space-y-0.5 ${cardStyle}`}
+                  >
+                    <span className="block text-[10px] font-bold">
+                      {day.weekdayRu}
+                    </span>
+                    <span className="block text-sm font-extrabold leading-none">
+                      {mark}
+                    </span>
+                    <span className="block text-[10px] font-medium">
+                      {day.exercisesDone}/{day.goal}
+                    </span>
+                  </div>
+                );
+              })}
+            </div>
+
+            <div className="flex flex-wrap items-center gap-3 text-[11px] text-slate-500 pt-0.5">
+              <span className="inline-flex items-center gap-1">
+                <span className="inline-block h-2.5 w-2.5 rounded-full bg-emerald-500" />
+                Цель закрыта
+              </span>
+              <span className="inline-flex items-center gap-1">
+                <span className="inline-block h-2.5 w-2.5 rounded-full bg-amber-400" />
+                Частично
+              </span>
+              <span className="inline-flex items-center gap-1">
+                <span className="inline-block h-2.5 w-2.5 rounded-full bg-red-400" />
+                Пропуск
+              </span>
             </div>
           </section>
 
@@ -372,7 +592,7 @@ export function NotificationCenter() {
                   Ежедневное браузерное напоминание
                 </h3>
                 <p className="text-xs text-slate-500">
-                  Напомнит позаниматься польским, если дневная цель ещё не закрыта.
+                  Напомнит о пропущенных днях, вчерашнем долге и дневной цели.
                 </p>
               </div>
               <label className="inline-flex cursor-pointer items-center gap-2">
@@ -390,7 +610,7 @@ export function NotificationCenter() {
               </label>
             </div>
 
-            <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
               <div className="flex items-center gap-2">
                 <Clock className="h-4 w-4 text-slate-500" aria-hidden="true" />
                 <label
@@ -410,15 +630,30 @@ export function NotificationCenter() {
                 />
               </div>
 
-              <button
-                type="button"
-                onClick={handleSendTestNotification}
-                className="inline-flex items-center gap-1.5 rounded-xl border border-red-200 bg-red-50 px-3 py-1.5 text-xs font-bold text-red-700 hover:bg-red-100"
-              >
-                <BellRing className="h-3.5 w-3.5" aria-hidden="true" />
-                Проверить уведомление (Тест)
-              </button>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={handleSendTestNotification}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-red-200 bg-red-50 px-3 py-1.5 text-xs font-bold text-red-700 hover:bg-red-100"
+                >
+                  <BellRing className="h-3.5 w-3.5" aria-hidden="true" />
+                  Проверить уведомление (Тест)
+                </button>
+
+                <button
+                  type="button"
+                  onClick={handleDownloadCalendarIcs}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs font-bold text-slate-800 hover:bg-slate-100"
+                >
+                  <CalendarPlus className="h-3.5 w-3.5 text-indigo-600" aria-hidden="true" />
+                  Добавить в календарь (.ics)
+                </button>
+              </div>
             </div>
+
+            <p className="text-[11px] text-slate-500 leading-relaxed">
+              💡 Файл <code>.ics</code> добавляет ежедневное событие в Календарь iOS, Android или ПК — оно гарантированно сработает, даже если браузер и PWA полностью закрыты.
+            </p>
 
             {testFeedback && (
               <p className="rounded-lg border border-indigo-200 bg-indigo-50 px-3 py-2 text-xs font-medium text-indigo-950">

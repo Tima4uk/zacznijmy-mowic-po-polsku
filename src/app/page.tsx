@@ -32,6 +32,7 @@ import { GrammarDialog } from '@/components/GrammarDialog';
 import { ProfileModal } from '@/components/ProfileModal';
 import { InstallPrompt } from '@/components/InstallPrompt';
 import { NotificationCenter } from '@/components/NotificationCenter';
+import { MissedProgressBanner } from '@/components/MissedProgressBanner';
 import { playPolishAudio } from '@/lib/audio';
 
 const POLISH_DIACRITIC_KEYS = ['ą', 'ć', 'ę', 'ł', 'ń', 'ó', 'ś', 'ź', 'ż'];
@@ -58,6 +59,7 @@ export default function HomePage() {
   } = useAppStore();
 
   const [isGrammarOpen, setIsGrammarOpen] = useState(false);
+  const [isNotificationsOpen, setIsNotificationsOpen] = useState(false);
   const [activeTab, setActiveTab] = useState<'lessons' | 'vocab' | 'roadmap'>('lessons');
 
   // Состояние формы добавления своего слова и поиска по базе 224+ слов
@@ -170,10 +172,13 @@ export default function HomePage() {
               title="Серия дней занятий"
             >
               <Flame className="h-4 w-4 text-amber-600" aria-hidden="true" />
-              <span>{isHydrated ? streakDays : 1} дн.</span>
+              <span>{isHydrated ? streakDays : 0} дн.</span>
             </div>
 
-            <NotificationCenter />
+            <NotificationCenter
+              externalOpen={isNotificationsOpen}
+              onExternalOpenChange={setIsNotificationsOpen}
+            />
 
             <button
               type="button"
@@ -246,6 +251,11 @@ export default function HomePage() {
                 );
               })}
             </section>
+
+            {/* Missed Progress & 7-day Streak Banner */}
+            <MissedProgressBanner
+              onOpenNotifications={() => setIsNotificationsOpen(true)}
+            />
 
             {/* Hero / Metrics Banner */}
             <section className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-6 shadow-2xs space-y-5">
