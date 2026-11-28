@@ -216,18 +216,11 @@ export function NotificationCenter({
 
   useEffect(() => {
     const dialog = dialogRef.current;
-    if (!dialog) return;
+    if (!isOpen || !dialog) return;
 
-    if (isOpen && !dialog.open) {
+    if (!dialog.open) {
       dialog.showModal();
-    } else if (!isOpen && dialog.open) {
-      dialog.close();
     }
-  }, [isOpen]);
-
-  useEffect(() => {
-    const dialog = dialogRef.current;
-    if (!dialog) return;
 
     const handleClose = () => setIsOpen(false);
     dialog.addEventListener('close', handleClose);
@@ -251,7 +244,7 @@ export function NotificationCenter({
       dialog.removeEventListener('close', handleClose);
       dialog.removeEventListener('click', handleBackdropClick);
     };
-  }, [setIsOpen]);
+  }, [isOpen, setIsOpen]);
 
   const handleToggleBrowserNotifications = async (nextEnabled: boolean) => {
     setTestFeedback(null);
@@ -371,12 +364,13 @@ export function NotificationCenter({
         )}
       </button>
 
-      <dialog
-        ref={dialogRef}
-        {...({ closedby: 'any' } as React.DialogHTMLAttributes<HTMLDialogElement>)}
-        aria-labelledby={titleId}
-        className="m-auto w-full max-w-xl rounded-2xl border border-slate-200 bg-white p-0 text-slate-900 shadow-2xl backdrop:bg-slate-950/60 backdrop:backdrop-blur-xs"
-      >
+      {isOpen && (
+        <dialog
+          ref={dialogRef}
+          {...({ closedby: 'any' } as React.DialogHTMLAttributes<HTMLDialogElement>)}
+          aria-labelledby={titleId}
+          className="m-auto w-full max-w-xl rounded-2xl border border-slate-200 bg-white p-0 text-slate-900 shadow-2xl backdrop:bg-slate-950/60 backdrop:backdrop-blur-xs"
+        >
         <div className="sticky top-0 z-10 flex items-center justify-between border-b border-slate-200 bg-white px-6 py-4">
           <div className="flex items-center gap-2.5">
             <BellRing className="h-5 w-5 text-red-600" aria-hidden="true" />
@@ -671,6 +665,7 @@ export function NotificationCenter({
           </section>
         </div>
       </dialog>
+      )}
     </>
   );
 }

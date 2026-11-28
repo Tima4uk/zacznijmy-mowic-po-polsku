@@ -1,6 +1,6 @@
 'use client';
 
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 
 export const POLISH_DIACRITIC_KEYS = [
   'ą',
@@ -13,6 +13,35 @@ export const POLISH_DIACRITIC_KEYS = [
   'ź',
   'ż',
 ] as const;
+
+export const POLISH_ALT_SHORTCUTS: Record<string, string> = {
+  KeyA: 'ą',
+  KeyC: 'ć',
+  KeyE: 'ę',
+  KeyL: 'ł',
+  KeyN: 'ń',
+  KeyO: 'ó',
+  KeyS: 'ś',
+  KeyX: 'ź',
+  KeyZ: 'ż',
+};
+
+/**
+ * Определяет польскую диакритическую букву для комбинации Alt + клавиша (Shift для заглавной).
+ * Не перехватывает AltGr (ctrlKey && altKey), используемый в системной польской раскладке.
+ */
+export function resolvePolishAltShortcut(e: {
+  altKey: boolean;
+  ctrlKey: boolean;
+  metaKey: boolean;
+  shiftKey: boolean;
+  code: string;
+}): string | null {
+  if (!e.altKey || e.ctrlKey || e.metaKey) return null;
+  const baseChar = POLISH_ALT_SHORTCUTS[e.code];
+  if (!baseChar) return null;
+  return e.shiftKey ? baseChar.toUpperCase() : baseChar;
+}
 
 /**
  * Вставляет текст в текущую позицию курсора (selectionStart..selectionEnd)
@@ -60,9 +89,44 @@ export function PolishDiacriticBar({
   className = '',
   buttonClassName = 'h-8 w-8 rounded-lg border border-slate-300 bg-slate-50 text-sm font-semibold text-slate-800 hover:bg-red-50 hover:border-red-400 active:scale-95',
 }: PolishDiacriticBarProps) {
+  const onInsertRef = useRef(onInsert);
+  useEffect(() => {
+    onInsertRef.current = onInsert;
+  }, [onInsert]);
+
+  useEffect(() => {
+    const handleKeyDown = (e: KeyboardEvent) => {
+      const char = resolvePolishAltShortcut(e);
+      if (!char) return;
+
+      const active = document.activeElement;
+      const isEditableInput =
+        active instanceof HTMLInputElement &&
+        !active.readOnly &&
+        !active.disabled;
+      const isEditableTextarea =
+        active instanceof HTMLTextAreaElement &&
+        !active.readOnly &&
+        !active.disabled;
+
+      if (!isEditableInput && !isEditableTextarea) return;
+
+      e.preventDefault();
+      onInsertRef.current(char);
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, []);
+
   return (
     <div className={`flex flex-wrap items-center gap-1.5 ${className}`}>
-      <span className="text-xs text-slate-500 mr-1">Польские буквы:</span>
+      <span
+        className="text-xs text-slate-500 mr-1"
+        title="Быстрый ввод с клавиатуры: Alt + a (ą), c (ć), e (ę), l (ł), n (ń), o (ó), s (ś), x (ź), z (ż)"
+      >
+        Польские буквы:
+      </span>
       {POLISH_DIACRITIC_KEYS.map((ch) => (
         <button
           key={ch}

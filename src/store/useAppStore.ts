@@ -43,6 +43,8 @@ export type ActiveView =
   | { mode: 'quest' }
   | { mode: 'final_test' }
   | { mode: 'weak_spots' }
+  | { mode: 'speaking_exam'; taskId: string }
+  | { mode: 'writing_exam'; taskId: string }
   | { mode: 'srs_session'; drillMode?: VocabDrillMode; packId?: string };
 
 interface AppState {

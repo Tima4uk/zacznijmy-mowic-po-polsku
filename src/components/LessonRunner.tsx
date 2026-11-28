@@ -12,6 +12,7 @@ import { getModuleById } from '@/content/modules';
 import { ExerciseCard } from './ExerciseCard';
 import { DialoguePlayer } from './DialoguePlayer';
 import { useAppStore } from '@/store/useAppStore';
+import { estimateLessonMinutes } from '@/lib/adaptive';
 
 interface LessonRunnerProps {
   lessonId: string;
@@ -69,7 +70,7 @@ export function LessonRunner({ lessonId, onOpenGrammar }: LessonRunnerProps) {
         <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-red-600">
           <span>Урок {lesson.number}</span>
           <span>•</span>
-          <span>~{lesson.estimatedMinutes} мин</span>
+          <span>~{estimateLessonMinutes(lesson)} мин</span>
         </div>
         <h1 className="text-xl sm:text-2xl font-bold text-slate-900">{lesson.titlePl}</h1>
         <p className="text-sm text-slate-600">{lesson.titleRu}</p>

@@ -11,7 +11,7 @@ import {
 } from 'lucide-react';
 import { CourseModule } from '@/types/curriculum';
 import { useAppStore } from '@/store/useAppStore';
-import { INTERFERENCE_TAG_META, selectWeakSpotExercises } from '@/lib/adaptive';
+import { INTERFERENCE_TAG_META, estimateLessonMinutes, selectWeakSpotExercises } from '@/lib/adaptive';
 
 interface LessonsTabProps {
   activeModule: CourseModule;
@@ -53,7 +53,7 @@ export function LessonsTab({ activeModule }: LessonsTabProps) {
                     Урок {lesson.number}
                   </span>
                   <span className="text-xs text-slate-500">
-                    ~{lesson.estimatedMinutes} мин • {lesson.exercises.length} упр.
+                    ~{estimateLessonMinutes(lesson)} мин • {lesson.exercises.length} упр.
                   </span>
                   {doneRecord && (
                     <span className="inline-flex items-center gap-1 rounded-md bg-emerald-50 px-2 py-0.5 text-xs font-bold text-emerald-700 border border-emerald-200">

@@ -1084,10 +1084,10 @@ export function buildDailyReminderIcs(params: {
   const lines = [
     'BEGIN:VCALENDAR',
     'VERSION:2.0',
-    'PRODID:-//ZaczynamMowicPoPolsku//DailyReminder//RU',
+    'PRODID:-//ZacznijmyMowicPoPolsku//DailyReminder//RU',
     'CALSCALE:GREGORIAN',
     'BEGIN:VEVENT',
-    `UID:polski-daily-${validStart.replace(/-/g, '')}@zaczynam-mowic-po-polsku`,
+    `UID:polski-daily-${validStart.replace(/-/g, '')}@zacznijmy-mowic-po-polsku`,
     `DTSTAMP:${dtStamp}`,
     `DTSTART:${dtStart}`,
     `DTEND:${dtEnd}`,

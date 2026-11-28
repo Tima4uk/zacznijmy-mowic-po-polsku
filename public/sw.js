@@ -1,4 +1,4 @@
-// Service Worker for "Zaczynam mówić po polsku" PWA
+// Service Worker for "Zacznijmy mówić po polsku" PWA
 const PAGES_CACHE = 'po-polsku-pages-v5';
 const STATIC_CACHE = 'po-polsku-static-v5';
 const AUDIO_CACHE = 'po-polsku-audio-v4';

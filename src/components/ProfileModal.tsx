@@ -23,6 +23,15 @@ import {
   parseAndValidateBackup,
 } from '@/lib/backup';
 
+function formatRuProfiles(count: number): string {
+  const mod100 = Math.abs(count) % 100;
+  const mod10 = mod100 % 10;
+  if (mod100 >= 11 && mod100 <= 14) return `${count} профилей`;
+  if (mod10 === 1) return `${count} профиль`;
+  if (mod10 >= 2 && mod10 <= 4) return `${count} профиля`;
+  return `${count} профилей`;
+}
+
 export function ProfileModal() {
   const {
     profiles,
@@ -234,7 +243,7 @@ export function ProfileModal() {
               <div className="space-y-3">
                 <div className="flex items-center justify-between text-xs font-semibold text-slate-500 uppercase tracking-wider">
                   <span>Выберите активный профиль</span>
-                  <span>{profiles.length} профиля(-ей)</span>
+                  <span>{formatRuProfiles(profiles.length)}</span>
                 </div>
 
                 <div className="space-y-2">

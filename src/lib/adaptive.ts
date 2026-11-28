@@ -234,3 +234,16 @@ export function computeSkillRadar(
     };
   });
 }
+
+/**
+ * Рассчитывает ориентировочную длительность урока в минутах на основе числа упражнений и наличия диалога.
+ */
+export function estimateLessonMinutes(lesson: {
+  exercises: readonly unknown[];
+  dialogue?: unknown;
+}): number {
+  return Math.max(
+    5,
+    Math.round(lesson.exercises.length * 1.5 + (lesson.dialogue ? 3 : 0) + 2)
+  );
+}

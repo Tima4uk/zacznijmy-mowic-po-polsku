@@ -14,10 +14,13 @@ import {
   Headphones,
   PenTool,
   Target,
+  ArrowRight,
+  ChevronDown,
+  GraduationCap,
 } from 'lucide-react';
 import { ALL_MODULES, getModuleById } from '@/content/modules';
 import { getAllPackWords } from '@/content/vocab-packs';
-import { isActiveLexiconMastered } from '@/lib/srs';
+import { isActiveLexiconMastered, isCardReviewed } from '@/lib/srs';
 import { computeSkillRadar, selectWeakSpotExercises } from '@/lib/adaptive';
 import { useAppStore } from '@/store/useAppStore';
 import { InstallPrompt } from '@/components/InstallPrompt';
@@ -26,6 +29,7 @@ import { MissedProgressBanner } from '@/components/MissedProgressBanner';
 import { LessonsTab } from '@/components/dashboard/LessonsTab';
 import { VocabStudioTab } from '@/components/dashboard/VocabStudioTab';
 import { RoadmapTab } from '@/components/dashboard/RoadmapTab';
+import { ExamB1Tab } from '@/components/dashboard/ExamB1Tab';
 
 function ViewLoadingFallback() {
   return (
@@ -53,6 +57,14 @@ const SrsTrainer = dynamic(
 );
 const WeakSpotRunner = dynamic(
   () => import('@/components/WeakSpotRunner').then((m) => m.WeakSpotRunner),
+  { ssr: false, loading: () => <ViewLoadingFallback /> }
+);
+const SpeakingExamRunner = dynamic(
+  () => import('@/components/SpeakingExamRunner').then((m) => m.SpeakingExamRunner),
+  { ssr: false, loading: () => <ViewLoadingFallback /> }
+);
+const WritingExamRunner = dynamic(
+  () => import('@/components/WritingExamRunner').then((m) => m.WritingExamRunner),
   { ssr: false, loading: () => <ViewLoadingFallback /> }
 );
 const GrammarDialog = dynamic(
@@ -87,7 +99,7 @@ export default function HomePage() {
 
   const [isGrammarOpen, setIsGrammarOpen] = useState(false);
   const [isNotificationsOpen, setIsNotificationsOpen] = useState(false);
-  const [activeTab, setActiveTab] = useState<'lessons' | 'vocab' | 'roadmap'>('lessons');
+  const [activeTab, setActiveTab] = useState<'lessons' | 'exam' | 'vocab' | 'roadmap'>('lessons');
 
   useEffect(() => {
     hydrateFromDb();
@@ -116,7 +128,14 @@ export default function HomePage() {
   const accuracyPercent =
     totalExercisesSolved > 0
       ? Math.round((correctFirstTryCount / totalExercisesSolved) * 100)
-      : 100;
+      : null;
+
+  const dueSrsCount = useMemo(() => {
+    const now = Date.now();
+    return Object.values(srsCards).filter(
+      (c) => isCardReviewed(c) && c.dueTimestamp <= now
+    ).length;
+  }, [srsCards]);
 
   const moduleVocabIds = new Set(activeModule.vocabulary.map((v) => v.id));
   const moduleSrsCards = Object.values(srsCards).filter((c) =>
@@ -132,6 +151,28 @@ export default function HomePage() {
   const completedLessonsCount = activeModule.lessons.filter(
     (l) => Boolean(completedItems[l.id])
   ).length;
+  const nextLesson = activeModule.lessons.find(
+    (l) => !completedItems[l.id]
+  );
+
+  let primaryCtaLabel = `Тренировка SRS (${activeModule.vocabulary.length})`;
+  let primaryCtaAction = () =>
+    setView({ mode: 'srs_session', drillMode: 'context' });
+  if (dueSrsCount > 0) {
+    primaryCtaLabel = `Повторить ${dueSrsCount} сл. SRS`;
+    primaryCtaAction = () =>
+      setView({ mode: 'srs_session', drillMode: 'context', packId: 'due_srs' });
+  } else if (nextLesson) {
+    primaryCtaLabel = `${completedLessonsCount > 0 ? 'Продолжить' : 'Начать'} Урок ${nextLesson.number}`;
+    primaryCtaAction = () =>
+      setView({ mode: 'lesson', lessonId: nextLesson.id });
+  } else if (!completedItems[activeModule.quest.id]) {
+    primaryCtaLabel = `Пройти миссию Модуля ${activeModule.releaseNumber}`;
+    primaryCtaAction = () => setView({ mode: 'quest' });
+  } else if (!completedItems[activeModule.finalTest.id]) {
+    primaryCtaLabel = 'Сдать итоговый тест';
+    primaryCtaAction = () => setView({ mode: 'final_test' });
+  }
 
   return (
     <div className="min-h-screen flex flex-col">
@@ -148,7 +189,7 @@ export default function HomePage() {
             </div>
             <div>
               <span className="block text-sm sm:text-base font-extrabold text-slate-900 leading-tight">
-                Zaczynam mówić po polsku
+                Zacznijmy mówić po polsku
               </span>
               <span className="block text-xs font-medium text-slate-500">
                 Путь A0 → B1 (Rezydent UE) → B2 • Релиз 5 (v0.5.0)
@@ -211,6 +252,14 @@ export default function HomePage() {
         {activeView.mode === 'final_test' && <FinalTestRunner />}
 
         {activeView.mode === 'weak_spots' && <WeakSpotRunner />}
+
+        {activeView.mode === 'speaking_exam' && (
+          <SpeakingExamRunner key={activeView.taskId} taskId={activeView.taskId} />
+        )}
+
+        {activeView.mode === 'writing_exam' && (
+          <WritingExamRunner key={activeView.taskId} taskId={activeView.taskId} />
+        )}
 
         {activeView.mode === 'srs_session' && <SrsTrainer />}
 
@@ -278,39 +327,64 @@ export default function HomePage() {
                   </p>
                 </div>
 
-                <div className="flex flex-wrap items-center gap-2 shrink-0">
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setView({ mode: 'srs_session', drillMode: 'dictation' })
-                    }
-                    className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-slate-900 px-3.5 py-2.5 text-xs sm:text-sm font-bold text-white shadow-xs hover:bg-slate-800 transition-colors"
-                  >
-                    <Headphones className="h-4 w-4 text-red-400" aria-hidden="true" />
-                    На слух
-                  </button>
+                <div className="flex flex-col sm:items-end gap-2 shrink-0">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={primaryCtaAction}
+                      className="inline-flex items-center justify-center gap-2 rounded-xl bg-red-600 px-5 py-3 text-sm font-extrabold text-white shadow-sm hover:bg-red-700 transition-colors"
+                    >
+                      <span>{primaryCtaLabel}</span>
+                      <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                    </button>
 
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setView({ mode: 'srs_session', drillMode: 'spelling' })
-                    }
-                    className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-indigo-600 px-3.5 py-2.5 text-xs sm:text-sm font-bold text-white shadow-xs hover:bg-indigo-700 transition-colors"
-                  >
-                    <PenTool className="h-4 w-4" aria-hidden="true" />
-                    Прописать
-                  </button>
+                    {dueSrsCount > 0 && nextLesson && (
+                      <button
+                        type="button"
+                        onClick={() =>
+                          setView({ mode: 'lesson', lessonId: nextLesson.id })
+                        }
+                        className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 text-xs font-bold text-slate-800 hover:bg-slate-50 transition-colors"
+                      >
+                        Урок {nextLesson.number} →
+                      </button>
+                    )}
+                  </div>
 
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setView({ mode: 'srs_session', drillMode: 'context' })
-                    }
-                    className="inline-flex items-center justify-center gap-1.5 rounded-xl bg-red-600 px-4 py-2.5 text-xs sm:text-sm font-bold text-white shadow-xs hover:bg-red-700 transition-colors"
-                  >
-                    <Brain className="h-4 w-4" aria-hidden="true" />
-                    SRS ({activeModule.vocabulary.length})
-                  </button>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setView({ mode: 'srs_session', drillMode: 'dictation' })
+                      }
+                      className="inline-flex items-center justify-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100 transition-colors"
+                    >
+                      <Headphones className="h-3.5 w-3.5 text-red-600" aria-hidden="true" />
+                      На слух
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setView({ mode: 'srs_session', drillMode: 'spelling' })
+                      }
+                      className="inline-flex items-center justify-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100 transition-colors"
+                    >
+                      <PenTool className="h-3.5 w-3.5 text-indigo-600" aria-hidden="true" />
+                      Прописать
+                    </button>
+
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setView({ mode: 'srs_session', drillMode: 'context' })
+                      }
+                      className="inline-flex items-center justify-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100 transition-colors"
+                    >
+                      <Brain className="h-3.5 w-3.5 text-slate-700" aria-hidden="true" />
+                      SRS модуля ({activeModule.vocabulary.length})
+                    </button>
+                  </div>
                 </div>
               </div>
 
@@ -329,8 +403,14 @@ export default function HomePage() {
                   <span className="text-xs font-medium text-slate-500 block">
                     Точность с 1-й попытки
                   </span>
-                  <span className="text-lg font-extrabold text-emerald-700">
-                    {accuracyPercent}%{' '}
+                  <span
+                    className={`text-lg font-extrabold ${
+                      accuracyPercent !== null
+                        ? 'text-emerald-700'
+                        : 'text-slate-400'
+                    }`}
+                  >
+                    {accuracyPercent !== null ? `${accuracyPercent}%` : '—'}{' '}
                     <span className="text-xs font-normal text-slate-500">
                       ({totalExercisesSolved} упр.)
                     </span>
@@ -359,55 +439,62 @@ export default function HomePage() {
                 </div>
               </div>
 
-              {/* 6-Skill Readiness Strip & Weak-Spot Shortcut */}
-              <div className="rounded-xl border border-slate-200 bg-slate-50/80 p-3.5 space-y-2.5">
+              {/* 6-Skill Readiness Strip (collapsible) & Weak-Spot Shortcut */}
+              <div className="rounded-xl border border-slate-200 bg-slate-50/80 p-3 space-y-2.5">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <span className="text-xs font-bold uppercase tracking-wider text-slate-600">
-                    Точность по 6 навыкам (A0 → B1/B2)
-                  </span>
+                  <details className="group flex-1 min-w-[220px]">
+                    <summary className="flex cursor-pointer select-none items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-slate-600 hover:text-slate-900 list-none">
+                      <ChevronDown
+                        className="h-4 w-4 text-slate-500 transition-transform group-open:rotate-180"
+                        aria-hidden="true"
+                      />
+                      <span>Точность по 6 навыкам (A0 → B2)</span>
+                    </summary>
+
+                    <div className="mt-2.5 grid grid-cols-3 sm:grid-cols-6 gap-2">
+                      {skillRadar.map((item) => {
+                        const pctColor =
+                          item.accuracyPercent === null
+                            ? 'text-slate-400'
+                            : item.accuracyPercent >= 80
+                            ? 'text-emerald-700'
+                            : item.accuracyPercent >= 60
+                            ? 'text-amber-700'
+                            : 'text-rose-700';
+
+                        return (
+                          <div
+                            key={item.skill}
+                            title={`${item.labelRu}: ${item.firstTryCorrect} из ${item.attempts} с 1-й попытки`}
+                            className="rounded-lg border border-slate-200 bg-white px-2.5 py-2 text-center"
+                          >
+                            <span className="block text-[11px] font-bold text-slate-600">
+                              {item.shortLabelRu}
+                            </span>
+                            <span className={`block text-sm font-extrabold ${pctColor}`}>
+                              {item.accuracyPercent !== null
+                                ? `${item.accuracyPercent}%`
+                                : '—'}
+                            </span>
+                            <span className="block text-[10px] text-slate-400">
+                              {item.attempts} упр.
+                            </span>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </details>
+
                   {weakSpotCount > 0 && (
                     <button
                       type="button"
                       onClick={() => setView({ mode: 'weak_spots' })}
-                      className="inline-flex items-center gap-1.5 rounded-lg bg-rose-600 px-3 py-1 text-xs font-bold text-white shadow-2xs hover:bg-rose-700 transition-colors"
+                      className="inline-flex items-center gap-1.5 rounded-lg bg-rose-600 px-3 py-1.5 text-xs font-bold text-white shadow-2xs hover:bg-rose-700 transition-colors shrink-0"
                     >
                       <Target className="h-3.5 w-3.5" aria-hidden="true" />
                       Работа над ошибками ({weakSpotCount})
                     </button>
                   )}
-                </div>
-
-                <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
-                  {skillRadar.map((item) => {
-                    const pctColor =
-                      item.accuracyPercent === null
-                        ? 'text-slate-400'
-                        : item.accuracyPercent >= 80
-                        ? 'text-emerald-700'
-                        : item.accuracyPercent >= 60
-                        ? 'text-amber-700'
-                        : 'text-rose-700';
-
-                    return (
-                      <div
-                        key={item.skill}
-                        title={`${item.labelRu}: ${item.firstTryCorrect} из ${item.attempts} с 1-й попытки`}
-                        className="rounded-lg border border-slate-200 bg-white px-2.5 py-2 text-center"
-                      >
-                        <span className="block text-[11px] font-bold text-slate-600">
-                          {item.shortLabelRu}
-                        </span>
-                        <span className={`block text-sm font-extrabold ${pctColor}`}>
-                          {item.accuracyPercent !== null
-                            ? `${item.accuracyPercent}%`
-                            : '—'}
-                        </span>
-                        <span className="block text-[10px] text-slate-400">
-                          {item.attempts} упр.
-                        </span>
-                      </div>
-                    );
-                  })}
                 </div>
               </div>
             </section>
@@ -432,6 +519,19 @@ export default function HomePage() {
 
               <button
                 type="button"
+                onClick={() => setActiveTab('exam')}
+                className={`inline-flex items-center gap-2 border-b-2 px-4 py-2.5 text-sm font-bold transition-colors whitespace-nowrap ${
+                  activeTab === 'exam'
+                    ? 'border-red-600 text-red-700'
+                    : 'border-transparent text-slate-600 hover:text-slate-900'
+                }`}
+              >
+                <GraduationCap className="h-4 w-4" aria-hidden="true" />
+                Экзамен B1 (Речь и Письмо)
+              </button>
+
+              <button
+                type="button"
                 onClick={() => setActiveTab('vocab')}
                 className={`inline-flex items-center gap-2 border-b-2 px-4 py-2.5 text-sm font-bold transition-colors whitespace-nowrap ${
                   activeTab === 'vocab'
@@ -446,7 +546,7 @@ export default function HomePage() {
               <button
                 type="button"
                 onClick={() => setActiveTab('roadmap')}
-                className={`inline-flex items-center gap-2 border-b-2 px-4 py-2.5 text-sm font-bold transition-colors ${
+                className={`inline-flex items-center gap-2 border-b-2 px-4 py-2.5 text-sm font-bold transition-colors whitespace-nowrap ${
                   activeTab === 'roadmap'
                     ? 'border-red-600 text-red-700'
                     : 'border-transparent text-slate-600 hover:text-slate-900'
@@ -458,6 +558,8 @@ export default function HomePage() {
             </nav>
 
             {activeTab === 'lessons' && <LessonsTab activeModule={activeModule} />}
+
+            {activeTab === 'exam' && <ExamB1Tab />}
 
             {activeTab === 'vocab' && (
               <VocabStudioTab

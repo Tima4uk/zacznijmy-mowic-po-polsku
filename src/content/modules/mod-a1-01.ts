@@ -10,7 +10,7 @@ export const MODULE_A1_01: CourseModule = {
     'Знакомимся с соседями и коллегами: учимся спрягать глаголы (-am/-asz, -ę/-esz, -ować -> -uję), называть свою профессию и национальность в Narzędnik и избегать ловушек со словами zawód, pensja и dywan.',
   estimatedHours: 3,
   learningGoalsRu: [
-    'Свободно спрягать глаголы 1-го (-am, -asz) и 2-го (-ę, -esz) спряжений, включая важную группу глаголов на -ować (pracować -> pracuję, kupować -> kupuję).',
+    'Свободно спрягать глаголы в настоящем времени по окончаниям (-ę/-esz, -ę/-isz, -m/-asz, -m/-esz), включая важную группу глаголов на -ować (pracować -> pracuję, kupować -> kupuję).',
     'Образовывать Творительный падеж (Narzędnik: kim? czym?) для мужского и женского рода единственного числа.',
     'Понимать разницу между конструкциями «To jest programista» (Mianownik) и «On jest programistą / Jestem Białorusinem» (Narzędnik).',
     'Использовать глаголы с управлением Narzędnik: interesować się (интересоваться чем-л.) и zajmować się (заниматься чем-л.).',

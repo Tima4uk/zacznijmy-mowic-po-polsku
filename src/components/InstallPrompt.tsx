@@ -11,16 +11,25 @@ interface BeforeInstallPromptEvent extends Event {
 export function InstallPrompt() {
   const [deferredPrompt, setDeferredPrompt] = useState<BeforeInstallPromptEvent | null>(null);
   const [isStandalone, setIsStandalone] = useState(false);
+  const [isGuideOpen, setIsGuideOpen] = useState(false);
   const guideDialogRef = useRef<HTMLDialogElement>(null);
   const [installedSuccessfully, setInstalledSuccessfully] = useState(false);
 
-  const openGuide = () => guideDialogRef.current?.showModal();
-  const closeGuide = () => guideDialogRef.current?.close();
+  const openGuide = () => setIsGuideOpen(true);
+  const closeGuide = () => {
+    guideDialogRef.current?.close();
+    setIsGuideOpen(false);
+  };
 
-  // Fallback for browsers without native <dialog closedby="any"> support
+  // Show modal lazily when opened and attach light-dismiss fallback for browsers without closedby="any"
   useEffect(() => {
     const dialog = guideDialogRef.current;
-    if (!dialog) return;
+    if (!isGuideOpen || !dialog) return;
+
+    if (!dialog.open) {
+      dialog.showModal();
+    }
+
     if ('closedBy' in HTMLDialogElement.prototype) return;
 
     const isOutside = (e: PointerEvent) => {
@@ -50,7 +59,7 @@ export function InstallPrompt() {
       dialog.removeEventListener('pointerdown', onPointerDown);
       dialog.removeEventListener('pointerup', onPointerUp);
     };
-  }, [isStandalone]);
+  }, [isGuideOpen]);
 
   useEffect(() => {
     // 1. Check if running in standalone mode (already installed)
@@ -142,70 +151,73 @@ export function InstallPrompt() {
             <span className="sm:hidden">Скачать</span>
           </button>
 
-          {/* Instructions dialog if prompt is manual (native <dialog closedby="any">: Esc/back gesture + light dismiss) */}
-          <dialog
-            ref={guideDialogRef}
-            {...({ closedby: 'any' } as React.DialogHTMLAttributes<HTMLDialogElement>)}
-            aria-labelledby="install-guide-title"
-            className="m-auto w-full max-w-md rounded-2xl bg-white p-6 shadow-xl border border-slate-200 backdrop:bg-slate-900/60 backdrop:backdrop-blur-xs"
-          >
-          <div className="space-y-4">
-            <div className="flex items-start justify-between">
-              <div className="flex items-center gap-2.5">
-                <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-red-600 font-extrabold text-white">
-                  <Smartphone className="h-5 w-5" aria-hidden="true" />
-                </div>
-                <div>
-                  <h3 id="install-guide-title" className="text-base font-bold text-slate-900">
-                    Установка на телефон
-                  </h3>
-                  <p className="text-xs text-slate-500">
-                    Работает офлайн как обычное приложение
-                  </p>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={closeGuide}
-                aria-label="Закрыть"
-                className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600"
-              >
-                <X className="h-5 w-5" aria-hidden="true" />
-              </button>
-            </div>
-
-            <div className="space-y-3 text-xs text-slate-700">
-              <div className="rounded-xl border border-slate-100 bg-slate-50 p-3.5 space-y-2">
-                <p className="font-bold text-slate-900 flex items-center gap-1.5">
-                  <span>🤖</span> Android (Chrome / Samsung Internet):
-                </p>
-                <ol className="list-decimal pl-4 space-y-1 text-slate-600">
-                  <li>Нажмите на <strong>три точки (меню)</strong> в правом верхнем углу браузера.</li>
-                  <li>Выберите <strong>«Установить приложение»</strong> (или «Добавить на главный экран»).</li>
-                  <li>Иконка появится на рабочем столе как полноценное приложение.</li>
-                </ol>
-              </div>
-
-              <div className="rounded-xl border border-slate-100 bg-slate-50 p-3.5 space-y-2">
-                <p className="font-bold text-slate-900 flex items-center gap-1.5">
-                  <span>🍎</span> iPhone / iPad (Safari):
-                </p>
-                <ol className="list-decimal pl-4 space-y-1 text-slate-600">
-                  <li>Нажмите кнопку <strong>«Поделиться»</strong> (квадрат со стрелкой вверх внизу экрана).</li>
-                  <li>Прокрутите вниз и выберите <strong>«На экран Домой»</strong>.</li>
-                </ol>
-              </div>
-            </div>
-
-            <button
-              type="button"
-              onClick={closeGuide}
-              className="w-full rounded-xl bg-red-600 py-2.5 text-xs font-bold text-white hover:bg-red-700 transition-colors shadow-xs"
+          {/* Instructions dialog mounted lazily when opened (native <dialog closedby="any">: Esc/back gesture + light dismiss) */}
+          {isGuideOpen && (
+            <dialog
+              ref={guideDialogRef}
+              onClose={() => setIsGuideOpen(false)}
+              {...({ closedby: 'any' } as React.DialogHTMLAttributes<HTMLDialogElement>)}
+              aria-labelledby="install-guide-title"
+              className="m-auto w-full max-w-md rounded-2xl bg-white p-6 shadow-xl border border-slate-200 backdrop:bg-slate-900/60 backdrop:backdrop-blur-xs"
             >
-              Понятно
-            </button>
-          </div>
-      </dialog>
+              <div className="space-y-4">
+                <div className="flex items-start justify-between">
+                  <div className="flex items-center gap-2.5">
+                    <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-red-600 font-extrabold text-white">
+                      <Smartphone className="h-5 w-5" aria-hidden="true" />
+                    </div>
+                    <div>
+                      <h3 id="install-guide-title" className="text-base font-bold text-slate-900">
+                        Установка на телефон
+                      </h3>
+                      <p className="text-xs text-slate-500">
+                        Работает офлайн как обычное приложение
+                      </p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={closeGuide}
+                    aria-label="Закрыть"
+                    className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600"
+                  >
+                    <X className="h-5 w-5" aria-hidden="true" />
+                  </button>
+                </div>
+
+                <div className="space-y-3 text-xs text-slate-700">
+                  <div className="rounded-xl border border-slate-100 bg-slate-50 p-3.5 space-y-2">
+                    <p className="font-bold text-slate-900 flex items-center gap-1.5">
+                      <span>🤖</span> Android (Chrome / Samsung Internet):
+                    </p>
+                    <ol className="list-decimal pl-4 space-y-1 text-slate-600">
+                      <li>Нажмите на <strong>три точки (меню)</strong> в правом верхнем углу браузера.</li>
+                      <li>Выберите <strong>«Установить приложение»</strong> (или «Добавить на главный экран»).</li>
+                      <li>Иконка появится на рабочем столе как полноценное приложение.</li>
+                    </ol>
+                  </div>
+
+                  <div className="rounded-xl border border-slate-100 bg-slate-50 p-3.5 space-y-2">
+                    <p className="font-bold text-slate-900 flex items-center gap-1.5">
+                      <span>🍎</span> iPhone / iPad (Safari):
+                    </p>
+                    <ol className="list-decimal pl-4 space-y-1 text-slate-600">
+                      <li>Нажмите кнопку <strong>«Поделиться»</strong> (квадрат со стрелкой вверх внизу экрана).</li>
+                      <li>Прокрутите вниз и выберите <strong>«На экран Домой»</strong>.</li>
+                    </ol>
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={closeGuide}
+                  className="w-full rounded-xl bg-red-600 py-2.5 text-xs font-bold text-white hover:bg-red-700 transition-colors shadow-xs"
+                >
+                  Понятно
+                </button>
+              </div>
+            </dialog>
+          )}
         </>
       )}
 

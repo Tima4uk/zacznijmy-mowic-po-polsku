@@ -390,48 +390,50 @@ export function GrammarDialog({ isOpen, onClose }: GrammarDialogProps) {
                   </tbody>
                 </table>
               </div>
-              <div className="rounded-xl border border-indigo-200 bg-indigo-50/70 p-3.5 text-xs text-indigo-950 space-y-2">
-                <p className="font-bold">
-                  💡 Семья глагола „wiedzieć” (13 неправильных глаголов на -wiedzieć) и повелительное наклонение (3 л. мн.ч. минус «ą»):
-                </p>
-                <p>
-                  • <strong>wiedzieć</strong> (знать) → oni wiedzą → <strong>wiedz!</strong> (знай!) •{' '}
-                  <em>o ile wiem</em> (насколько я знаю), <em>chciałbym wiedzieć</em> (я хотел бы знать).
-                </p>
-                <p>
-                  • <strong>powiedzieć</strong> (сказать) → <strong>powiedz!</strong> (скажи!) •{' '}
-                  <strong>odpowiedzieć</strong> (ответить) → <strong>odpowiedz!</strong> •{' '}
-                  <strong>opowiedzieć</strong> (рассказать) → <strong>opowiedz!</strong> •{' '}
-                  <strong>podpowiedzieć</strong> (подсказать) → <strong>podpowiedz!</strong> •{' '}
-                  <strong>dowiedzieć się</strong> (узнать) → <strong>dowiedz się!</strong> •{' '}
-                  <strong>wypowiedzieć umowę / swoje zdanie</strong> (расторгнуть договор / высказать мнение).
-                </p>
-                <div className="rounded-lg border border-indigo-200 bg-white/80 p-2.5 space-y-1">
-                  <p className="font-bold text-indigo-900">
-                    ⏳ Czas przeszły (прошедшее время) глагола „wiedzieć” (чередование a → e в męskoosobowy):
+              <details className="rounded-xl border border-indigo-200 bg-indigo-50/70 text-xs text-indigo-950">
+                <summary className="cursor-pointer select-none p-3.5 font-bold hover:bg-indigo-100/60 rounded-xl">
+                  💡 Забегая вперёд (B1+): семья глагола „wiedzieć”, прошедшее время, приставки и идиомы
+                </summary>
+                <div className="px-3.5 pb-3.5 space-y-2">
+                  <p>
+                    • <strong>wiedzieć</strong> (знать) → oni wiedzą → <strong>wiedz!</strong> (знай!) •{' '}
+                    <em>o ile wiem</em> (насколько я знаю), <em>chciałbym wiedzieć</em> (я хотел бы знать).
                   </p>
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-[11px] sm:text-xs">
-                    <div>
-                      <span className="font-semibold text-slate-700">Ед. ч.:</span>{' '}
-                      ja <strong>wiedziałem / wiedziałam</strong>, ty <strong>wiedziałeś / wiedziałaś</strong>,{' '}
-                      on (pan) <strong>wiedział</strong> • ona (pani) <strong>wiedziała</strong> • ono{' '}
-                      <strong>wiedziało</strong>
-                    </div>
-                    <div>
-                      <span className="font-semibold text-slate-700">Мн. ч.:</span>{' '}
-                      my <strong>wiedzieliśmy / wiedziałyśmy</strong>, wy{' '}
-                      <strong>wiedzieliście / wiedziałyście</strong>, oni (panowie, państwo){' '}
-                      <strong>wiedzieli</strong> • one (panie) <strong>wiedziały</strong>
+                  <p>
+                    • <strong>powiedzieć</strong> (сказать) → <strong>powiedz!</strong> (скажи!) •{' '}
+                    <strong>odpowiedzieć</strong> (ответить) → <strong>odpowiedz!</strong> •{' '}
+                    <strong>opowiedzieć</strong> (рассказать) → <strong>opowiedz!</strong> •{' '}
+                    <strong>podpowiedzieć</strong> (подсказать) → <strong>podpowiedz!</strong> •{' '}
+                    <strong>dowiedzieć się</strong> (узнать) → <strong>dowiedz się!</strong> •{' '}
+                    <strong>wypowiedzieć umowę / swoje zdanie</strong> (расторгнуть договор / высказать мнение).
+                  </p>
+                  <div className="rounded-lg border border-indigo-200 bg-white/80 p-2.5 space-y-1">
+                    <p className="font-bold text-indigo-900">
+                      ⏳ Czas przeszły (прошедшее время) глагола „wiedzieć” (чередование a → e в męskoosobowy):
+                    </p>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-1.5 text-[11px] sm:text-xs">
+                      <div>
+                        <span className="font-semibold text-slate-700">Ед. ч.:</span>{' '}
+                        ja <strong>wiedziałem / wiedziałam</strong>, ty <strong>wiedziałeś / wiedziałaś</strong>,{' '}
+                        on (pan) <strong>wiedział</strong> • ona (pani) <strong>wiedziała</strong> • ono{' '}
+                        <strong>wiedziało</strong>
+                      </div>
+                      <div>
+                        <span className="font-semibold text-slate-700">Мн. ч.:</span>{' '}
+                        my <strong>wiedzieliśmy / wiedziałyśmy</strong>, wy{' '}
+                        <strong>wiedzieliście / wiedziałyście</strong>, oni (panowie, państwo){' '}
+                        <strong>wiedzieli</strong> • one (panie) <strong>wiedziały</strong>
+                      </div>
                     </div>
                   </div>
+                  <p>
+                    • <strong>Идиомы уровня B1/B2:</strong> <em>wiedzieć z góry</em> (знать заранее),{' '}
+                    <em>to się wie</em> (само собой разумеется), <em>powiedzmy</em> (скажем),{' '}
+                    <em>że tak powiem</em> (так сказать), <em>nie jest powiedziane</em> (не факт / неизвестно),{' '}
+                    <em>wiedzieć, skąd wiatr wieje</em> (чуять, откуда ветер дует).
+                  </p>
                 </div>
-                <p>
-                  • <strong>Идиомы уровня B1/B2:</strong> <em>wiedzieć z góry</em> (знать заранее),{' '}
-                  <em>to się wie</em> (само собой разумеется), <em>powiedzmy</em> (скажем),{' '}
-                  <em>że tak powiem</em> (так сказать), <em>nie jest powiedziane</em> (не факт / неизвестно),{' '}
-                  <em>wiedzieć, skąd wiatr wieje</em> (чуять, откуда ветер дует).
-                </p>
-              </div>
+              </details>
             </section>
 
             <section className="space-y-3">

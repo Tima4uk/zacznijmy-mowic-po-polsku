@@ -209,7 +209,7 @@ export async function downloadAppBackup(): Promise<BackupSummary> {
     const url = URL.createObjectURL(blob);
     const anchor = document.createElement('a');
     anchor.href = url;
-    anchor.download = `zaczynam-mowic-po-polsku-backup-${getTodayIsoDate()}.json`;
+    anchor.download = `zacznijmy-mowic-po-polsku-backup-${getTodayIsoDate()}.json`;
     document.body.appendChild(anchor);
     anchor.click();
     document.body.removeChild(anchor);
@@ -235,7 +235,7 @@ export function parseAndValidateBackup(rawJson: string): AppBackupPayload {
   const result = AppBackupSchema.safeParse(parsed);
   if (!result.success) {
     throw new Error(
-      'Файл не соответствует формату резервной копии Zaczynam mówić po polsku (v1).'
+      'Файл не соответствует формату резервной копии Zacznijmy mówić po polsku (v1).'
     );
   }
   return result.data;

@@ -6,7 +6,9 @@ import {
   findExerciseById,
   selectWeakSpotExercises,
   computeSkillRadar,
+  estimateLessonMinutes,
 } from '../adaptive';
+import { resolvePolishAltShortcut } from '@/components/PolishDiacriticBar';
 import { InterferenceTag } from '@/types/curriculum';
 import { ExerciseStatRecord, InterferenceErrorLog } from '@/lib/db';
 
@@ -171,5 +173,54 @@ describe('Адаптивный движок: работа над ошибкам�
     expect(grammar?.accuracyPercent).toBe(75);
     expect(speaking?.attempts).toBe(0);
     expect(speaking?.accuracyPercent).toBeNull();
+  });
+
+  it('5. Динамически рассчитывает длительность урока по числу упражнений и диалогу', () => {
+    expect(estimateLessonMinutes({ exercises: Array(16).fill(null), dialogue: [] })).toBe(29);
+    expect(estimateLessonMinutes({ exercises: Array(6).fill(null) })).toBe(11);
+    expect(estimateLessonMinutes({ exercises: Array(7).fill(null) })).toBe(13);
+    expect(estimateLessonMinutes({ exercises: [] })).toBe(5);
+  });
+
+  it('6. Разрешает Alt-шорткаты польских диакритиков и не перехватывает AltGr', () => {
+    expect(
+      resolvePolishAltShortcut({
+        altKey: true,
+        ctrlKey: false,
+        metaKey: false,
+        shiftKey: false,
+        code: 'KeyA',
+      })
+    ).toBe('ą');
+
+    expect(
+      resolvePolishAltShortcut({
+        altKey: true,
+        ctrlKey: false,
+        metaKey: false,
+        shiftKey: true,
+        code: 'KeyL',
+      })
+    ).toBe('Ł');
+
+    expect(
+      resolvePolishAltShortcut({
+        altKey: true,
+        ctrlKey: true, // Windows AltGr
+        metaKey: false,
+        shiftKey: false,
+        code: 'KeyA',
+      })
+    ).toBeNull();
+
+    expect(
+      resolvePolishAltShortcut({
+        altKey: false,
+        ctrlKey: false,
+        metaKey: false,
+        shiftKey: false,
+        code: 'KeyA',
+      })
+    ).toBeNull();
   });
 });
