@@ -6,15 +6,18 @@ import {
   CompletedItemRecord,
   InterferenceErrorLog,
   CustomWordRecord,
+  ExerciseStatRecord,
   DEFAULT_PROFILE_ID,
 } from '@/lib/db';
 import { createInitialSrsCard, scheduleNextReview, SrsCardState, SrsRating } from '@/lib/srs';
+import { findExerciseById } from '@/lib/adaptive';
 import {
   NotificationSettings,
   getDefaultNotificationSettings,
   getTodayIsoDate,
   loadNotificationSettings,
   saveNotificationSettings,
+  deleteNotificationSettings,
   normalizeSettingsForToday,
   computeStreakOnOpen,
   computeStreakOnExercise,
@@ -22,16 +25,24 @@ import {
 } from '@/lib/notifications';
 import { ALL_MODULES } from '@/content/modules';
 import { getAllPackWords } from '@/content/vocab-packs';
-import { InterferenceTag } from '@/types/curriculum';
+import { InterferenceTag, SkillType } from '@/types/curriculum';
 import { UserProfile, NewProfileInput } from '@/types/profile';
 
 export type VocabDrillMode = 'dictation' | 'spelling' | 'context';
+
+export interface AttemptExerciseMeta {
+  exerciseId: string;
+  moduleId?: string;
+  skill: SkillType;
+  grammarTag: string;
+}
 
 export type ActiveView =
   | { mode: 'dashboard' }
   | { mode: 'lesson'; lessonId: string }
   | { mode: 'quest' }
   | { mode: 'final_test' }
+  | { mode: 'weak_spots' }
   | { mode: 'srs_session'; drillMode?: VocabDrillMode; packId?: string };
 
 interface AppState {
@@ -48,6 +59,7 @@ interface AppState {
   srsCards: Record<string, SrsCardState>;
   customWords: CustomWordRecord[];
   interferenceLogs: InterferenceErrorLog[];
+  exerciseStats: Record<string, ExerciseStatRecord>;
   streakDays: number;
   totalExercisesSolved: number;
   correctFirstTryCount: number;
@@ -78,7 +90,10 @@ interface AppState {
     itemType: 'lesson' | 'quest' | 'test',
     scorePercent: number
   ) => Promise<void>;
-  recordAttempt: (isCorrectFirstTry: boolean) => Promise<void>;
+  recordAttempt: (
+    isCorrectFirstTry: boolean,
+    meta?: AttemptExerciseMeta
+  ) => Promise<void>;
   logInterferenceError: (
     tag: InterferenceTag,
     exerciseId: string,
@@ -88,10 +103,47 @@ interface AppState {
 }
 
 const STORAGE_ACTIVE_PROFILE_KEY = 'active_polish_profile_id';
+const STORAGE_SELECTED_MODULE_PREFIX = 'selected_polish_module_';
+
+function getSavedModuleId(profileId: string): string {
+  const defaultId = ALL_MODULES[0]?.id ?? 'mod-a0-01';
+  if (typeof window === 'undefined') return defaultId;
+  try {
+    const saved = localStorage.getItem(`${STORAGE_SELECTED_MODULE_PREFIX}${profileId}`);
+    if (saved && ALL_MODULES.some((m) => m.id === saved)) {
+      return saved;
+    }
+  } catch {
+    // Ignore storage errors
+  }
+  return defaultId;
+}
+
+function saveSelectedModuleId(profileId: string, moduleId: string): void {
+  if (typeof window === 'undefined') return;
+  try {
+    localStorage.setItem(`${STORAGE_SELECTED_MODULE_PREFIX}${profileId}`, moduleId);
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
+function resolveModuleIdForItem(itemId: string, fallbackModuleId: string): string {
+  for (const mod of ALL_MODULES) {
+    if (
+      mod.quest.id === itemId ||
+      mod.finalTest.id === itemId ||
+      mod.lessons.some((l) => l.id === itemId)
+    ) {
+      return mod.id;
+    }
+  }
+  return fallbackModuleId;
+}
 
 export const useAppStore = create<AppState>((set, get) => ({
   isHydrated: false,
-  selectedModuleId: 'mod-a1-01',
+  selectedModuleId: 'mod-a0-01',
   activeView: { mode: 'dashboard' },
 
   profiles: [],
@@ -102,6 +154,7 @@ export const useAppStore = create<AppState>((set, get) => ({
   srsCards: {},
   customWords: [],
   interferenceLogs: [],
+  exerciseStats: {},
   streakDays: 0,
   totalExercisesSolved: 0,
   correctFirstTryCount: 0,
@@ -140,8 +193,13 @@ export const useAppStore = create<AppState>((set, get) => ({
     set({ notificationSettings: nextSettings });
   },
 
-  selectModule: (moduleId) =>
-    set({ selectedModuleId: moduleId, activeView: { mode: 'dashboard' } }),
+  selectModule: (moduleId) => {
+    const { currentProfile } = get();
+    if (currentProfile) {
+      saveSelectedModuleId(currentProfile.id, moduleId);
+    }
+    set({ selectedModuleId: moduleId, activeView: { mode: 'dashboard' } });
+  },
 
   setView: (activeView) => set({ activeView }),
 
@@ -232,21 +290,24 @@ export const useAppStore = create<AppState>((set, get) => ({
 
     const completedMap: Record<string, CompletedItemRecord> = {};
     const srsMap: Record<string, SrsCardState> = {};
+    const statsMap: Record<string, ExerciseStatRecord> = {};
     let logs: InterferenceErrorLog[] = [];
     let customWordsList: CustomWordRecord[] = [];
 
     if (db) {
-      const [completedList, existingCards, logsList, userWords] = await Promise.all([
-        db.completedItems.where('profileId').equals(target.id).toArray(),
-        db.srsCards.where('profileId').equals(target.id).toArray(),
-        db.interferenceLogs
-          .where('profileId')
-          .equals(target.id)
-          .reverse()
-          .limit(50)
-          .toArray(),
-        db.customWords.where('profileId').equals(target.id).reverse().toArray(),
-      ]);
+      const [completedList, existingCards, logsList, userWords, statsList] =
+        await Promise.all([
+          db.completedItems.where('profileId').equals(target.id).toArray(),
+          db.srsCards.where('profileId').equals(target.id).toArray(),
+          db.interferenceLogs
+            .where('profileId')
+            .equals(target.id)
+            .reverse()
+            .limit(50)
+            .toArray(),
+          db.customWords.where('profileId').equals(target.id).reverse().toArray(),
+          db.exerciseStats.where('profileId').equals(target.id).toArray(),
+        ]);
 
       for (const item of completedList) {
         completedMap[item.itemId] = item;
@@ -254,48 +315,44 @@ export const useAppStore = create<AppState>((set, get) => ({
       for (const card of existingCards) {
         srsMap[card.vocabId] = card;
       }
+      for (const stat of statsList) {
+        statsMap[stat.exerciseId] = stat;
+      }
       logs = logsList;
       customWordsList = userWords;
 
-      // Инициализируем карточки SRS для всех модулей и тематических наборов
-      const newCardsToInsert: SrsCardState[] = [];
+      // Инициализируем карточки SRS в памяти (в IndexedDB сохраняются лениво при первом повторении)
       for (const mod of ALL_MODULES) {
         for (const vocab of mod.vocabulary) {
           if (!srsMap[vocab.id]) {
-            const card = createInitialSrsCard(vocab.id, mod.id, target.id);
-            srsMap[vocab.id] = card;
-            newCardsToInsert.push(card);
+            srsMap[vocab.id] = createInitialSrsCard(vocab.id, mod.id, target.id);
           }
         }
       }
       for (const packWord of getAllPackWords()) {
         if (!srsMap[packWord.id]) {
-          const card = createInitialSrsCard(packWord.id, 'vocab-packs', target.id);
-          srsMap[packWord.id] = card;
-          newCardsToInsert.push(card);
+          srsMap[packWord.id] = createInitialSrsCard(packWord.id, 'vocab-packs', target.id);
         }
       }
       for (const cw of customWordsList) {
         if (!srsMap[cw.id]) {
-          const card = createInitialSrsCard(cw.id, 'custom-words', target.id);
-          srsMap[cw.id] = card;
-          newCardsToInsert.push(card);
+          srsMap[cw.id] = createInitialSrsCard(cw.id, 'custom-words', target.id);
         }
       }
-
-      if (newCardsToInsert.length > 0) {
-        await db.srsCards.bulkPut(newCardsToInsert);
-      }
     }
+
+    const restoredModuleId = getSavedModuleId(target.id);
 
     set({
       currentProfile: target,
       profiles: profiles.map((p) => (p.id === target!.id ? target! : p)),
+      selectedModuleId: restoredModuleId,
       activeView: { mode: 'dashboard' },
       completedItems: completedMap,
       srsCards: srsMap,
       customWords: customWordsList,
       interferenceLogs: logs,
+      exerciseStats: statsMap,
       streakDays: target.streakDays,
       totalExercisesSolved: target.totalExercisesSolved,
       correctFirstTryCount: target.correctFirstTryCount,
@@ -338,7 +395,17 @@ export const useAppStore = create<AppState>((set, get) => ({
         db.srsCards.where('profileId').equals(profileId).delete(),
         db.interferenceLogs.where('profileId').equals(profileId).delete(),
         db.customWords.where('profileId').equals(profileId).delete(),
+        db.exerciseStats.where('profileId').equals(profileId).delete(),
       ]);
+    }
+
+    deleteNotificationSettings(profileId);
+    if (typeof window !== 'undefined') {
+      try {
+        localStorage.removeItem(`${STORAGE_SELECTED_MODULE_PREFIX}${profileId}`);
+      } catch {
+        // Ignore storage errors
+      }
     }
 
     const remainingProfiles = profiles.filter((p) => p.id !== profileId);
@@ -373,10 +440,7 @@ export const useAppStore = create<AppState>((set, get) => ({
     const newCard = createInitialSrsCard(newWord.id, 'custom-words', currentProfile.id);
 
     if (db) {
-      await Promise.all([
-        db.customWords.put(newWord),
-        db.srsCards.put(newCard),
-      ]);
+      await db.customWords.put(newWord);
     }
 
     set((state) => ({
@@ -410,15 +474,19 @@ export const useAppStore = create<AppState>((set, get) => ({
   },
 
   markItemCompleted: async (itemId, itemType, scorePercent) => {
-    const { selectedModuleId, currentProfile } = get();
+    const { selectedModuleId, currentProfile, completedItems } = get();
     if (!currentProfile) return;
+
+    const existing = completedItems[itemId];
+    const bestScorePercent = Math.max(existing?.scorePercent ?? 0, scorePercent);
+    const resolvedModuleId = resolveModuleIdForItem(itemId, selectedModuleId);
 
     const record: CompletedItemRecord = {
       profileId: currentProfile.id,
       itemId,
-      moduleId: selectedModuleId,
+      moduleId: resolvedModuleId,
       itemType,
-      scorePercent,
+      scorePercent: bestScorePercent,
       completedAt: Date.now(),
     };
 
@@ -434,8 +502,8 @@ export const useAppStore = create<AppState>((set, get) => ({
     }));
   },
 
-  recordAttempt: async (isCorrectFirstTry) => {
-    const { currentProfile, profiles, notificationSettings } = get();
+  recordAttempt: async (isCorrectFirstTry, meta) => {
+    const { currentProfile, profiles, notificationSettings, exerciseStats, selectedModuleId } = get();
     if (!currentProfile) return;
 
     const today = getTodayIsoDate();
@@ -483,8 +551,42 @@ export const useAppStore = create<AppState>((set, get) => ({
       lastActiveDate: today,
     };
 
+    let nextExerciseStats = exerciseStats;
+    let nextStatRecord: ExerciseStatRecord | null = null;
+    if (meta?.exerciseId) {
+      const existingStat = exerciseStats[meta.exerciseId];
+      const now = Date.now();
+      const resolvedModId =
+        meta.moduleId ??
+        existingStat?.moduleId ??
+        findExerciseById(meta.exerciseId)?.moduleId ??
+        selectedModuleId;
+
+      nextStatRecord = {
+        profileId: currentProfile.id,
+        exerciseId: meta.exerciseId,
+        moduleId: resolvedModId,
+        skill: meta.skill,
+        grammarTag: meta.grammarTag,
+        attempts: (existingStat?.attempts ?? 0) + 1,
+        firstTryCorrect:
+          (existingStat?.firstTryCorrect ?? 0) + (isCorrectFirstTry ? 1 : 0),
+        wrongCount: (existingStat?.wrongCount ?? 0) + (isCorrectFirstTry ? 0 : 1),
+        lastAttemptAt: now,
+        lastWrongAt: isCorrectFirstTry ? existingStat?.lastWrongAt : now,
+        needsReview: !isCorrectFirstTry,
+      };
+      nextExerciseStats = {
+        ...exerciseStats,
+        [meta.exerciseId]: nextStatRecord,
+      };
+    }
+
     if (db) {
-      await db.profiles.put(updatedProfile);
+      await Promise.all([
+        db.profiles.put(updatedProfile),
+        ...(nextStatRecord ? [db.exerciseStats.put(nextStatRecord)] : []),
+      ]);
     }
 
     set({
@@ -496,6 +598,7 @@ export const useAppStore = create<AppState>((set, get) => ({
       totalExercisesSolved,
       correctFirstTryCount,
       notificationSettings: nextNotif,
+      exerciseStats: nextExerciseStats,
     });
   },
 
@@ -519,7 +622,12 @@ export const useAppStore = create<AppState>((set, get) => ({
   },
 
   reviewSrsCard: async (vocabId, rating) => {
-    const current = get().srsCards[vocabId];
+    const { srsCards, currentProfile } = get();
+    const current =
+      srsCards[vocabId] ??
+      (currentProfile
+        ? createInitialSrsCard(vocabId, 'mod-a0-01', currentProfile.id)
+        : undefined);
     if (!current) return;
 
     const updated = scheduleNextReview(current, rating);

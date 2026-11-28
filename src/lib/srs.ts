@@ -114,3 +114,84 @@ export function scheduleNextReview(
 export function isActiveLexiconMastered(card: SrsCardState): boolean {
   return card.stage === 'production' && card.intervalDays >= 14;
 }
+
+/**
+ * Возвращает true, если ученик уже хотя бы раз сталкивался с карточкой:
+ * либо успешно повторял (repetitions > 0), либо ошибался (lapses > 0), либо есть lastReviewedAt.
+ * Важно: при ошибке ('again') repetitions сбрасывается в 0, но карточка остаётся изученной!
+ */
+export function isCardReviewed(card: SrsCardState): boolean {
+  return (
+    card.repetitions > 0 ||
+    card.lapses > 0 ||
+    typeof card.lastReviewedAt === 'number'
+  );
+}
+
+function compareDueCards(
+  a: { card: SrsCardState; dueTimestamp: number },
+  b: { card: SrsCardState; dueTimestamp: number }
+): number {
+  const aLapsed = a.card.lapses > 0 && a.card.repetitions === 0 ? 1 : 0;
+  const bLapsed = b.card.lapses > 0 && b.card.repetitions === 0 ? 1 : 0;
+  if (aLapsed !== bLapsed) {
+    return bLapsed - aLapsed;
+  }
+  return a.dueTimestamp - b.dueTimestamp;
+}
+
+/**
+ * Сортирует слова по приоритету интервального повторения:
+ * 1) просроченные изученные (isCardReviewed && dueTimestamp <= now: сначала забытые с lapses > 0, затем самые давние);
+ * 2) ещё не встречавшиеся (!isCardReviewed) в исходном порядке;
+ * 3) запланированные на будущее (isCardReviewed && dueTimestamp > now, сначала ближайшие).
+ */
+export function sortVocabBySrsPriority<T extends { id: string }>(
+  items: readonly T[],
+  srsCards: Record<string, SrsCardState>,
+  now = Date.now()
+): T[] {
+  const due: Array<{ item: T; card: SrsCardState; dueTimestamp: number }> = [];
+  const unseen: T[] = [];
+  const upcoming: Array<{ item: T; dueTimestamp: number }> = [];
+
+  for (const item of items) {
+    const card = srsCards[item.id];
+    if (!card || !isCardReviewed(card)) {
+      unseen.push(item);
+    } else if (card.dueTimestamp <= now) {
+      due.push({ item, card, dueTimestamp: card.dueTimestamp });
+    } else {
+      upcoming.push({ item, dueTimestamp: card.dueTimestamp });
+    }
+  }
+
+  due.sort(compareDueCards);
+  upcoming.sort((a, b) => a.dueTimestamp - b.dueTimestamp);
+
+  return [
+    ...due.map((entry) => entry.item),
+    ...unseen,
+    ...upcoming.map((entry) => entry.item),
+  ];
+}
+
+/**
+ * Возвращает только просматривавшиеся карточки (isCardReviewed), у которых уже наступил срок повторения,
+ * отсортированные: сначала проблемные (lapses > 0 && repetitions === 0), затем от самых просроченных к более свежим.
+ */
+export function filterDueVocabItems<T extends { id: string }>(
+  items: readonly T[],
+  srsCards: Record<string, SrsCardState>,
+  now = Date.now()
+): T[] {
+  const due: Array<{ item: T; card: SrsCardState; dueTimestamp: number }> = [];
+  for (const item of items) {
+    const card = srsCards[item.id];
+    if (card && isCardReviewed(card) && card.dueTimestamp <= now) {
+      due.push({ item, card, dueTimestamp: card.dueTimestamp });
+    }
+  }
+  due.sort(compareDueCards);
+  return due.map((entry) => entry.item);
+}

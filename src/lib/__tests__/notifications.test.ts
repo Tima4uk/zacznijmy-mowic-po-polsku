@@ -61,10 +61,22 @@ describe('Система уведомлений и поддержания еже
         dueTimestamp: 0,
         lapses: 0,
       },
+      c4: {
+        profileId: 'p1',
+        vocabId: 'c4',
+        moduleId: 'mod-a0-01',
+        stage: 'recognition' as const,
+        easeFactor: 2.3,
+        intervalDays: 1,
+        repetitions: 0, // Сброшена при ошибке, но lapses > 0 и срок подошёл
+        dueTimestamp: now - 5_000,
+        lastReviewedAt: now - 50_000,
+        lapses: 1,
+      },
     };
 
     const counts = countDueSrsCards(srsCards, now);
-    expect(counts.dueReviewedCount).toBe(1);
+    expect(counts.dueReviewedCount).toBe(2);
     expect(counts.newUnseenCount).toBe(1);
   });
 

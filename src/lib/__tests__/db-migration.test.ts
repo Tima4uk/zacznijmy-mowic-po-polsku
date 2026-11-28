@@ -43,6 +43,7 @@ describe('IndexedDB migration v1 -> multi-profile schema', () => {
     const logs = await db!.interferenceLogs.where('profileId').equals(DEFAULT_PROFILE_ID).toArray();
     expect(logs).toHaveLength(1);
 
+    expect(db!.tables.map((t) => t.name)).toContain('exerciseStats');
     expect(db!.tables.map((t) => t.name)).not.toContain('_migCompletedItems');
     expect(db!.tables.map((t) => t.name)).not.toContain('_migSrsCards');
   });

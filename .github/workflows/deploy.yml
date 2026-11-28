@@ -36,6 +36,12 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
+      - name: Typecheck
+        run: npx tsc --noEmit
+
+      - name: Run QA (content audit + unit tests)
+        run: npm run qa
+
       - name: Build with Next.js
         run: npm run build
         env:

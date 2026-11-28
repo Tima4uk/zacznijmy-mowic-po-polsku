@@ -190,11 +190,14 @@ export const CourseModuleSchema = z.object({
     title: z.string().min(1),
     descriptionRu: z.string().min(1),
     locationName: z.string().min(1),
+    completionTitleRu: z.string().min(1).optional(),
+    completionMessageRu: z.string().min(1).optional(),
     steps: z.array(
       z.object({
         id: z.string().min(1),
         stepTitle: z.string().min(1),
         situationRu: z.string().min(1),
+        npcSpeaker: z.string().min(1).optional(),
         npcLinePl: z.string().optional(),
         npcAudioUrl: z.string().optional(),
         exercise: ExerciseSchema,

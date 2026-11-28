@@ -325,14 +325,17 @@ export function NotificationCenter({
     );
   };
 
-  const handleAlertAction = (target?: ProgressAlertItem['actionTarget']) => {
+  const handleAlertAction = (
+    target?: ProgressAlertItem['actionTarget'],
+    packId?: string
+  ) => {
     setIsOpen(false);
     if (target === 'srs_dictation') {
-      setView({ mode: 'srs_session', drillMode: 'dictation' });
+      setView({ mode: 'srs_session', drillMode: 'dictation', packId });
     } else if (target === 'srs_spelling') {
-      setView({ mode: 'srs_session', drillMode: 'spelling' });
+      setView({ mode: 'srs_session', drillMode: 'spelling', packId });
     } else if (target === 'srs_context') {
-      setView({ mode: 'srs_session', drillMode: 'context' });
+      setView({ mode: 'srs_session', drillMode: 'context', packId });
     }
   };
 
@@ -573,7 +576,12 @@ export function NotificationCenter({
                   {alert.actionLabelRu && alert.actionTarget && (
                     <button
                       type="button"
-                      onClick={() => handleAlertAction(alert.actionTarget)}
+                      onClick={() =>
+                        handleAlertAction(
+                          alert.actionTarget,
+                          alert.id === 'alert-srs-due' ? 'due_srs' : undefined
+                        )
+                      }
                       className="inline-flex items-center gap-1 rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-bold text-white hover:bg-slate-800"
                     >
                       {alert.actionLabelRu}

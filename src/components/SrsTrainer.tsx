@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ArrowLeft,
   Volume2,
@@ -13,19 +13,48 @@ import {
   Layers,
   Eye,
   Shuffle,
+  Clock,
+  Mic,
 } from 'lucide-react';
 import { ALL_MODULES, getModuleById } from '@/content/modules';
 import { THEMATIC_VOCAB_PACKS, getAllPackWords } from '@/content/vocab-packs';
 import { useAppStore, VocabDrillMode } from '@/store/useAppStore';
 import { playPolishAudio } from '@/lib/audio';
 import { validatePolishAnswer, extractSpellingTargets } from '@/lib/validator';
-import { SrsRating } from '@/lib/srs';
+import {
+  SrsRating,
+  filterDueVocabItems,
+  sortVocabBySrsPriority,
+} from '@/lib/srs';
+import { deterministicShuffle } from '@/lib/shuffle';
 import { VocabItem } from '@/types/curriculum';
+import { CustomWordRecord } from '@/lib/db';
+import { PolishDiacriticBar, insertTextAtCursor } from './PolishDiacriticBar';
+import { SpeechShadowingWidget } from './SpeechShadowingWidget';
 
-const POLISH_KEYS = ['ą', 'ć', 'ę', 'ł', 'ń', 'ó', 'ś', 'ź', 'ż'];
+function customWordToVocabItem(cw: CustomWordRecord): VocabItem {
+  return {
+    id: cw.id,
+    pl: cw.pl,
+    ru: cw.ru,
+    pronunciationHint: cw.pronunciationHint || cw.pl,
+    audioUrl: '',
+    partOfSpeech: 'phrase',
+    examples: [
+      {
+        pl: cw.examplePl || cw.pl,
+        ru: cw.exampleRu || cw.ru,
+      },
+    ],
+    srsPromptSentence: `Запишите по-польски: {{0}} (${cw.ru})`,
+    srsAcceptedAnswers: extractSpellingTargets(cw.pl),
+    srsBaseHint: cw.ru,
+  };
+}
 
 export function SrsTrainer() {
   const {
+    isHydrated,
     selectedModuleId,
     activeView,
     setView,
@@ -51,54 +80,88 @@ export function SrsTrainer() {
   const [sourceDeck, setSourceDeck] = useState<string>(initialSource);
   const [batchLimit, setBatchLimit] = useState<number>(20);
   const [shuffleSeed, setShuffleSeed] = useState<number>(0);
+  const [sessionNonce, setSessionNonce] = useState<number>(0);
+  const [strictDiacritics, setStrictDiacritics] = useState<boolean>(false);
 
-  // Формируем список карточек на основе выбранного источника, перемешивания и лимита порции
+  // Держим ref к актуальным SRS-карточкам, чтобы пересчитывать приоритет только на старте сессии,
+  // а не на каждом ответе (иначе карточка выпадает из середины списка прямо во время прохождения).
+  const srsCardsRef = useRef(srsCards);
+  srsCardsRef.current = srsCards;
+
+  const customVocabItems = useMemo(
+    () => customWords.map(customWordToVocabItem),
+    [customWords]
+  );
+
+  const allAvailableVocab = useMemo(
+    () => [
+      ...ALL_MODULES.flatMap((m) => m.vocabulary),
+      ...getAllPackWords(),
+      ...customVocabItems,
+    ],
+    [customVocabItems]
+  );
+
+  const dueCount = useMemo(
+    () => filterDueVocabItems(allAvailableVocab, srsCards).length,
+    [allAvailableVocab, srsCards]
+  );
+
+  // Формируем список карточек на основе выбранного источника, SRS-приоритета/перемешивания и лимита порции
   const vocabList: VocabItem[] = useMemo(() => {
+    const snapshot = srsCardsRef.current;
     let rawList: VocabItem[] = [];
-    if (sourceDeck === 'active_module') {
+
+    if (sourceDeck === 'due_srs') {
+      rawList = filterDueVocabItems(allAvailableVocab, snapshot);
+    } else if (sourceDeck === 'active_module') {
       rawList = activeModule.vocabulary;
     } else if (sourceDeck === 'all_modules') {
       rawList = ALL_MODULES.flatMap((m) => m.vocabulary);
     } else if (sourceDeck === 'all_course') {
-      rawList = [...ALL_MODULES.flatMap((m) => m.vocabulary), ...getAllPackWords()];
+      rawList = [
+        ...ALL_MODULES.flatMap((m) => m.vocabulary),
+        ...getAllPackWords(),
+      ];
     } else if (sourceDeck === 'custom_words') {
-      rawList = customWords.map((cw) => ({
-        id: cw.id,
-        pl: cw.pl,
-        ru: cw.ru,
-        pronunciationHint: cw.pronunciationHint || cw.pl,
-        audioUrl: '',
-        partOfSpeech: 'phrase',
-        examples: [
-          {
-            pl: cw.examplePl || cw.pl,
-            ru: cw.exampleRu || cw.ru,
-          },
-        ],
-        srsPromptSentence: `Запишите по-польски: {{0}} (${cw.ru})`,
-        srsAcceptedAnswers: extractSpellingTargets(cw.pl),
-        srsBaseHint: cw.ru,
-      }));
+      rawList = customVocabItems;
     } else {
       const foundPack = THEMATIC_VOCAB_PACKS.find((p) => p.id === sourceDeck);
       rawList = foundPack ? foundPack.words : activeModule.vocabulary;
     }
 
-    const listCopy = [...rawList];
+    let ordered: VocabItem[];
     if (shuffleSeed > 0) {
-      for (let i = listCopy.length - 1; i > 0; i--) {
-        const j = (i * 17 + shuffleSeed * 31) % (i + 1);
-        [listCopy[i], listCopy[j]] = [listCopy[j], listCopy[i]];
-      }
+      ordered = deterministicShuffle(rawList, `${sourceDeck}:${shuffleSeed}`);
+    } else if (sourceDeck === 'due_srs') {
+      ordered = rawList;
+    } else {
+      ordered = sortVocabBySrsPriority(rawList, snapshot);
     }
 
-    return batchLimit > 0 ? listCopy.slice(0, batchLimit) : listCopy;
-  }, [sourceDeck, activeModule, customWords, batchLimit, shuffleSeed]);
+    return batchLimit > 0 ? ordered.slice(0, batchLimit) : ordered;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [
+    isHydrated,
+    sourceDeck,
+    activeModule,
+    customVocabItems,
+    allAvailableVocab,
+    batchLimit,
+    shuffleSeed,
+    sessionNonce,
+  ]);
+
+  const [sessionQueue, setSessionQueue] = useState<VocabItem[]>(vocabList);
+  const [failedInSessionIds, setFailedInSessionIds] = useState<Record<string, boolean>>({});
+  const [requeuedIds, setRequeuedIds] = useState<Record<string, boolean>>({});
+  const [requeuedTotalCount, setRequeuedTotalCount] = useState<number>(0);
 
   const [cardIndex, setCardIndex] = useState(0);
   const [isFlipped, setIsFlipped] = useState(false);
   const [userInput, setUserInput] = useState('');
   const [showHint, setShowHint] = useState(false);
+  const [showSpeakingPad, setShowSpeakingPad] = useState(false);
   const [checkResult, setCheckResult] = useState<{
     isCorrect: boolean;
     isWarning: boolean;
@@ -107,9 +170,23 @@ export function SrsTrainer() {
   } | null>(null);
   const [sessionDone, setSessionDone] = useState(false);
 
-  const currentVocab = vocabList[cardIndex];
+  const writtenInputRef = useRef<HTMLInputElement>(null);
+  const nextBtnRef = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    setSessionQueue(vocabList);
+    setFailedInSessionIds({});
+    setRequeuedIds({});
+    setRequeuedTotalCount(0);
+  }, [vocabList]);
+
+  const currentVocab = sessionQueue[cardIndex];
   const cardState = currentVocab ? srsCards[currentVocab.id] : undefined;
   const stage = cardState?.stage ?? 'recognition';
+  const isRetryCard = currentVocab ? Boolean(requeuedIds[currentVocab.id]) : false;
+  const wasCurrentFailedEarlier = currentVocab
+    ? Boolean(failedInSessionIds[currentVocab.id])
+    : false;
 
   const spellingTargets = useMemo(
     () => (currentVocab ? extractSpellingTargets(currentVocab.pl) : []),
@@ -119,15 +196,24 @@ export function SrsTrainer() {
   // Автоматически воспроизводим аудио при открытии карточки в режиме «На слух (Диктант)»
   useEffect(() => {
     if (drillMode === 'dictation' && currentVocab && !sessionDone) {
-      const primaryWord = extractSpellingTargets(currentVocab.pl)[0] || currentVocab.pl;
+      const primaryWord =
+        extractSpellingTargets(currentVocab.pl)[0] || currentVocab.pl;
       playPolishAudio(currentVocab.audioUrl || undefined, primaryWord, false);
     }
   }, [drillMode, cardIndex, currentVocab, sessionDone]);
+
+  // Переносим фокус на кнопку «Далее» после проверки ответа, чтобы Enter сразу переходил к следующему слову
+  useEffect(() => {
+    if (checkResult) {
+      nextBtnRef.current?.focus();
+    }
+  }, [checkResult]);
 
   const resetCardState = () => {
     setIsFlipped(false);
     setUserInput('');
     setShowHint(false);
+    setShowSpeakingPad(false);
     setCheckResult(null);
   };
 
@@ -135,6 +221,7 @@ export function SrsTrainer() {
     setDrillMode(nextMode);
     setCardIndex(0);
     setSessionDone(false);
+    setSessionNonce((n) => n + 1);
     resetCardState();
   };
 
@@ -142,16 +229,49 @@ export function SrsTrainer() {
     setSourceDeck(nextDeck);
     setCardIndex(0);
     setSessionDone(false);
+    setSessionNonce((n) => n + 1);
     resetCardState();
   };
 
   const handleNextCard = async (rating: SrsRating) => {
     if (!currentVocab) return;
-    await reviewSrsCard(currentVocab.id, rating);
+    const wasFailedEarlier = Boolean(failedInSessionIds[currentVocab.id]);
+    let nextQueue = sessionQueue;
+
+    if (rating === 'again') {
+      if (!wasFailedEarlier) {
+        await reviewSrsCard(currentVocab.id, 'again');
+        setFailedInSessionIds((prev) => ({
+          ...prev,
+          [currentVocab.id]: true,
+        }));
+      }
+
+      const alreadyQueuedAhead = sessionQueue
+        .slice(cardIndex + 1)
+        .some((item) => item.id === currentVocab.id);
+
+      if (!alreadyQueuedAhead) {
+        const insertAt = Math.min(cardIndex + 4, sessionQueue.length);
+        nextQueue = [
+          ...sessionQueue.slice(0, insertAt),
+          currentVocab,
+          ...sessionQueue.slice(insertAt),
+        ];
+        setSessionQueue(nextQueue);
+        setRequeuedIds((prev) => ({
+          ...prev,
+          [currentVocab.id]: true,
+        }));
+        setRequeuedTotalCount((c) => c + 1);
+      }
+    } else if (!wasFailedEarlier) {
+      await reviewSrsCard(currentVocab.id, rating);
+    }
 
     resetCardState();
 
-    if (cardIndex + 1 < vocabList.length) {
+    if (cardIndex + 1 < nextQueue.length) {
       setCardIndex(cardIndex + 1);
     } else {
       setSessionDone(true);
@@ -163,23 +283,54 @@ export function SrsTrainer() {
     e.preventDefault();
     if (!currentVocab || !userInput.trim()) return;
 
-    const accepted =
-      drillMode === 'context' ? currentVocab.srsAcceptedAnswers : spellingTargets;
-    const res = validatePolishAnswer(userInput, accepted);
+    let accepted: string[];
+    if (drillMode === 'context') {
+      accepted = currentVocab.srsAcceptedAnswers;
+    } else if (drillMode === 'dictation') {
+      const examplePl = currentVocab.examples[0]?.pl?.trim();
+      const headword = spellingTargets[0] ?? currentVocab.pl;
+      accepted = Array.from(
+        new Set([
+          ...spellingTargets,
+          ...(examplePl ? [examplePl, `${headword}. ${examplePl}`] : []),
+        ])
+      );
+    } else {
+      accepted = spellingTargets;
+    }
+
+    const res = validatePolishAnswer(
+      userInput,
+      accepted,
+      undefined,
+      strictDiacritics
+    );
     await recordAttempt(res.isCorrect);
 
-    const canonical = accepted[0] ?? currentVocab.pl;
+    const canonical =
+      drillMode === 'context'
+        ? accepted[0] ?? currentVocab.pl
+        : spellingTargets[0] ?? accepted[0] ?? currentVocab.pl;
     setCheckResult({
       isCorrect: res.isCorrect,
       isWarning: res.isDiacriticWarning,
       canonicalPl: canonical,
       message: res.isCorrect
         ? res.diacriticFeedbackRu ?? `Отлично! Правильное написание: «${canonical}»`
+        : res.isDiacriticWarning && res.diacriticFeedbackRu
+        ? res.diacriticFeedbackRu
         : `Обратите внимание на написание: «${canonical}» (${currentVocab.ru})`,
     });
 
     // Озвучиваем слово после проверки для закрепления связки «звук ↔ буквы»
     playPolishAudio(currentVocab.audioUrl || undefined, canonical, false);
+  };
+
+  const handleInsertDiacritic = (ch: string) => {
+    insertTextAtCursor(writtenInputRef.current, userInput, ch, (nextVal) => {
+      setUserInput(nextVal);
+      setCheckResult(null);
+    });
   };
 
   return (
@@ -195,8 +346,9 @@ export function SrsTrainer() {
         </button>
 
         <span className="text-xs font-bold text-slate-500">
-          Слово {Math.min(cardIndex + 1, Math.max(vocabList.length, 1))} из{' '}
-          {vocabList.length}
+          {sessionQueue.length > 0
+            ? `Слово ${Math.min(cardIndex + 1, sessionQueue.length)} из ${sessionQueue.length}`
+            : '0 слов к повторению'}
         </span>
       </div>
 
@@ -208,7 +360,7 @@ export function SrsTrainer() {
               Тренажёр словарного запаса: На слух и Прописывание
             </h1>
             <p className="text-xs text-slate-500">
-              Переключайте режим, чтобы тренировать восприятие польских слов на слух, безошибочное письмо и падежные окончания.
+              Сначала подаются просроченные карточки SRS, затем новые. Переключайте режим для аудиодиктанта, правописания и падежей.
             </p>
           </div>
 
@@ -221,6 +373,9 @@ export function SrsTrainer() {
               aria-label="Выбор набора слов"
               className="rounded-xl border border-slate-300 bg-slate-50 px-3 py-2 text-xs font-bold text-slate-800 focus:border-red-600 focus:outline-none max-w-[260px] sm:max-w-xs"
             >
+              <option value="due_srs">
+                ⏰ К повторению по SRS сейчас ({dueCount})
+              </option>
               <option value="active_module">
                 Текущий Модуль {activeModule.releaseNumber} ({activeModule.vocabulary.length} слов)
               </option>
@@ -248,6 +403,7 @@ export function SrsTrainer() {
                 setBatchLimit(Number(e.target.value));
                 setCardIndex(0);
                 setSessionDone(false);
+                setSessionNonce((n) => n + 1);
                 resetCardState();
               }}
               aria-label="Размер сессии"
@@ -265,6 +421,7 @@ export function SrsTrainer() {
                 setShuffleSeed((s) => s + 1);
                 setCardIndex(0);
                 setSessionDone(false);
+                setSessionNonce((n) => n + 1);
                 resetCardState();
               }}
               className="inline-flex items-center gap-1 rounded-xl border border-slate-300 bg-white px-2.5 py-2 text-xs font-bold text-slate-700 hover:bg-slate-100"
@@ -273,6 +430,19 @@ export function SrsTrainer() {
               <Shuffle className="h-3.5 w-3.5 text-red-600" aria-hidden="true" />
               Перемешать
             </button>
+
+            <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100">
+              <input
+                type="checkbox"
+                checked={strictDiacritics}
+                onChange={(e) => {
+                  setStrictDiacritics(e.target.checked);
+                  setCheckResult(null);
+                }}
+                className="h-3.5 w-3.5 rounded border-slate-300 accent-red-600"
+              />
+              <span>Строгая диакритика B1/B2</span>
+            </label>
           </div>
         </div>
 
@@ -319,16 +489,51 @@ export function SrsTrainer() {
         </div>
       </section>
 
+      {!sessionDone && sourceDeck === 'due_srs' && vocabList.length === 0 && (
+        <div className="rounded-2xl border border-emerald-200 bg-emerald-50/70 p-6 sm:p-8 text-center space-y-4">
+          <Clock className="h-10 w-10 text-emerald-600 mx-auto" aria-hidden="true" />
+          <h2 className="text-xl font-bold text-slate-900">
+            На данный момент просроченных карточек SRS нет!
+          </h2>
+          <p className="text-sm text-slate-700 max-w-md mx-auto">
+            Все слова из вашего активного расписания уже повторены. Можете взять новую порцию слов из текущего модуля или из всей базы курса.
+          </p>
+          <div className="flex flex-wrap justify-center gap-3">
+            <button
+              type="button"
+              onClick={() => handleSelectDeck('active_module')}
+              className="rounded-xl bg-red-600 px-5 py-2.5 text-sm font-bold text-white hover:bg-red-700"
+            >
+              Учить слова Модуля {activeModule.releaseNumber} →
+            </button>
+            <button
+              type="button"
+              onClick={() => handleSelectDeck('all_course')}
+              className="rounded-xl bg-slate-900 px-5 py-2.5 text-sm font-bold text-white hover:bg-slate-800"
+            >
+              Открыть всю базу A0–B2
+            </button>
+          </div>
+        </div>
+      )}
+
       {!sessionDone && currentVocab && (
         <div className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-7 shadow-xs space-y-6">
           {/* Режим 1: НА СЛУХ (АУДИОДИКТАНТ) */}
           {drillMode === 'dictation' && (
             <form onSubmit={handleWrittenCheck} className="space-y-5">
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
-                <span className="inline-flex items-center gap-1.5 rounded-md bg-indigo-50 px-2.5 py-1 text-xs font-bold text-indigo-800 border border-indigo-200">
-                  <Headphones className="h-3.5 w-3.5" aria-hidden="true" />
-                  Режим «На слух»: прослушайте и пропишите по-польски
-                </span>
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="inline-flex items-center gap-1.5 rounded-md bg-indigo-50 px-2.5 py-1 text-xs font-bold text-indigo-800 border border-indigo-200">
+                    <Headphones className="h-3.5 w-3.5" aria-hidden="true" />
+                    Режим «На слух»: прослушайте и пропишите по-польски
+                  </span>
+                  {isRetryCard && (
+                    <span className="inline-flex items-center gap-1 rounded-md bg-amber-100 px-2 py-1 text-xs font-bold text-amber-900 border border-amber-300">
+                      🔁 Повтор ошибки
+                    </span>
+                  )}
+                </div>
                 <button
                   type="button"
                   onClick={() => setShowHint((prev) => !prev)}
@@ -380,9 +585,10 @@ export function SrsTrainer() {
 
               <div className="space-y-3">
                 <label className="block text-xs font-bold uppercase tracking-wider text-slate-600">
-                  Запишите услышанное слово или фразу по-польски:
+                  Диктор произнесёт заглавное слово и пример с ним — запишите само заглавное слово (или всю услышанную фразу):
                 </label>
                 <input
+                  ref={writtenInputRef}
                   type="text"
                   value={userInput}
                   onChange={(e) => {
@@ -394,44 +600,54 @@ export function SrsTrainer() {
                   className="w-full rounded-xl border-2 border-slate-300 bg-white px-4 py-3 text-base sm:text-lg font-bold text-slate-900 focus:border-red-600 focus:outline-none"
                 />
 
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <span className="text-xs text-slate-500 mr-1">Польские буквы:</span>
-                  {POLISH_KEYS.map((ch) => (
-                    <button
-                      key={ch}
-                      type="button"
-                      onClick={() => setUserInput((prev) => prev + ch)}
-                      className="h-8 w-8 rounded-lg border border-slate-300 bg-slate-50 text-sm font-semibold text-slate-800 hover:bg-red-50"
-                    >
-                      {ch}
-                    </button>
-                  ))}
-                </div>
+                <PolishDiacriticBar onInsert={handleInsertDiacritic} />
               </div>
 
               {checkResult && (
                 <div
-                  className={`rounded-xl border p-4 space-y-2 text-sm ${
+                  className={`rounded-xl border p-4 space-y-2.5 text-sm ${
                     checkResult.isCorrect
                       ? 'border-emerald-300 bg-emerald-50 text-emerald-950'
                       : 'border-red-300 bg-red-50 text-red-950'
                   }`}
                 >
-                  <div className="flex items-center gap-2 font-bold">
-                    {checkResult.isCorrect ? (
-                      <CheckCircle2 className="h-5 w-5 text-emerald-600 shrink-0" />
-                    ) : (
-                      <AlertTriangle className="h-5 w-5 text-red-600 shrink-0" />
-                    )}
-                    <span>{checkResult.message}</span>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 font-bold">
+                      {checkResult.isCorrect ? (
+                        <CheckCircle2 className="h-5 w-5 text-emerald-600 shrink-0" />
+                      ) : (
+                        <AlertTriangle className="h-5 w-5 text-red-600 shrink-0" />
+                      )}
+                      <span>{checkResult.message}</span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setShowSpeakingPad((prev) => !prev)}
+                      className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-bold border transition-colors ${
+                        showSpeakingPad
+                          ? 'border-indigo-600 bg-indigo-600 text-white'
+                          : 'border-indigo-200 bg-white text-indigo-800 hover:bg-indigo-50'
+                      }`}
+                    >
+                      <Mic className="h-3.5 w-3.5" aria-hidden="true" />
+                      Произнести вслух
+                    </button>
                   </div>
                   <p className="text-xs text-slate-700">
                     Транскрипция: <span className="font-mono">[{currentVocab.pronunciationHint}]</span> • Пример: «{currentVocab.examples[0]?.pl}» ({currentVocab.examples[0]?.ru})
                   </p>
+                  {showSpeakingPad && (
+                    <SpeechShadowingWidget
+                      key={currentVocab.id}
+                      targetPl={spellingTargets[0] || currentVocab.pl}
+                      audioUrl={currentVocab.audioUrl || undefined}
+                      compact
+                    />
+                  )}
                 </div>
               )}
 
-              <div className="flex justify-end gap-2.5">
+              <div className="flex flex-wrap justify-end gap-2">
                 {!checkResult ? (
                   <button
                     type="submit"
@@ -439,16 +655,49 @@ export function SrsTrainer() {
                   >
                     Проверить диктант
                   </button>
-                ) : (
+                ) : !checkResult.isCorrect ? (
                   <button
+                    ref={nextBtnRef}
                     type="button"
-                    onClick={() =>
-                      handleNextCard(checkResult.isCorrect ? 'good' : 'again')
-                    }
+                    onClick={() => handleNextCard('again')}
+                    className="rounded-xl bg-amber-600 px-5 py-2.5 text-sm font-bold text-white hover:bg-amber-700"
+                  >
+                    Повторить позже в сессии →
+                  </button>
+                ) : wasCurrentFailedEarlier ? (
+                  <button
+                    ref={nextBtnRef}
+                    type="button"
+                    onClick={() => handleNextCard('good')}
                     className="rounded-xl bg-emerald-600 px-5 py-2.5 text-sm font-bold text-white hover:bg-emerald-700"
                   >
-                    Следующее слово →
+                    Закреплено →
                   </button>
+                ) : (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => handleNextCard('hard')}
+                      className="rounded-xl border border-amber-300 bg-amber-50 px-4 py-2.5 text-xs sm:text-sm font-bold text-amber-900 hover:bg-amber-100"
+                    >
+                      Трудно
+                    </button>
+                    <button
+                      ref={nextBtnRef}
+                      type="button"
+                      onClick={() => handleNextCard('good')}
+                      className="rounded-xl bg-emerald-600 px-5 py-2.5 text-xs sm:text-sm font-bold text-white hover:bg-emerald-700"
+                    >
+                      Хорошо →
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleNextCard('easy')}
+                      className="rounded-xl border border-emerald-300 bg-emerald-50 px-4 py-2.5 text-xs sm:text-sm font-bold text-emerald-800 hover:bg-emerald-100"
+                    >
+                      Легко
+                    </button>
+                  </>
                 )}
               </div>
             </form>
@@ -458,10 +707,17 @@ export function SrsTrainer() {
           {drillMode === 'spelling' && (
             <form onSubmit={handleWrittenCheck} className="space-y-5">
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
-                <span className="inline-flex items-center gap-1.5 rounded-md bg-amber-50 px-2.5 py-1 text-xs font-bold text-amber-900 border border-amber-200">
-                  <PenTool className="h-3.5 w-3.5" aria-hidden="true" />
-                  Режим «Правописание»: переведите и пропишите по-польски
-                </span>
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="inline-flex items-center gap-1.5 rounded-md bg-amber-50 px-2.5 py-1 text-xs font-bold text-amber-900 border border-amber-200">
+                    <PenTool className="h-3.5 w-3.5" aria-hidden="true" />
+                    Режим «Правописание»: переведите и пропишите по-польски
+                  </span>
+                  {isRetryCard && (
+                    <span className="inline-flex items-center gap-1 rounded-md bg-amber-100 px-2 py-1 text-xs font-bold text-amber-900 border border-amber-300">
+                      🔁 Повтор ошибки
+                    </span>
+                  )}
+                </div>
                 <button
                   type="button"
                   onClick={() => setShowHint((prev) => !prev)}
@@ -496,6 +752,7 @@ export function SrsTrainer() {
                   Напишите это слово по-польски:
                 </label>
                 <input
+                  ref={writtenInputRef}
                   type="text"
                   value={userInput}
                   onChange={(e) => {
@@ -507,30 +764,18 @@ export function SrsTrainer() {
                   className="w-full rounded-xl border-2 border-slate-300 bg-white px-4 py-3 text-base sm:text-lg font-bold text-slate-900 focus:border-red-600 focus:outline-none"
                 />
 
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <span className="text-xs text-slate-500 mr-1">Польские буквы:</span>
-                  {POLISH_KEYS.map((ch) => (
-                    <button
-                      key={ch}
-                      type="button"
-                      onClick={() => setUserInput((prev) => prev + ch)}
-                      className="h-8 w-8 rounded-lg border border-slate-300 bg-slate-50 text-sm font-semibold text-slate-800 hover:bg-red-50"
-                    >
-                      {ch}
-                    </button>
-                  ))}
-                </div>
+                <PolishDiacriticBar onInsert={handleInsertDiacritic} />
               </div>
 
               {checkResult && (
                 <div
-                  className={`rounded-xl border p-4 space-y-2 text-sm ${
+                  className={`rounded-xl border p-4 space-y-2.5 text-sm ${
                     checkResult.isCorrect
                       ? 'border-emerald-300 bg-emerald-50 text-emerald-950'
                       : 'border-red-300 bg-red-50 text-red-950'
                   }`}
                 >
-                  <div className="flex items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex items-center gap-2 font-bold">
                       {checkResult.isCorrect ? (
                         <CheckCircle2 className="h-5 w-5 text-emerald-600 shrink-0" />
@@ -539,28 +784,50 @@ export function SrsTrainer() {
                       )}
                       <span>{checkResult.message}</span>
                     </div>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        playPolishAudio(
-                          currentVocab.audioUrl || undefined,
-                          checkResult.canonicalPl,
-                          false
-                        )
-                      }
-                      className="inline-flex items-center gap-1 rounded-lg bg-white px-2.5 py-1 text-xs font-bold text-red-700 border border-slate-200"
-                    >
-                      <Volume2 className="h-3.5 w-3.5" />
-                      Озвучить
-                    </button>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          playPolishAudio(
+                            currentVocab.audioUrl || undefined,
+                            checkResult.canonicalPl,
+                            false
+                          )
+                        }
+                        className="inline-flex items-center gap-1 rounded-lg bg-white px-2.5 py-1 text-xs font-bold text-red-700 border border-slate-200"
+                      >
+                        <Volume2 className="h-3.5 w-3.5" />
+                        Озвучить
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setShowSpeakingPad((prev) => !prev)}
+                        className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-bold border transition-colors ${
+                          showSpeakingPad
+                            ? 'border-indigo-600 bg-indigo-600 text-white'
+                            : 'border-indigo-200 bg-white text-indigo-800 hover:bg-indigo-50'
+                        }`}
+                      >
+                        <Mic className="h-3.5 w-3.5" aria-hidden="true" />
+                        Произнести вслух
+                      </button>
+                    </div>
                   </div>
                   <p className="text-xs text-slate-700">
                     Пример: «{currentVocab.examples[0]?.pl}» — {currentVocab.examples[0]?.ru}
                   </p>
+                  {showSpeakingPad && (
+                    <SpeechShadowingWidget
+                      key={currentVocab.id}
+                      targetPl={spellingTargets[0] || currentVocab.pl}
+                      audioUrl={currentVocab.audioUrl || undefined}
+                      compact
+                    />
+                  )}
                 </div>
               )}
 
-              <div className="flex justify-end gap-2.5">
+              <div className="flex flex-wrap justify-end gap-2">
                 {!checkResult ? (
                   <button
                     type="submit"
@@ -568,16 +835,49 @@ export function SrsTrainer() {
                   >
                     Проверить правописание
                   </button>
-                ) : (
+                ) : !checkResult.isCorrect ? (
                   <button
+                    ref={nextBtnRef}
                     type="button"
-                    onClick={() =>
-                      handleNextCard(checkResult.isCorrect ? 'good' : 'again')
-                    }
+                    onClick={() => handleNextCard('again')}
+                    className="rounded-xl bg-amber-600 px-5 py-2.5 text-sm font-bold text-white hover:bg-amber-700"
+                  >
+                    Повторить позже в сессии →
+                  </button>
+                ) : wasCurrentFailedEarlier ? (
+                  <button
+                    ref={nextBtnRef}
+                    type="button"
+                    onClick={() => handleNextCard('good')}
                     className="rounded-xl bg-emerald-600 px-5 py-2.5 text-sm font-bold text-white hover:bg-emerald-700"
                   >
-                    Следующее слово →
+                    Закреплено →
                   </button>
+                ) : (
+                  <>
+                    <button
+                      type="button"
+                      onClick={() => handleNextCard('hard')}
+                      className="rounded-xl border border-amber-300 bg-amber-50 px-4 py-2.5 text-xs sm:text-sm font-bold text-amber-900 hover:bg-amber-100"
+                    >
+                      Трудно
+                    </button>
+                    <button
+                      ref={nextBtnRef}
+                      type="button"
+                      onClick={() => handleNextCard('good')}
+                      className="rounded-xl bg-emerald-600 px-5 py-2.5 text-xs sm:text-sm font-bold text-white hover:bg-emerald-700"
+                    >
+                      Хорошо →
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleNextCard('easy')}
+                      className="rounded-xl border border-emerald-300 bg-emerald-50 px-4 py-2.5 text-xs sm:text-sm font-bold text-emerald-800 hover:bg-emerald-100"
+                    >
+                      Легко
+                    </button>
+                  </>
                 )}
               </div>
             </form>
@@ -587,12 +887,19 @@ export function SrsTrainer() {
           {drillMode === 'context' && (
             <>
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
-                <span className="inline-flex items-center gap-1.5 rounded-md bg-red-50 px-2.5 py-1 text-xs font-bold text-red-700 border border-red-200">
-                  <Brain className="h-3.5 w-3.5" aria-hidden="true" />
-                  {stage === 'recognition'
-                    ? 'Ступень 1: Пассивное узнавание'
-                    : 'Ступень 2: Активная морфология в предложении'}
-                </span>
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="inline-flex items-center gap-1.5 rounded-md bg-red-50 px-2.5 py-1 text-xs font-bold text-red-700 border border-red-200">
+                    <Brain className="h-3.5 w-3.5" aria-hidden="true" />
+                    {stage === 'recognition'
+                      ? 'Ступень 1: Пассивное узнавание'
+                      : 'Ступень 2: Активная морфология в предложении'}
+                  </span>
+                  {isRetryCard && (
+                    <span className="inline-flex items-center gap-1 rounded-md bg-amber-100 px-2 py-1 text-xs font-bold text-amber-900 border border-amber-300">
+                      🔁 Повтор ошибки
+                    </span>
+                  )}
+                </div>
                 <span className="text-xs text-slate-500">
                   Интервал SRS: {cardState?.intervalDays ?? 0} дн.
                 </span>
@@ -607,21 +914,46 @@ export function SrsTrainer() {
                     <p className="text-sm font-mono text-slate-500">
                       [{currentVocab.pronunciationHint}]
                     </p>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        playPolishAudio(
-                          currentVocab.audioUrl || undefined,
-                          currentVocab.pl,
-                          false
-                        )
-                      }
-                      className="inline-flex items-center gap-1.5 rounded-lg bg-slate-100 px-3.5 py-1.5 text-xs font-semibold text-slate-800 hover:bg-slate-200"
-                    >
-                      <Volume2 className="h-4 w-4 text-red-600" aria-hidden="true" />
-                      Прослушать произношение
-                    </button>
+                    <div className="flex flex-wrap items-center justify-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          playPolishAudio(
+                            currentVocab.audioUrl || undefined,
+                            currentVocab.pl,
+                            false
+                          )
+                        }
+                        className="inline-flex items-center gap-1.5 rounded-lg bg-slate-100 px-3.5 py-1.5 text-xs font-semibold text-slate-800 hover:bg-slate-200"
+                      >
+                        <Volume2 className="h-4 w-4 text-red-600" aria-hidden="true" />
+                        Прослушать произношение
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setShowSpeakingPad((prev) => !prev)}
+                        className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-1.5 text-xs font-semibold border transition-colors ${
+                          showSpeakingPad
+                            ? 'border-indigo-600 bg-indigo-600 text-white'
+                            : 'border-indigo-200 bg-indigo-50 text-indigo-800 hover:bg-indigo-100'
+                        }`}
+                      >
+                        <Mic className="h-3.5 w-3.5" aria-hidden="true" />
+                        Произнести вслух
+                      </button>
+                    </div>
                   </div>
+
+                  {showSpeakingPad && (
+                    <div className="text-left">
+                      <SpeechShadowingWidget
+                        key={currentVocab.id}
+                        targetPl={spellingTargets[0] || currentVocab.pl}
+                        audioUrl={currentVocab.audioUrl || undefined}
+                        compact
+                      />
+                    </div>
+                  )}
 
                   {!isFlipped ? (
                     <div className="pt-4">
@@ -701,6 +1033,7 @@ export function SrsTrainer() {
                           <span>{chunk}</span>
                           {i < arr.length - 1 && (
                             <input
+                              ref={writtenInputRef}
                               type="text"
                               value={userInput}
                               onChange={(e) => {
@@ -716,42 +1049,52 @@ export function SrsTrainer() {
                       ))}
                   </div>
 
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <span className="text-xs text-slate-500 mr-1">
-                      Польские буквы:
-                    </span>
-                    {POLISH_KEYS.map((ch) => (
-                      <button
-                        key={ch}
-                        type="button"
-                        onClick={() => setUserInput((prev) => prev + ch)}
-                        className="h-8 w-8 rounded-lg border border-slate-300 bg-slate-50 text-sm font-semibold text-slate-800 hover:bg-red-50"
-                      >
-                        {ch}
-                      </button>
-                    ))}
-                  </div>
+                  <PolishDiacriticBar onInsert={handleInsertDiacritic} />
 
                   {checkResult && (
                     <div
-                      className={`rounded-xl border p-3.5 flex items-center gap-2.5 text-sm ${
+                      className={`rounded-xl border p-3.5 space-y-2.5 text-sm ${
                         checkResult.isCorrect
                           ? 'border-emerald-300 bg-emerald-50 text-emerald-950'
                           : 'border-red-300 bg-red-50 text-red-950'
                       }`}
                     >
-                      {checkResult.isCorrect ? (
-                        <CheckCircle2
-                          className="h-5 w-5 text-emerald-600 shrink-0"
-                          aria-hidden="true"
-                        />
-                      ) : (
-                        <AlertTriangle
-                          className="h-5 w-5 text-red-600 shrink-0"
-                          aria-hidden="true"
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex items-center gap-2.5">
+                          {checkResult.isCorrect ? (
+                            <CheckCircle2
+                              className="h-5 w-5 text-emerald-600 shrink-0"
+                              aria-hidden="true"
+                            />
+                          ) : (
+                            <AlertTriangle
+                              className="h-5 w-5 text-red-600 shrink-0"
+                              aria-hidden="true"
+                            />
+                          )}
+                          <span className="font-semibold">{checkResult.message}</span>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setShowSpeakingPad((prev) => !prev)}
+                          className={`inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-xs font-bold border transition-colors ${
+                            showSpeakingPad
+                              ? 'border-indigo-600 bg-indigo-600 text-white'
+                              : 'border-indigo-200 bg-white text-indigo-800 hover:bg-indigo-50'
+                          }`}
+                        >
+                          <Mic className="h-3.5 w-3.5" aria-hidden="true" />
+                          Произнести вслух
+                        </button>
+                      </div>
+                      {showSpeakingPad && (
+                        <SpeechShadowingWidget
+                          key={currentVocab.id}
+                          targetPl={spellingTargets[0] || currentVocab.pl}
+                          audioUrl={currentVocab.audioUrl || undefined}
+                          compact
                         />
                       )}
-                      <span className="font-semibold">{checkResult.message}</span>
                     </div>
                   )}
 
@@ -765,16 +1108,51 @@ export function SrsTrainer() {
                       </button>
                     </div>
                   ) : (
-                    <div className="flex justify-end gap-2.5">
-                      <button
-                        type="button"
-                        onClick={() =>
-                          handleNextCard(checkResult.isCorrect ? 'good' : 'again')
-                        }
-                        className="rounded-xl bg-emerald-600 px-5 py-2.5 text-sm font-bold text-white hover:bg-emerald-700"
-                      >
-                        Далее →
-                      </button>
+                    <div className="flex flex-wrap justify-end gap-2">
+                      {!checkResult.isCorrect ? (
+                        <button
+                          ref={nextBtnRef}
+                          type="button"
+                          onClick={() => handleNextCard('again')}
+                          className="rounded-xl bg-amber-600 px-5 py-2.5 text-sm font-bold text-white hover:bg-amber-700"
+                        >
+                          Повторить позже в сессии →
+                        </button>
+                      ) : wasCurrentFailedEarlier ? (
+                        <button
+                          ref={nextBtnRef}
+                          type="button"
+                          onClick={() => handleNextCard('good')}
+                          className="rounded-xl bg-emerald-600 px-5 py-2.5 text-sm font-bold text-white hover:bg-emerald-700"
+                        >
+                          Закреплено →
+                        </button>
+                      ) : (
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => handleNextCard('hard')}
+                            className="rounded-xl border border-amber-300 bg-amber-50 px-4 py-2.5 text-xs sm:text-sm font-bold text-amber-900 hover:bg-amber-100"
+                          >
+                            Трудно
+                          </button>
+                          <button
+                            ref={nextBtnRef}
+                            type="button"
+                            onClick={() => handleNextCard('good')}
+                            className="rounded-xl bg-emerald-600 px-5 py-2.5 text-xs sm:text-sm font-bold text-white hover:bg-emerald-700"
+                          >
+                            Хорошо →
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleNextCard('easy')}
+                            className="rounded-xl border border-emerald-300 bg-emerald-50 px-4 py-2.5 text-xs sm:text-sm font-bold text-emerald-800 hover:bg-emerald-100"
+                          >
+                            Легко
+                          </button>
+                        </>
+                      )}
                     </div>
                   )}
                 </form>
@@ -791,7 +1169,11 @@ export function SrsTrainer() {
             Тренировка набора завершена!
           </h2>
           <p className="text-sm text-slate-700 max-w-md mx-auto">
-            Вы проработали все {vocabList.length} слов выбранного набора. Можете сразу переключить режим (например, с «Правописания» на «Аудиодиктант») или выбрать другой тематический пакет выше.
+            Вы проработали все {vocabList.length} слов выбранного набора
+            {requeuedTotalCount > 0
+              ? ` и дожали ${requeuedTotalCount} ошиб. в повторных кругах до правильного воспроизведения`
+              : ''}
+            . Можете сразу переключить режим (например, с «Правописания» на «Аудиодиктант») или выбрать другой тематический пакет выше.
           </p>
           <div className="flex flex-wrap justify-center gap-3">
             <button
@@ -799,6 +1181,7 @@ export function SrsTrainer() {
               onClick={() => {
                 setCardIndex(0);
                 setSessionDone(false);
+                setSessionNonce((n) => n + 1);
                 resetCardState();
               }}
               className="rounded-xl bg-red-600 px-5 py-2.5 text-sm font-bold text-white hover:bg-red-700"

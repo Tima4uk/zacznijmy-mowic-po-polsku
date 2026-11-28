@@ -4,15 +4,13 @@ import React, { useState } from 'react';
 import {
   ArrowLeft,
   BookOpen,
-  Volume2,
   CheckCircle2,
   Award,
   Sparkles,
-  MessageSquare,
 } from 'lucide-react';
 import { getModuleById } from '@/content/modules';
 import { ExerciseCard } from './ExerciseCard';
-import { playPolishAudio } from '@/lib/audio';
+import { DialoguePlayer } from './DialoguePlayer';
 import { useAppStore } from '@/store/useAppStore';
 
 interface LessonRunnerProps {
@@ -153,54 +151,7 @@ export function LessonRunner({ lessonId, onOpenGrammar }: LessonRunnerProps) {
 
           {/* Optional Dialogue Block */}
           {lesson.dialogue && (
-            <section className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-6 shadow-2xs space-y-4">
-              <div className="flex items-center gap-2.5">
-                <MessageSquare className="h-5 w-5 text-red-600" aria-hidden="true" />
-                <div>
-                  <h2 className="text-lg font-bold text-slate-900">{lesson.dialogue.title}</h2>
-                  <p className="text-xs text-slate-500">{lesson.dialogue.contextRu}</p>
-                </div>
-              </div>
-
-              <div className="space-y-3">
-                {lesson.dialogue.lines.map((line, idx) => (
-                  <div
-                    key={idx}
-                    className={`rounded-xl border p-3.5 space-y-1.5 ${
-                      line.role === 'user'
-                        ? 'border-red-200 bg-red-50/40 ml-4 sm:ml-8'
-                        : 'border-slate-200 bg-slate-50 mr-4 sm:mr-8'
-                    }`}
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-xs font-bold uppercase tracking-wider text-slate-500">
-                        {line.speaker}
-                      </span>
-                      <button
-                        type="button"
-                        onClick={() => playPolishAudio(line.audioUrl, line.pl, false)}
-                        className="inline-flex items-center gap-1 rounded-md bg-white px-2.5 py-1 text-xs font-semibold text-red-700 border border-slate-200 hover:bg-red-50"
-                      >
-                        <Volume2 className="h-3.5 w-3.5" aria-hidden="true" />
-                        Слушать
-                      </button>
-                    </div>
-                    <p className="text-base font-bold text-slate-900">{line.pl}</p>
-                    {line.pronunciationHint && (
-                      <p className="text-xs font-mono text-slate-500">
-                        [{line.pronunciationHint}]
-                      </p>
-                    )}
-                    <p className="text-sm text-slate-700">{line.ru}</p>
-                    {line.grammarNote && (
-                      <p className="text-xs text-amber-800 bg-amber-50 rounded-md px-2 py-1 border border-amber-200">
-                        💡 {line.grammarNote}
-                      </p>
-                    )}
-                  </div>
-                ))}
-              </div>
-            </section>
+            <DialoguePlayer key={lesson.id} dialogue={lesson.dialogue} />
           )}
 
           <div className="flex justify-end">

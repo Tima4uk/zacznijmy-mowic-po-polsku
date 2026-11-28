@@ -2,6 +2,7 @@ import fs from 'fs';
 import path from 'path';
 import { describe, it, expect } from 'vitest';
 import { ALL_MODULES } from '@/content/modules';
+import { COURSE_ROADMAP } from '@/content/roadmap';
 import { THEMATIC_VOCAB_PACKS } from '@/content/vocab-packs';
 import { CourseModuleSchema, VocabItemSchema } from '@/lib/schema';
 import {
@@ -392,3 +393,64 @@ describe.each(THEMATIC_VOCAB_PACKS)(
     });
   }
 );
+
+describe('Глобальная целостность всех модулей и словарных пакетов', () => {
+  it('гарантирует глобальную уникальность ID всех слов, уроков, квестов, тестов и упражнений', () => {
+    const seenVocabIds = new Map<string, string>();
+    const seenStructuralIds = new Map<string, string>();
+
+    const registerId = (
+      map: Map<string, string>,
+      id: string,
+      owner: string
+    ) => {
+      expect(
+        map.has(id),
+        `Глобальная коллизия ID "${id}": уже занят (${map.get(id)}), дубликат в (${owner})`
+      ).toBe(false);
+      map.set(id, owner);
+    };
+
+    for (const mod of ALL_MODULES) {
+      registerId(seenStructuralIds, mod.id, `module ${mod.id}`);
+      registerId(seenStructuralIds, mod.quest.id, `quest in ${mod.id}`);
+      registerId(seenStructuralIds, mod.finalTest.id, `finalTest in ${mod.id}`);
+
+      for (const lesson of mod.lessons) {
+        registerId(seenStructuralIds, lesson.id, `lesson in ${mod.id}`);
+        for (const ex of lesson.exercises) {
+          registerId(seenStructuralIds, ex.id, `exercise in ${lesson.id}`);
+        }
+      }
+      for (const step of mod.quest.steps) {
+        registerId(seenStructuralIds, step.id, `quest step in ${mod.id}`);
+        registerId(seenStructuralIds, step.exercise.id, `quest ex in ${mod.id}`);
+      }
+      for (const ex of mod.finalTest.exercises) {
+        registerId(seenStructuralIds, ex.id, `finalTest ex in ${mod.id}`);
+      }
+      for (const voc of mod.vocabulary) {
+        registerId(seenVocabIds, voc.id, `module ${mod.id}`);
+      }
+    }
+
+    for (const pack of THEMATIC_VOCAB_PACKS) {
+      registerId(seenStructuralIds, pack.id, `pack ${pack.id}`);
+      for (const item of pack.words) {
+        registerId(seenVocabIds, item.id, `pack ${pack.id}`);
+      }
+    }
+  });
+
+  it('гарантирует, что все модули со статусом available в COURSE_ROADMAP присутствуют в ALL_MODULES', () => {
+    const availableModuleIds = new Set(ALL_MODULES.map((m) => m.id));
+    for (const item of COURSE_ROADMAP) {
+      if (item.status === 'available') {
+        expect(
+          availableModuleIds.has(item.moduleId),
+          `Модуль "${item.moduleId}" помечен available в COURSE_ROADMAP, но отсутствует в ALL_MODULES`
+        ).toBe(true);
+      }
+    }
+  });
+});

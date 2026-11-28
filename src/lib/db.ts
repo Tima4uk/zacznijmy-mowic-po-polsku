@@ -1,6 +1,6 @@
 import Dexie, { type EntityTable } from 'dexie';
 import { SrsCardState } from './srs';
-import { InterferenceTag } from '@/types/curriculum';
+import { InterferenceTag, SkillType } from '@/types/curriculum';
 import { UserProfile } from '@/types/profile';
 
 /** Профиль, к которому привязываются данные, созданные до появления мультипрофильности. */
@@ -43,6 +43,20 @@ export interface CustomWordRecord {
   createdAt: number;
 }
 
+export interface ExerciseStatRecord {
+  profileId: string;
+  exerciseId: string;
+  moduleId: string;
+  skill: SkillType;
+  grammarTag: string;
+  attempts: number;
+  firstTryCorrect: number;
+  wrongCount: number;
+  lastAttemptAt: number;
+  lastWrongAt?: number;
+  needsReview: boolean;
+}
+
 class PolishAppDatabase extends Dexie {
   profiles!: EntityTable<UserProfile, 'id'>;
   completedItems!: EntityTable<CompletedItemRecord>;
@@ -50,6 +64,7 @@ class PolishAppDatabase extends Dexie {
   interferenceLogs!: EntityTable<InterferenceErrorLog, 'id'>;
   userMeta!: EntityTable<UserMetaRecord, 'key'>;
   customWords!: EntityTable<CustomWordRecord, 'id'>;
+  exerciseStats!: EntityTable<ExerciseStatRecord>;
 
   constructor() {
     super('ZaczynamMowicPoPolskuDB');
@@ -119,6 +134,17 @@ class PolishAppDatabase extends Dexie {
       interferenceLogs: '++id, profileId, tag, exerciseId, timestamp',
       userMeta: 'key',
       customWords: 'id, profileId, pl, createdAt',
+    });
+
+    // Версия 5: статистика выполнения упражнений для «Работы над ошибками» и радара 6 навыков
+    this.version(5).stores({
+      profiles: 'id, name, createdAt',
+      completedItems: '[profileId+itemId], profileId, itemId, moduleId, itemType',
+      srsCards: '[profileId+vocabId], profileId, vocabId, moduleId, stage, dueTimestamp',
+      interferenceLogs: '++id, profileId, tag, exerciseId, timestamp',
+      userMeta: 'key',
+      customWords: 'id, profileId, pl, createdAt',
+      exerciseStats: '[profileId+exerciseId], profileId, exerciseId, moduleId, skill, lastWrongAt',
     });
   }
 }

@@ -10,10 +10,18 @@ import {
   Award,
   X,
   Sparkles,
+  Download,
+  Upload,
 } from 'lucide-react';
 import { useAppStore } from '@/store/useAppStore';
-import { DEFAULT_AVATARS, DEFAULT_COLORS, NewProfileInput } from '@/types/profile';
+import { DEFAULT_AVATARS, DEFAULT_COLORS } from '@/types/profile';
 import { NewProfileInputSchema } from '@/lib/schema';
+import {
+  BackupSummary,
+  downloadAppBackup,
+  importAppBackup,
+  parseAndValidateBackup,
+} from '@/lib/backup';
 
 export function ProfileModal() {
   const {
@@ -24,14 +32,25 @@ export function ProfileModal() {
     createProfile,
     switchProfile,
     deleteProfile,
+    hydrateFromDb,
   } = useAppStore();
 
   const [isCreating, setIsCreating] = useState(false);
+  const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [backupFeedback, setBackupFeedback] = useState<{
+    type: 'success' | 'error';
+    text: string;
+  } | null>(null);
+  const [pendingRestore, setPendingRestore] = useState<{
+    rawJson: string;
+    summary: BackupSummary;
+  } | null>(null);
   const [name, setName] = useState('');
   const [avatar, setAvatar] = useState('🧑‍🎓');
   const [color, setColor] = useState('indigo');
   const [errorMsg, setErrorMsg] = useState('');
   const dialogRef = useRef<HTMLDialogElement>(null);
+  const restoreInputRef = useRef<HTMLInputElement>(null);
 
   // Синхронизируем нативный <dialog> с состоянием стора (showModal делает фон inert и ловит Esc/жест «назад»)
   useEffect(() => {
@@ -40,6 +59,40 @@ export function ProfileModal() {
     if (isProfileModalOpen && !dialog.open) dialog.showModal();
     if (!isProfileModalOpen && dialog.open) dialog.close();
   }, [isProfileModalOpen]);
+
+  // Fallback light-dismiss по клику вне диалога для браузеров без closedby="any"
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    if (!dialog || 'closedBy' in HTMLDialogElement.prototype) return;
+
+    const isOutside = (e: PointerEvent) => {
+      const r = dialog.getBoundingClientRect();
+      return (
+        e.clientX < r.left ||
+        e.clientX > r.right ||
+        e.clientY < r.top ||
+        e.clientY > r.bottom
+      );
+    };
+
+    let pressedOutside = false;
+    const onPointerDown = (e: PointerEvent) => {
+      pressedOutside = isOutside(e);
+    };
+    const onPointerUp = (e: PointerEvent) => {
+      if (pressedOutside && isOutside(e)) {
+        dialog.close();
+      }
+      pressedOutside = false;
+    };
+
+    dialog.addEventListener('pointerdown', onPointerDown);
+    dialog.addEventListener('pointerup', onPointerUp);
+    return () => {
+      dialog.removeEventListener('pointerdown', onPointerDown);
+      dialog.removeEventListener('pointerup', onPointerUp);
+    };
+  }, []);
 
   const handleCreate = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -60,22 +113,95 @@ export function ProfileModal() {
     }
   };
 
-  const handleDelete = async (profileId: string, profileName: string) => {
+  const handleConfirmDelete = async (profileId: string) => {
     if (profiles.length <= 1) return;
-    const confirmed = window.confirm(
-      `Вы уверены, что хотите удалить профиль "${profileName}"? Весь прогресс и карточки повторения этого пользователя будут удалены.`
-    );
-    if (confirmed) {
-      await deleteProfile(profileId);
+    await deleteProfile(profileId);
+    setConfirmDeleteId(null);
+  };
+
+  const handleExportBackup = async () => {
+    setBackupFeedback(null);
+    try {
+      const summary = await downloadAppBackup();
+      setBackupFeedback({
+        type: 'success',
+        text: `✅ Бэкап скачан (${summary.profilesCount} проф., ${summary.completedCount} уроков, ${summary.srsCount} сл. SRS).`,
+      });
+    } catch (err) {
+      setBackupFeedback({
+        type: 'error',
+        text:
+          err instanceof Error
+            ? err.message
+            : 'Не удалось создать резервную копию.',
+      });
+    }
+  };
+
+  const handleSelectRestoreFile = async (
+    e: React.ChangeEvent<HTMLInputElement>
+  ) => {
+    setBackupFeedback(null);
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+
+    try {
+      const rawJson = await file.text();
+      const parsed = parseAndValidateBackup(rawJson);
+      setPendingRestore({
+        rawJson,
+        summary: {
+          profilesCount: parsed.profiles.length,
+          completedCount: parsed.completedItems.length,
+          srsCount: parsed.srsCards.length,
+          customWordsCount: parsed.customWords.length,
+        },
+      });
+    } catch (err) {
+      setPendingRestore(null);
+      setBackupFeedback({
+        type: 'error',
+        text:
+          err instanceof Error
+            ? err.message
+            : 'Ошибка чтения файла резервной копии.',
+      });
+    }
+  };
+
+  const handleConfirmRestore = async () => {
+    if (!pendingRestore) return;
+    try {
+      const summary = await importAppBackup(pendingRestore.rawJson);
+      setPendingRestore(null);
+      await hydrateFromDb();
+      setBackupFeedback({
+        type: 'success',
+        text: `✅ Восстановлено: ${summary.profilesCount} проф., ${summary.completedCount} уроков, ${summary.srsCount} сл. SRS, ${summary.customWordsCount} своих слов.`,
+      });
+    } catch (err) {
+      setBackupFeedback({
+        type: 'error',
+        text:
+          err instanceof Error
+            ? err.message
+            : 'Не удалось импортировать резервную копию.',
+      });
     }
   };
 
   return (
     <dialog
       ref={dialogRef}
-      onClose={() => setProfileModalOpen(false)}
+      {...({ closedby: 'any' } as React.DialogHTMLAttributes<HTMLDialogElement>)}
+      onClose={() => {
+        setConfirmDeleteId(null);
+        setPendingRestore(null);
+        setProfileModalOpen(false);
+      }}
       aria-labelledby="profile-modal-title"
-      className="m-auto w-full max-w-lg bg-transparent p-4 backdrop:bg-slate-900/60 backdrop:backdrop-blur-sm"
+      className="m-auto w-[calc(100%-2rem)] max-w-lg rounded-3xl bg-transparent p-0 backdrop:bg-slate-900/60 backdrop:backdrop-blur-sm"
     >
       <div className="bg-white rounded-3xl shadow-2xl w-full overflow-hidden border border-slate-100 flex flex-col max-h-[90vh]">
         {/* Шапка модального окна */}
@@ -180,11 +306,12 @@ export function ProfileModal() {
                             </button>
                           )}
 
-                          {profiles.length > 1 && (
+                          {profiles.length > 1 && confirmDeleteId !== p.id && (
                             <button
+                              type="button"
                               onClick={(e) => {
                                 e.stopPropagation();
-                                handleDelete(p.id, p.name);
+                                setConfirmDeleteId(p.id);
                               }}
                               className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors opacity-80 group-hover:opacity-100"
                               title="Удалить профиль"
@@ -192,6 +319,28 @@ export function ProfileModal() {
                             >
                               <Trash2 className="w-4 h-4" />
                             </button>
+                          )}
+
+                          {profiles.length > 1 && confirmDeleteId === p.id && (
+                            <div
+                              className="flex items-center gap-1"
+                              onClick={(e) => e.stopPropagation()}
+                            >
+                              <button
+                                type="button"
+                                onClick={() => handleConfirmDelete(p.id)}
+                                className="rounded-lg bg-rose-600 px-2 py-1 text-[11px] font-bold text-white hover:bg-rose-700"
+                              >
+                                Да
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setConfirmDeleteId(null)}
+                                className="rounded-lg border border-slate-300 bg-white px-2 py-1 text-[11px] font-bold text-slate-700 hover:bg-slate-100"
+                              >
+                                Отмена
+                              </button>
+                            </div>
                           )}
                         </div>
                       </div>
@@ -211,6 +360,85 @@ export function ProfileModal() {
                 <UserPlus className="w-4 h-4" />
                 <span>Добавить нового ученика</span>
               </button>
+
+              {/* Резервная копия прогресса (JSON Export / Import) */}
+              <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4 space-y-3">
+                <div>
+                  <h3 className="text-xs font-bold uppercase tracking-wider text-slate-700">
+                    Резервная копия прогресса (JSON)
+                  </h3>
+                  <p className="text-[11px] text-slate-500 mt-0.5">
+                    Сохраните весь прогресс, карточки SRS и личные слова в файл для переноса на другое устройство.
+                  </p>
+                </div>
+
+                <div className="flex flex-wrap gap-2">
+                  <button
+                    type="button"
+                    onClick={handleExportBackup}
+                    className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-bold text-slate-800 hover:bg-slate-100"
+                  >
+                    <Download className="h-3.5 w-3.5 text-indigo-600" aria-hidden="true" />
+                    Скачать бэкап (.json)
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => restoreInputRef.current?.click()}
+                    className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-xl border border-indigo-200 bg-indigo-50 px-3 py-2 text-xs font-bold text-indigo-900 hover:bg-indigo-100"
+                  >
+                    <Upload className="h-3.5 w-3.5 text-indigo-600" aria-hidden="true" />
+                    Восстановить из файла
+                  </button>
+                  <input
+                    ref={restoreInputRef}
+                    type="file"
+                    accept="application/json,.json"
+                    onChange={handleSelectRestoreFile}
+                    className="hidden"
+                    aria-label="Выбрать файл резервной копии JSON"
+                  />
+                </div>
+
+                {pendingRestore && (
+                  <div className="rounded-xl border border-amber-300 bg-amber-50 p-3 space-y-2 text-xs text-amber-950">
+                    <p className="font-semibold">
+                      Заменить текущие данные бэкапом ({pendingRestore.summary.profilesCount} проф.,{' '}
+                      {pendingRestore.summary.completedCount} упр./уроков,{' '}
+                      {pendingRestore.summary.srsCount} карточ. SRS)?
+                    </p>
+                    <div className="flex gap-2">
+                      <button
+                        type="button"
+                        onClick={handleConfirmRestore}
+                        className="rounded-lg bg-amber-600 px-3 py-1.5 font-bold text-white hover:bg-amber-700"
+                      >
+                        Подтвердить восстановление
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setPendingRestore(null)}
+                        className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 font-bold text-slate-700 hover:bg-slate-100"
+                      >
+                        Отмена
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                {backupFeedback && (
+                  <p
+                    role="status"
+                    className={`rounded-xl border px-3 py-2 text-xs font-medium ${
+                      backupFeedback.type === 'success'
+                        ? 'border-emerald-200 bg-emerald-50 text-emerald-900'
+                        : 'border-rose-200 bg-rose-50 text-rose-800'
+                    }`}
+                  >
+                    {backupFeedback.text}
+                  </p>
+                )}
+              </div>
             </>
           ) : (
             /* Форма создания профиля */

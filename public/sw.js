@@ -1,6 +1,6 @@
 // Service Worker for "Zaczynam mówić po polsku" PWA
-const PAGES_CACHE = 'po-polsku-pages-v4';
-const STATIC_CACHE = 'po-polsku-static-v4';
+const PAGES_CACHE = 'po-polsku-pages-v5';
+const STATIC_CACHE = 'po-polsku-static-v5';
 const AUDIO_CACHE = 'po-polsku-audio-v4';
 const META_CACHE = 'po-polsku-meta-v1';
 const CURRENT_CACHES = [PAGES_CACHE, STATIC_CACHE, AUDIO_CACHE, META_CACHE];

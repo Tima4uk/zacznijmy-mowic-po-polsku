@@ -1425,12 +1425,16 @@ export const MODULE_A1_01: CourseModule = {
     descriptionRu:
       'Вы въехали в дом. Познакомьтесь с соседкой пани Анной, расскажите, кто вы по профессии, и объясните курьеру мебельного магазина, куда занести диван и ковёр.',
     locationName: 'Klatka schodowa — Pierwsze piętro',
+    completionTitleRu: 'Миссия выполнена: Новоселье без языковых ловушек!',
+    completionMessageRu:
+      'Вы вежливо познакомились с соседкой через Narzędnik, рассказали о профессии и без путаницы объяснили курьеру разницу между kanapa и dywan.',
     steps: [
       {
         id: 'q-a1-step-1',
         stepTitle: 'Этап 1 из 3: Встреча со старшей по подъезду пани Анной',
         situationRu:
           'Пани Анна здоровается с вами на лестничной клетке и спрашивает, вы ли новый сосед из квартиры №8. Ответьте вежливо, используя Narzędnik.',
+        npcSpeaker: 'Pani Anna (Соседка)',
         npcLinePl: 'Dzień dobry! Czy to Pan jest nowym lokatorem spod ósemki?',
         npcAudioUrl: '/audio/mod-a1-01/quest-npc-1.mp3',
         exercise: {
@@ -1459,6 +1463,7 @@ export const MODULE_A1_01: CourseModule = {
         stepTitle: 'Этап 2 из 3: Вопрос о работе',
         situationRu:
           'Пани Анна спрашивает, чем вы занимаетесь профессионально и где работаете.',
+        npcSpeaker: 'Pani Anna (Соседка)',
         npcLinePl: 'Bardzo mi miło! A czym się Pan zajmuje zawodowo i gdzie Pan pracuje?',
         npcAudioUrl: '/audio/mod-a1-01/quest-npc-2.mp3',
         exercise: {

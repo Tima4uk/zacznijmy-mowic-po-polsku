@@ -1059,12 +1059,16 @@ export const MODULE_A1_02: CourseModule = {
     descriptionRu:
       'Купите завтрак в польской пекарне, проверьте цену в злотых, узнайте у прохожего дорогу на вокзал и время отправления трамвая №8 (ósemka).',
     locationName: 'Piekarnia & Przystanek Dworzec Centralny',
+    completionTitleRu: 'Миссия выполнена: Завтрак куплен, вы вовремя на вокзале!',
+    completionMessageRu:
+      'Вы безошибочно сделали заказ в Biernik, рассчитались в злотых и уточнили маршрут и время отправления трамвая №8 (ósemka).',
     steps: [
       {
         id: 'q-a1-02-step-1',
         stepTitle: 'Шаг 1 из 3: Заказ в пекарне (Biernik + Почём?)',
         situationRu:
           'Вы зашли в пекарню перед работой. Продавец здоровается и спрашивает, что вы хотите заказать.',
+        npcSpeaker: 'Sprzedawczyni (Продавец в пекарне)',
         npcLinePl: 'Dzień dobry! Co dla Pana dzisiaj podać?',
         npcAudioUrl: '/audio/mod-a1-02/quest-npc-1.mp3',
         exercise: {
@@ -1102,6 +1106,7 @@ export const MODULE_A1_02: CourseModule = {
         stepTitle: 'Шаг 2 из 3: Оплата на кассе (Числительные и злотые)',
         situationRu:
           'Продавец называет итоговую сумму к оплате за кофе, булочку и яблоки.',
+        npcSpeaker: 'Sprzedawczyni (Продавец в пекарне)',
         npcLinePl: 'Razem płaci Pan dwadzieścia dwa złote. Płaci Pan kartą czy gotówką?',
         npcAudioUrl: '/audio/mod-a1-02/quest-npc-2.mp3',
         exercise: {

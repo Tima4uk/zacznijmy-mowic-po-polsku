@@ -39,7 +39,7 @@ export function QuestRunner() {
         className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
       >
         <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-        К карте Модуля 1
+        К карте Модуля {activeModule.releaseNumber}
       </button>
 
       <div className="rounded-2xl border border-amber-300 bg-amber-50/70 p-5 sm:p-6 space-y-2">
@@ -53,6 +53,17 @@ export function QuestRunner() {
 
       {!isDone && step && (
         <div className="space-y-4">
+          <div className="flex items-center justify-between text-xs font-semibold text-slate-600">
+            <span>
+              Этап {stepIdx + 1} из {quest.steps.length}
+            </span>
+          </div>
+          <progress
+            value={stepIdx + 1}
+            max={quest.steps.length}
+            className="h-2 w-full overflow-hidden rounded-full bg-slate-200 accent-amber-600"
+          />
+
           <div className="rounded-2xl border border-slate-200 bg-white p-5 space-y-3">
             <h2 className="text-base font-bold text-slate-900">{step.stepTitle}</h2>
             <p className="text-sm text-slate-700 leading-relaxed">{step.situationRu}</p>
@@ -61,7 +72,7 @@ export function QuestRunner() {
               <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-slate-50 p-3.5 border border-slate-200">
                 <div>
                   <span className="text-xs font-bold uppercase text-slate-500 block">
-                    Urzędniczka (Инспектор):
+                    {step.npcSpeaker ?? 'Собеседник'}:
                   </span>
                   <p className="text-base font-bold text-slate-900">«{step.npcLinePl}»</p>
                 </div>
@@ -89,10 +100,14 @@ export function QuestRunner() {
         <div className="rounded-2xl border border-emerald-300 bg-emerald-50 p-6 sm:p-8 text-center space-y-4">
           <Award className="h-12 w-12 text-emerald-600 mx-auto" aria-hidden="true" />
           <h2 className="text-2xl font-bold text-slate-900">
-            Миссия выполнена: Номер PESEL получен!
+            {quest.completionTitleRu ?? `Миссия Модуля ${activeModule.releaseNumber} выполнена!`}
           </h2>
           <p className="text-sm text-slate-700 max-w-md mx-auto">
-            Вы успешно сориентировались в терминале Urząd Miasta, вежливо пообщались с инспектором и проверили свои данные без единой русифицированной кальки.
+            {quest.completionMessageRu ?? quest.descriptionRu}
+          </p>
+          <p className="text-xs font-bold text-emerald-800">
+            Точность с первой попытки:{' '}
+            {Math.round((firstTryCount / Math.max(1, quest.steps.length)) * 100)}%
           </p>
           <button
             type="button"

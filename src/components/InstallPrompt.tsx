@@ -17,6 +17,41 @@ export function InstallPrompt() {
   const openGuide = () => guideDialogRef.current?.showModal();
   const closeGuide = () => guideDialogRef.current?.close();
 
+  // Fallback for browsers without native <dialog closedby="any"> support
+  useEffect(() => {
+    const dialog = guideDialogRef.current;
+    if (!dialog) return;
+    if ('closedBy' in HTMLDialogElement.prototype) return;
+
+    const isOutside = (e: PointerEvent) => {
+      const r = dialog.getBoundingClientRect();
+      return (
+        e.clientX < r.left ||
+        e.clientX > r.right ||
+        e.clientY < r.top ||
+        e.clientY > r.bottom
+      );
+    };
+
+    let pressedOutside = false;
+    const onPointerDown = (e: PointerEvent) => {
+      pressedOutside = isOutside(e);
+    };
+    const onPointerUp = (e: PointerEvent) => {
+      if (pressedOutside && isOutside(e)) {
+        dialog.close();
+      }
+      pressedOutside = false;
+    };
+
+    dialog.addEventListener('pointerdown', onPointerDown);
+    dialog.addEventListener('pointerup', onPointerUp);
+    return () => {
+      dialog.removeEventListener('pointerdown', onPointerDown);
+      dialog.removeEventListener('pointerup', onPointerUp);
+    };
+  }, [isStandalone]);
+
   useEffect(() => {
     // 1. Check if running in standalone mode (already installed)
     const checkStandalone = () => {
@@ -87,30 +122,33 @@ export function InstallPrompt() {
     }
   };
 
-  // If already running as an installed standalone app, do not display button
-  if (isStandalone) {
+  // If already running as an installed standalone app and toast is dismissed, render nothing
+  if (isStandalone && !installedSuccessfully) {
     return null;
   }
 
   return (
     <>
-      <button
-        type="button"
-        onClick={handleInstallClick}
-        className="inline-flex items-center gap-1.5 rounded-xl border border-red-200 bg-red-50 hover:bg-red-100 px-2.5 py-1.5 text-xs font-bold text-red-700 transition-colors shadow-2xs"
-        title="Установить как приложение на телефон"
-      >
-        <Download className="h-4 w-4 text-red-600" aria-hidden="true" />
-        <span className="hidden sm:inline">Установить</span>
-        <span className="sm:hidden">Скачать</span>
-      </button>
+      {!isStandalone && (
+        <>
+          <button
+            type="button"
+            onClick={handleInstallClick}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-red-200 bg-red-50 hover:bg-red-100 px-2.5 py-1.5 text-xs font-bold text-red-700 transition-colors shadow-2xs"
+            title="Установить как приложение на телефон"
+          >
+            <Download className="h-4 w-4 text-red-600" aria-hidden="true" />
+            <span className="hidden sm:inline">Установить</span>
+            <span className="sm:hidden">Скачать</span>
+          </button>
 
-      {/* Instructions dialog if prompt is manual (native <dialog>: Esc/back gesture, inert background) */}
-      <dialog
-        ref={guideDialogRef}
-        aria-labelledby="install-guide-title"
-        className="m-auto w-full max-w-md rounded-2xl bg-white p-6 shadow-xl border border-slate-200 backdrop:bg-slate-900/60 backdrop:backdrop-blur-xs"
-      >
+          {/* Instructions dialog if prompt is manual (native <dialog closedby="any">: Esc/back gesture + light dismiss) */}
+          <dialog
+            ref={guideDialogRef}
+            {...({ closedby: 'any' } as React.DialogHTMLAttributes<HTMLDialogElement>)}
+            aria-labelledby="install-guide-title"
+            className="m-auto w-full max-w-md rounded-2xl bg-white p-6 shadow-xl border border-slate-200 backdrop:bg-slate-900/60 backdrop:backdrop-blur-xs"
+          >
           <div className="space-y-4">
             <div className="flex items-start justify-between">
               <div className="flex items-center gap-2.5">
@@ -168,10 +206,15 @@ export function InstallPrompt() {
             </button>
           </div>
       </dialog>
+        </>
+      )}
 
       {installedSuccessfully && (
-        <div className="fixed bottom-4 right-4 z-50 flex items-center gap-2 rounded-xl bg-emerald-600 px-4 py-3 text-xs font-bold text-white shadow-lg animate-bounce">
-          <Check className="h-4 w-4" />
+        <div
+          role="status"
+          className="fixed bottom-4 right-4 z-50 flex items-center gap-2 rounded-xl bg-emerald-600 px-4 py-3 text-xs font-bold text-white shadow-lg"
+        >
+          <Check className="h-4 w-4" aria-hidden="true" />
           <span>Приложение успешно установлено!</span>
         </div>
       )}

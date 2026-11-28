@@ -233,6 +233,10 @@ export function MissedProgressBanner({
             setView({
               mode: 'srs_session',
               drillMode: summary.todayRemaining > 0 ? 'dictation' : 'spelling',
+              packId:
+                summary.todayRemaining === 0 && summary.dueSrsCount > 0
+                  ? 'due_srs'
+                  : undefined,
             })
           }
           className="inline-flex items-center gap-1.5 rounded-xl bg-slate-900 px-3.5 py-2 text-xs font-bold text-white hover:bg-slate-800 transition-colors"

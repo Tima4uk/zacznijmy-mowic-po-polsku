@@ -1055,12 +1055,16 @@ export const MODULE_A1_04: CourseModule = {
     descriptionRu:
       'Купите билет до Кракова в кассе вокзала, уточните на остановке правила компостирования билета в городском автобусе и расскажите о планах на море.',
     locationName: 'Dworzec Główny PKP & Przystanek MPK',
+    completionTitleRu: 'Миссия выполнена: Билет в Краков в кармане!',
+    completionMessageRu:
+      'Вы купили билет PKP Intercity у окна, подсказали маршрут в Miejscownik и не перепутали направление (nad morze) с местонахождением (na dworcu).',
     steps: [
       {
         id: 'q-a1-04-step-1',
         stepTitle: 'Шаг 1 из 3: У кассы PKP Intercity (DOKĄD? + место у окна)',
         situationRu:
           'Кассир в окошке на вокзале спрашивает, куда вы едете и какой билет выбираете.',
+        npcSpeaker: 'Kasjerka PKP (Кассир вокзала)',
         npcLinePl: 'Dzień dobry! Dokąd Pan jedzie i jaki bilet Pan wybiera?',
         npcAudioUrl: '/audio/mod-a1-04/quest-npc-1.mp3',
         exercise: {
@@ -1094,6 +1098,7 @@ export const MODULE_A1_04: CourseModule = {
         stepTitle: 'Шаг 2 из 3: На остановке MPK (Miejscownik места)',
         situationRu:
           'Пассажир у расписания спрашивает, откуда отправляется экспресс в аэропорт и где прокомпостировать билет.',
+        npcSpeaker: 'Pasażer (Пассажир на остановке)',
         npcLinePl: 'Przepraszam, czy wie Pan, skąd odjeżdża autobus na lotnisko i gdzie kupię bilet?',
         npcAudioUrl: '/audio/mod-a1-04/quest-npc-2.mp3',
         exercise: {

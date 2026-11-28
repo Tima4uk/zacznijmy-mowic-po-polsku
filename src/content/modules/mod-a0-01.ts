@@ -1073,6 +1073,9 @@ export const MODULE_A0_01: CourseModule = {
     descriptionRu:
       'Вы пришли в городской ужонд. Пройдите 3 этапа: выберите правильный талон в терминале очереди, ответьте инспектору без ошибок в вежливом регистре Pan/Pani и проверьте бланк перед подписью.',
     locationName: 'Urząd Miejski — Sala Obsługi Mieszkańców (Parter)',
+    completionTitleRu: 'Миссия выполнена: Номер PESEL получен!',
+    completionMessageRu:
+      'Вы успешно сориентировались в терминале Urząd Miasta, вежливо пообщались с инспектором и проверили свои данные без единой русифицированной кальки.',
     steps: [
       {
         id: 'q-step-1',
@@ -1115,6 +1118,7 @@ export const MODULE_A0_01: CourseModule = {
         stepTitle: 'Этап 2 из 3: У окошка инспектора (Stanowisko nr 4)',
         situationRu:
           'Загорелся ваш номер B-042. Женщина-инспектор здоровается с вами и спрашивает, чем может помочь. Скажите, что вы хотите подать заявление на PESEL, и спросите, говорит ли она чуть медленнее.',
+        npcSpeaker: 'Urzędniczka (Инспектор)',
         npcLinePl: 'Dzień dobry! Zapraszam do stanowiska numer cztery. W czym mogę pomóc?',
         npcAudioUrl: '/audio/mod-a0-01/quest-npc-1.mp3',
         exercise: {
@@ -1146,6 +1150,7 @@ export const MODULE_A0_01: CourseModule = {
         stepTitle: 'Этап 3 из 3: Проверка данных и подпись',
         situationRu:
           'Инспектор проверила ваш паспорт и протягивает распечатку. Подтвердите, что это ваш актуальный адрес проживания и что всё верно.',
+        npcSpeaker: 'Urzędniczka (Инспектор)',
         npcLinePl: 'Czy to jest Pana aktualny adres zamieszkania?',
         npcAudioUrl: '/audio/mod-a0-01/dlg-7.mp3',
         exercise: {

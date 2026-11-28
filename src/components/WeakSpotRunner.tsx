@@ -1,0 +1,209 @@
+'use client';
+
+import React, { useState } from 'react';
+import {
+  ArrowLeft,
+  Award,
+  Brain,
+  CheckCircle2,
+  Target,
+} from 'lucide-react';
+import {
+  selectWeakSpotExercises,
+  WeakSpotExerciseItem,
+} from '@/lib/adaptive';
+import { ExerciseCard } from './ExerciseCard';
+import { useAppStore } from '@/store/useAppStore';
+
+export function WeakSpotRunner() {
+  const { exerciseStats, interferenceLogs, setView } = useAppStore();
+
+  // Фиксируем очередь на старте тренировки, чтобы после верного ответа
+  // (который сбрасывает needsReview=false) оставшиеся индексы не смещались.
+  const [queue, setQueue] = useState<WeakSpotExerciseItem[]>(() =>
+    selectWeakSpotExercises({
+      exerciseStats,
+      interferenceLogs,
+      limit: 12,
+    })
+  );
+  const [currentIdx, setCurrentIdx] = useState(0);
+  const [firstTryResolved, setFirstTryResolved] = useState(0);
+  const [retriedIds, setRetriedIds] = useState<Record<string, boolean>>({});
+  const [attemptKeys, setAttemptKeys] = useState<Record<string, number>>({});
+  const [strictDiacritics, setStrictDiacritics] = useState(false);
+  const [isDone, setIsDone] = useState(false);
+
+  const currentItem = queue[currentIdx];
+  const currentAttemptNum = currentItem
+    ? attemptKeys[currentItem.exercise.id] ?? 0
+    : 0;
+  const isRetryRound = currentItem
+    ? Boolean(retriedIds[currentItem.exercise.id]) && currentAttemptNum > 0
+    : false;
+
+  const handleExerciseComplete = (wasCorrectFirstTry: boolean) => {
+    if (!currentItem) return;
+    const exId = currentItem.exercise.id;
+    let nextQueue = queue;
+
+    if (wasCorrectFirstTry) {
+      setFirstTryResolved((c) => c + 1);
+    } else if (!retriedIds[exId]) {
+      setRetriedIds((prev) => ({ ...prev, [exId]: true }));
+      setAttemptKeys((prev) => ({ ...prev, [exId]: (prev[exId] ?? 0) + 1 }));
+      nextQueue = [...queue, currentItem];
+      setQueue(nextQueue);
+    }
+
+    if (currentIdx + 1 < nextQueue.length) {
+      setCurrentIdx(currentIdx + 1);
+    } else {
+      setIsDone(true);
+    }
+  };
+
+  return (
+    <div className="space-y-6">
+      <button
+        type="button"
+        onClick={() => setView({ mode: 'dashboard' })}
+        className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
+      >
+        <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+        На главный экран
+      </button>
+
+      <div className="rounded-2xl border border-rose-200 bg-rose-50/60 p-5 sm:p-6 space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-rose-700">
+            <Target className="h-4 w-4" aria-hidden="true" />
+            <span>Адаптивный тренажёр • Работа над ошибками</span>
+          </div>
+
+          <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl border border-rose-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-50">
+            <input
+              type="checkbox"
+              checked={strictDiacritics}
+              onChange={(e) => setStrictDiacritics(e.target.checked)}
+              className="h-3.5 w-3.5 rounded border-slate-300 accent-red-600"
+            />
+            <span>Строгая проверка диакритики (B1/B2)</span>
+          </label>
+        </div>
+
+        <h1 className="text-xl sm:text-2xl font-bold text-slate-900">
+          Закрываем слабые места и польские ловушки
+        </h1>
+        <p className="text-sm text-slate-700">
+          Сюда попадают задания, в которых ранее была ошибка или восточнославянская калька. Как только вы решите упражнение верно с первой попытки — оно уйдёт из списка слабых мест.
+        </p>
+      </div>
+
+      {queue.length === 0 && (
+        <div className="rounded-2xl border border-emerald-200 bg-emerald-50/70 p-6 sm:p-8 text-center space-y-4">
+          <CheckCircle2 className="h-12 w-12 text-emerald-600 mx-auto" aria-hidden="true" />
+          <h2 className="text-2xl font-bold text-slate-900">
+            Открытых ошибок пока нет!
+          </h2>
+          <p className="text-sm text-slate-700 max-w-md mx-auto">
+            Все встреченные ранее сложные задания уже отработаны без ошибок. Продолжайте уроки или повторите просроченные слова в SRS.
+          </p>
+          <div className="flex flex-wrap justify-center gap-3 pt-2">
+            <button
+              type="button"
+              onClick={() =>
+                setView({
+                  mode: 'srs_session',
+                  drillMode: 'context',
+                  packId: 'due_srs',
+                })
+              }
+              className="inline-flex items-center gap-2 rounded-xl bg-red-600 px-5 py-2.5 text-sm font-bold text-white hover:bg-red-700"
+            >
+              <Brain className="h-4 w-4" aria-hidden="true" />
+              Повторить слова (Due SRS)
+            </button>
+            <button
+              type="button"
+              onClick={() => setView({ mode: 'dashboard' })}
+              className="rounded-xl bg-slate-900 px-5 py-2.5 text-sm font-bold text-white hover:bg-slate-800"
+            >
+              На главный экран
+            </button>
+          </div>
+        </div>
+      )}
+
+      {queue.length > 0 && !isDone && currentItem && (
+        <div className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs font-semibold text-slate-600">
+            <span>
+              Задание {currentIdx + 1} из {queue.length}
+            </span>
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="rounded-lg border border-rose-200 bg-rose-50 px-2.5 py-1 text-xs font-bold text-rose-800">
+                Модуль {currentItem.moduleReleaseNumber} • {currentItem.sourceLabelRu} •{' '}
+                {currentItem.reasonRu}
+              </span>
+              {isRetryRound && (
+                <span className="rounded-lg border border-amber-300 bg-amber-100 px-2.5 py-1 text-xs font-bold text-amber-900">
+                  🔁 Контрольный повтор
+                </span>
+              )}
+            </div>
+          </div>
+
+          <progress
+            value={currentIdx + 1}
+            max={queue.length}
+            className="h-2 w-full overflow-hidden rounded-full bg-slate-200 accent-rose-600"
+          />
+
+          <ExerciseCard
+            key={`${currentItem.exercise.id}-${currentAttemptNum}`}
+            exercise={currentItem.exercise}
+            strictDiacritics={strictDiacritics}
+            onComplete={handleExerciseComplete}
+          />
+        </div>
+      )}
+
+      {queue.length > 0 && isDone && (
+        <div className="rounded-2xl border border-emerald-300 bg-emerald-50 p-6 sm:p-8 text-center space-y-4">
+          <Award className="h-12 w-12 text-emerald-600 mx-auto" aria-hidden="true" />
+          <h2 className="text-2xl font-bold text-slate-900">
+            Серия работы над ошибками завершена!
+          </h2>
+          <p className="text-sm text-slate-700 max-w-md mx-auto">
+            Пройдено этапов: {queue.length}. Решено чисто с первой попытки:{' '}
+            <strong>{firstTryResolved}</strong>. Задания, решённые чисто, автоматически сняты со статуса повторения.
+          </p>
+          <div className="flex flex-wrap justify-center gap-3 pt-2">
+            <button
+              type="button"
+              onClick={() =>
+                setView({
+                  mode: 'srs_session',
+                  drillMode: 'context',
+                  packId: 'due_srs',
+                })
+              }
+              className="inline-flex items-center gap-2 rounded-xl bg-red-600 px-5 py-2.5 text-sm font-bold text-white hover:bg-red-700"
+            >
+              <Brain className="h-4 w-4" aria-hidden="true" />
+              Перейти к Due SRS
+            </button>
+            <button
+              type="button"
+              onClick={() => setView({ mode: 'dashboard' })}
+              className="rounded-xl bg-slate-900 px-5 py-2.5 text-sm font-bold text-white hover:bg-slate-800"
+            >
+              На главный экран
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

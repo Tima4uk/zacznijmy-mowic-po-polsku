@@ -1,4 +1,4 @@
-import { SrsCardState } from './srs';
+import { isCardReviewed, SrsCardState } from './srs';
 
 export interface DailyProgressRecord {
   exercisesDone: number;
@@ -385,6 +385,15 @@ export function saveNotificationSettings(
   }
 }
 
+export function deleteNotificationSettings(profileId: string): void {
+  if (typeof window === 'undefined') return;
+  try {
+    localStorage.removeItem(`${STORAGE_PREFIX}${profileId}`);
+  } catch {
+    // Ignore storage errors
+  }
+}
+
 /**
  * Честный расчёт серии при открытии приложения:
  * день никогда не засчитывается просто за визит (только за реальные упражнения).
@@ -454,7 +463,7 @@ export function computeStreakOnExercise(params: {
 
 /**
  * Подсчитывает карточки SRS, у которых подошёл срок повторения (dueTimestamp <= now)
- * и которые уже хотя бы раз просматривались учеником (repetitions > 0).
+ * и которые уже хотя бы раз просматривались учеником (isCardReviewed: repetitions > 0, lapses > 0 или lastReviewedAt).
  */
 export function countDueSrsCards(
   srsCards: Record<string, SrsCardState>,
@@ -464,7 +473,7 @@ export function countDueSrsCards(
   let newUnseenCount = 0;
 
   for (const card of Object.values(srsCards)) {
-    if (card.repetitions === 0) {
+    if (!isCardReviewed(card)) {
       newUnseenCount++;
     } else if (card.dueTimestamp <= now) {
       dueReviewedCount++;

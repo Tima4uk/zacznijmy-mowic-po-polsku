@@ -1062,12 +1062,16 @@ export const MODULE_A1_03: CourseModule = {
     descriptionRu:
       'Узнайте у инспектора, какого документа не хватает в вашем деле, сделайте ксерокопию рядом с ужондом и купите лекарство по дороге домой.',
     locationName: 'Urząd Wojewódzki & Apteka przy Dworcu',
+    completionTitleRu: 'Миссия выполнена: Документы донесены, лекарство куплено!',
+    completionMessageRu:
+      'Вы разобрались с недостающими документами (brakuje + Dopełniacz), купили сироп без рецепта в аптеке и сделали заказ в кафе без падежных ошибок.',
     steps: [
       {
         id: 'q-a1-03-step-1',
         stepTitle: 'Шаг 1 из 3: Чего не хватает в заявлении? (Brakuje + Dopełniacz)',
         situationRu:
           'Инспектор проверил ваше заявление и указывает, что в папке отсутствует копия паспорта.',
+        npcSpeaker: 'Inspektor (Инспектор ужонда)',
         npcLinePl: 'W Pana wniosku nie ma kserokopii paszportu i brakuje jednego podpisu.',
         npcAudioUrl: '/audio/mod-a1-03/quest-npc-1.mp3',
         exercise: {
@@ -1104,6 +1108,7 @@ export const MODULE_A1_03: CourseModule = {
         stepTitle: 'Шаг 2 из 3: В аптеке (Nie ma / Bez recepty)',
         situationRu:
           'Сдав документы, вы зашли в аптеку рядом с домом. Фармацевт спрашивает, что вам нужно.',
+        npcSpeaker: 'Farmaceutka (Фармацевт)',
         npcLinePl: 'Dzień dobry! Czego Pan dzisiaj potrzebuje?',
         npcAudioUrl: '/audio/mod-a1-03/quest-npc-2.mp3',
         exercise: {

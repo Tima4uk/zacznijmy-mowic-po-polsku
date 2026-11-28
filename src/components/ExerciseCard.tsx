@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Volume2,
   CheckCircle2,
@@ -12,13 +12,18 @@ import {
   Grid,
   Search,
   Lock,
+  Eye,
 } from 'lucide-react';
 import { Exercise } from '@/types/curriculum';
 import { validatePolishAnswer } from '@/lib/validator';
 import { playPolishAudio } from '@/lib/audio';
+import {
+  deterministicShuffle,
+  hasExplicitOptionLabels,
+  shuffleDerangement,
+} from '@/lib/shuffle';
 import { useAppStore } from '@/store/useAppStore';
-
-const POLISH_DIACRITIC_KEYS = ['ą', 'ć', 'ę', 'ł', 'ń', 'ó', 'ś', 'ź', 'ż'];
+import { PolishDiacriticBar, insertTextAtCursor } from './PolishDiacriticBar';
 
 const PAIR_BADGE_COLORS = [
   'bg-indigo-600 text-white border-indigo-700',
@@ -29,25 +34,17 @@ const PAIR_BADGE_COLORS = [
   'bg-cyan-700 text-white border-cyan-800',
 ];
 
-function getDeterministicShuffledPairs<T extends { id: string }>(
-  items: T[],
-  seedStr: string
-): T[] {
-  if (items.length <= 1) return items;
-  let hash = 0;
-  for (let i = 0; i < seedStr.length; i++) {
-    hash = (hash * 31 + seedStr.charCodeAt(i)) >>> 0;
-  }
-  const shift = (hash % (items.length - 1)) + 1;
-  return items.map((_, idx) => items[(idx + shift) % items.length]);
-}
-
 interface ExerciseCardProps {
   exercise: Exercise;
+  strictDiacritics?: boolean;
   onComplete: (wasCorrectFirstTry: boolean) => void;
 }
 
-export function ExerciseCard({ exercise, onComplete }: ExerciseCardProps) {
+export function ExerciseCard({
+  exercise,
+  strictDiacritics = false,
+  onComplete,
+}: ExerciseCardProps) {
   const { recordAttempt, logInterferenceError } = useAppStore();
 
   const [selectedOptionId, setSelectedOptionId] = useState<string | null>(null);
@@ -57,6 +54,8 @@ export function ExerciseCard({ exercise, onComplete }: ExerciseCardProps) {
   const [activeBlankIndex, setActiveBlankIndex] = useState<number>(0);
   const [selectedTokens, setSelectedTokens] = useState<string[]>([]);
   const [freeInput, setFreeInput] = useState<string>('');
+  const [showHintTokens, setShowHintTokens] = useState<boolean>(false);
+  const [showTranscript, setShowTranscript] = useState<boolean>(false);
 
   // State for matching_pairs
   const [activeLeftPairId, setActiveLeftPairId] = useState<string | null>(
@@ -84,9 +83,34 @@ export function ExerciseCard({ exercise, onComplete }: ExerciseCardProps) {
   const [selectedErrorWordIdx, setSelectedErrorWordIdx] = useState<number | null>(null);
   const [errorCorrectionInput, setErrorCorrectionInput] = useState<string>('');
 
+  // Refs for inserting Polish letters at cursor & keyboard Enter navigation
+  const clozeInputRefs = useRef<(HTMLInputElement | null)[]>([]);
+  const freeTextareaRef = useRef<HTMLTextAreaElement | null>(null);
+  const matrixInputRefs = useRef<(HTMLInputElement | null)[]>([]);
+  const errorInputRef = useRef<HTMLInputElement | null>(null);
+  const nextBtnRef = useRef<HTMLButtonElement | null>(null);
+
+  const shuffledMcOptions = useMemo(() => {
+    if (exercise.type !== 'multiple_choice') return [];
+    if (hasExplicitOptionLabels(exercise.options.map((o) => o.text))) {
+      return exercise.options;
+    }
+    return deterministicShuffle(exercise.options, exercise.id);
+  }, [exercise]);
+
+  const shuffledWordBankTokens = useMemo(() => {
+    if (exercise.type !== 'word_bank') return [];
+    return deterministicShuffle(exercise.tokens, exercise.id);
+  }, [exercise]);
+
+  const shuffledHintTokens = useMemo(() => {
+    if (exercise.type !== 'free_translation' || !exercise.hintTokens) return [];
+    return deterministicShuffle(exercise.hintTokens, `${exercise.id}:hints`);
+  }, [exercise]);
+
   const shuffledRightPairs = useMemo(() => {
     if (exercise.type !== 'matching_pairs') return [];
-    return getDeterministicShuffledPairs(exercise.pairs, exercise.id);
+    return shuffleDerangement(exercise.pairs, exercise.id);
   }, [exercise]);
 
   const [hasAttemptedOnce, setHasAttemptedOnce] = useState(false);
@@ -97,27 +121,89 @@ export function ExerciseCard({ exercise, onComplete }: ExerciseCardProps) {
     message: string;
   } | null>(null);
 
+  useEffect(() => {
+    if (
+      feedback &&
+      (feedback.status === 'correct' || feedback.status === 'warning')
+    ) {
+      nextBtnRef.current?.focus();
+    }
+  }, [feedback]);
+
   const insertDiacritic = (char: string) => {
     if (exercise.type === 'cloze_input') {
-      const next = [...clozeValues];
-      next[activeBlankIndex] = (next[activeBlankIndex] ?? '') + char;
-      setClozeValues(next);
+      const currentVal = clozeValues[activeBlankIndex] ?? '';
+      insertTextAtCursor(
+        clozeInputRefs.current[activeBlankIndex] ?? null,
+        currentVal,
+        char,
+        (nextVal) => {
+          const next = [...clozeValues];
+          next[activeBlankIndex] = nextVal;
+          setClozeValues(next);
+          setFeedback(null);
+        }
+      );
     } else if (exercise.type === 'free_translation') {
-      setFreeInput((prev) => prev + char);
+      insertTextAtCursor(freeTextareaRef.current, freeInput, char, (nextVal) => {
+        setFreeInput(nextVal);
+        setFeedback(null);
+      });
     } else if (exercise.type === 'conjugation_matrix') {
       const cell = exercise.cells[activeMatrixCellIndex];
       if (cell && !cell.prefilledValue) {
-        const next = [...matrixValues];
-        next[activeMatrixCellIndex] = (next[activeMatrixCellIndex] ?? '') + char;
-        setMatrixValues(next);
+        const currentVal = matrixValues[activeMatrixCellIndex] ?? '';
+        insertTextAtCursor(
+          matrixInputRefs.current[activeMatrixCellIndex] ?? null,
+          currentVal,
+          char,
+          (nextVal) => {
+            const next = [...matrixValues];
+            next[activeMatrixCellIndex] = nextVal;
+            setMatrixValues(next);
+            setFeedback(null);
+          }
+        );
       }
     } else if (exercise.type === 'error_detector') {
-      setErrorCorrectionInput((prev) => prev + char);
+      insertTextAtCursor(
+        errorInputRef.current,
+        errorCorrectionInput,
+        char,
+        (nextVal) => {
+          setErrorCorrectionInput(nextVal);
+          setFeedback(null);
+        }
+      );
     }
+  };
+
+  const handleInsertHintToken = (token: string) => {
+    const el = freeTextareaRef.current;
+    const caretPos = el?.selectionStart ?? freeInput.length;
+    const prefix = freeInput.slice(0, caretPos);
+    const needsLeadingSpace = prefix.length > 0 && !/\s$/.test(prefix);
+    insertTextAtCursor(
+      el,
+      freeInput,
+      `${needsLeadingSpace ? ' ' : ''}${token}`,
+      (nextVal) => {
+        setFreeInput(nextVal);
+        setFeedback(null);
+      }
+    );
   };
 
   const handleCheckAnswer = async (e: React.FormEvent) => {
     e.preventDefault();
+
+    if (
+      feedback &&
+      (feedback.status === 'correct' || feedback.status === 'warning')
+    ) {
+      onComplete(wasFirstTrySuccess);
+      return;
+    }
 
     let isCorrect = false;
     let isWarning = false;
@@ -142,7 +228,8 @@ export function ExerciseCard({ exercise, onComplete }: ExerciseCardProps) {
         const res = validatePolishAnswer(
           val,
           blank.acceptedAnswers,
-          exercise.interferenceChecks
+          exercise.interferenceChecks,
+          strictDiacritics
         );
 
         if (!res.isCorrect) {
@@ -154,6 +241,8 @@ export function ExerciseCard({ exercise, onComplete }: ExerciseCardProps) {
               exercise.id,
               val
             );
+          } else if (res.isDiacriticWarning && res.diacriticFeedbackRu) {
+            customErrorMsg = res.diacriticFeedbackRu;
           } else {
             customErrorMsg = `Ожидалось: «${blank.acceptedAnswers[0]}». ${exercise.explanationRu}`;
           }
@@ -182,7 +271,8 @@ export function ExerciseCard({ exercise, onComplete }: ExerciseCardProps) {
       const res = validatePolishAnswer(
         assembled,
         exercise.targetSentences,
-        exercise.interferenceChecks
+        exercise.interferenceChecks,
+        strictDiacritics
       );
       isCorrect = res.isCorrect;
       feedbackTitle = isCorrect ? 'Фраза собрана верно!' : 'Неверный порядок или лишнее слово';
@@ -194,7 +284,8 @@ export function ExerciseCard({ exercise, onComplete }: ExerciseCardProps) {
       const res = validatePolishAnswer(
         freeInput,
         exercise.acceptedAnswers,
-        exercise.interferenceChecks
+        exercise.interferenceChecks,
+        strictDiacritics
       );
       isCorrect = res.isCorrect;
       isWarning = res.isCorrect && res.isDiacriticWarning;
@@ -212,6 +303,8 @@ export function ExerciseCard({ exercise, onComplete }: ExerciseCardProps) {
             exercise.id,
             freeInput
           );
+        } else if (res.isDiacriticWarning && res.diacriticFeedbackRu) {
+          feedbackMessage = res.diacriticFeedbackRu;
         } else {
           feedbackMessage = `Эталонный ответ: «${exercise.acceptedAnswers[0]}». ${exercise.explanationRu}`;
         }
@@ -258,7 +351,8 @@ export function ExerciseCard({ exercise, onComplete }: ExerciseCardProps) {
         const res = validatePolishAnswer(
           val,
           accepted,
-          exercise.interferenceChecks
+          exercise.interferenceChecks,
+          strictDiacritics
         );
 
         if (!res.isCorrect) {
@@ -270,6 +364,8 @@ export function ExerciseCard({ exercise, onComplete }: ExerciseCardProps) {
               exercise.id,
               val
             );
+          } else if (res.isDiacriticWarning && res.diacriticFeedbackRu) {
+            customErrorMsg = res.diacriticFeedbackRu;
           } else {
             customErrorMsg = `Для лица «${cell.personLabel}» правильная форма: «${accepted[0]}» (вы ввели «${val}»). ${exercise.explanationRu}`;
           }
@@ -306,7 +402,8 @@ export function ExerciseCard({ exercise, onComplete }: ExerciseCardProps) {
         const res = validatePolishAnswer(
           errorCorrectionInput,
           exercise.acceptedCorrections,
-          exercise.interferenceChecks
+          exercise.interferenceChecks,
+          strictDiacritics
         );
         isCorrect = res.isCorrect;
         isWarning = res.isCorrect && res.isDiacriticWarning;
@@ -324,6 +421,8 @@ export function ExerciseCard({ exercise, onComplete }: ExerciseCardProps) {
               exercise.id,
               errorCorrectionInput
             );
+          } else if (res.isDiacriticWarning && res.diacriticFeedbackRu) {
+            feedbackMessage = res.diacriticFeedbackRu;
           } else {
             feedbackMessage = `Ошибочное слово «${exercise.words[exercise.errorWordIndex]}» нужно заменить на «${exercise.acceptedCorrections[0]}». ${exercise.explanationRu}`;
           }
@@ -336,7 +435,11 @@ export function ExerciseCard({ exercise, onComplete }: ExerciseCardProps) {
     if (!hasAttemptedOnce) {
       setHasAttemptedOnce(true);
       setWasFirstTrySuccess(isCorrect);
-      await recordAttempt(isCorrect);
+      await recordAttempt(isCorrect, {
+        exerciseId: exercise.id,
+        skill: exercise.skill,
+        grammarTag: exercise.grammarTag,
+      });
     }
 
     setFeedback({
@@ -382,10 +485,25 @@ export function ExerciseCard({ exercise, onComplete }: ExerciseCardProps) {
             >
               Медленно (0.78x)
             </button>
+            {exercise.audioTranscriptPl && (
+              <button
+                type="button"
+                onClick={() => setShowTranscript((prev) => !prev)}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-medium text-slate-700 hover:bg-slate-100 transition-colors"
+              >
+                <Eye className="h-3.5 w-3.5" aria-hidden="true" />
+                {showTranscript ? 'Скрыть текст аудио' : 'Показать текст аудио'}
+              </button>
+            )}
             {exercise.promptPl && (
               <span className="text-sm font-medium text-slate-700 ml-1">
                 «{exercise.promptPl}»
               </span>
+            )}
+            {showTranscript && exercise.audioTranscriptPl && (
+              <p className="w-full text-xs text-slate-700 bg-white rounded-lg border border-slate-200 px-3 py-2">
+                <strong>Текст аудио:</strong> «{exercise.audioTranscriptPl}»
+              </p>
             )}
           </div>
         )}
@@ -394,7 +512,7 @@ export function ExerciseCard({ exercise, onComplete }: ExerciseCardProps) {
       {/* 1. Multiple Choice */}
       {exercise.type === 'multiple_choice' && (
         <div className="space-y-2.5" role="radiogroup" aria-label={exercise.promptRu}>
-          {exercise.options.map((option) => {
+          {shuffledMcOptions.map((option) => {
             const isSelected = selectedOptionId === option.id;
             return (
               <label
@@ -437,6 +555,9 @@ export function ExerciseCard({ exercise, onComplete }: ExerciseCardProps) {
               return (
                 <span key={idx} className="inline-flex items-baseline mx-1">
                   <input
+                    ref={(el) => {
+                      clozeInputRefs.current[blankIdx] = el;
+                    }}
                     type="text"
                     value={clozeValues[blankIdx] ?? ''}
                     onFocus={() => setActiveBlankIndex(blankIdx)}
@@ -455,19 +576,7 @@ export function ExerciseCard({ exercise, onComplete }: ExerciseCardProps) {
             })}
           </div>
 
-          <div className="flex flex-wrap items-center gap-1.5">
-            <span className="text-xs text-slate-500 mr-1">Польские буквы:</span>
-            {POLISH_DIACRITIC_KEYS.map((ch) => (
-              <button
-                key={ch}
-                type="button"
-                onClick={() => insertDiacritic(ch)}
-                className="h-8 w-8 rounded-lg border border-slate-300 bg-slate-50 text-sm font-semibold text-slate-800 hover:bg-red-50 hover:border-red-400 active:scale-95"
-              >
-                {ch}
-              </button>
-            ))}
-          </div>
+          <PolishDiacriticBar onInsert={insertDiacritic} />
         </div>
       )}
 
@@ -497,9 +606,11 @@ export function ExerciseCard({ exercise, onComplete }: ExerciseCardProps) {
           </div>
 
           <div className="flex flex-wrap gap-2">
-            {exercise.tokens.map((token, idx) => {
+            {shuffledWordBankTokens.map((token, idx) => {
               const usedCount = selectedTokens.filter((t) => t === token).length;
-              const availableCount = exercise.tokens.filter((t) => t === token).length;
+              const availableCount = shuffledWordBankTokens.filter(
+                (t) => t === token
+              ).length;
               const isDisabled = usedCount >= availableCount;
               return (
                 <button
@@ -537,29 +648,59 @@ export function ExerciseCard({ exercise, onComplete }: ExerciseCardProps) {
       {exercise.type === 'free_translation' && (
         <div className="space-y-3">
           <textarea
+            ref={freeTextareaRef}
             rows={2}
             value={freeInput}
             onChange={(e) => {
               setFreeInput(e.target.value);
               setFeedback(null);
             }}
-            placeholder="Введите перевод по-польски..."
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && !e.shiftKey) {
+                e.preventDefault();
+                e.currentTarget.form?.requestSubmit();
+              }
+            }}
+            placeholder="Введите перевод по-польски (Enter — проверить, Shift+Enter — новая строка)..."
             aria-label="Перевод на польский язык"
             className="w-full rounded-xl border-2 border-slate-300 p-3 text-base font-medium text-slate-900 focus:border-red-600 focus:outline-none"
           />
-          <div className="flex flex-wrap items-center gap-1.5">
-            <span className="text-xs text-slate-500 mr-1">Польские буквы:</span>
-            {POLISH_DIACRITIC_KEYS.map((ch) => (
+
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <PolishDiacriticBar onInsert={insertDiacritic} />
+
+            {shuffledHintTokens.length > 0 && (
               <button
-                key={ch}
                 type="button"
-                onClick={() => insertDiacritic(ch)}
-                className="h-8 w-8 rounded-lg border border-slate-300 bg-slate-50 text-sm font-semibold text-slate-800 hover:bg-red-50 hover:border-red-400"
+                onClick={() => setShowHintTokens((prev) => !prev)}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-indigo-200 bg-indigo-50 px-3 py-1.5 text-xs font-bold text-indigo-800 hover:bg-indigo-100"
               >
-                {ch}
+                <Eye className="h-3.5 w-3.5" aria-hidden="true" />
+                {showHintTokens ? 'Скрыть опорные слова' : 'Показать опорные слова'}
               </button>
-            ))}
+            )}
           </div>
+
+          {showHintTokens && shuffledHintTokens.length > 0 && (
+            <div className="rounded-xl border border-indigo-200 bg-indigo-50/50 p-3 space-y-2">
+              <p className="text-[11px] font-bold text-indigo-900">
+                Опорные слова (нажмите, чтобы вставить в поле):
+              </p>
+              <div className="flex flex-wrap gap-1.5">
+                {shuffledHintTokens.map((tok, i) => (
+                  <button
+                    key={`${tok}-${i}`}
+                    type="button"
+                    onMouseDown={(e) => e.preventDefault()}
+                    onClick={() => handleInsertHintToken(tok)}
+                    className="rounded-lg border border-indigo-200 bg-white px-2.5 py-1 text-xs font-semibold text-indigo-950 hover:bg-indigo-100"
+                  >
+                    {tok}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
       )}
 
@@ -758,6 +899,9 @@ export function ExerciseCard({ exercise, onComplete }: ExerciseCardProps) {
                     </div>
                   ) : (
                     <input
+                      ref={(el) => {
+                        matrixInputRefs.current[idx] = el;
+                      }}
                       type="text"
                       value={matrixValues[idx] ?? ''}
                       onFocus={() => setActiveMatrixCellIndex(idx)}
@@ -777,19 +921,7 @@ export function ExerciseCard({ exercise, onComplete }: ExerciseCardProps) {
             })}
           </div>
 
-          <div className="flex flex-wrap items-center gap-1.5">
-            <span className="text-xs text-slate-500 mr-1">Польские буквы:</span>
-            {POLISH_DIACRITIC_KEYS.map((ch) => (
-              <button
-                key={ch}
-                type="button"
-                onClick={() => insertDiacritic(ch)}
-                className="h-8 w-8 rounded-lg border border-slate-300 bg-slate-50 text-sm font-semibold text-slate-800 hover:bg-red-50 hover:border-red-400 active:scale-95"
-              >
-                {ch}
-              </button>
-            ))}
-          </div>
+          <PolishDiacriticBar onInsert={insertDiacritic} />
         </div>
       )}
 
@@ -835,6 +967,7 @@ export function ExerciseCard({ exercise, onComplete }: ExerciseCardProps) {
                 на правильную польскую форму:
               </label>
               <input
+                ref={errorInputRef}
                 type="text"
                 value={errorCorrectionInput}
                 onChange={(e) => {
@@ -845,19 +978,10 @@ export function ExerciseCard({ exercise, onComplete }: ExerciseCardProps) {
                 aria-label="Исправленное польское слово"
                 className="w-full sm:w-80 rounded-xl border-2 border-slate-300 bg-white px-3.5 py-2 text-base font-bold text-emerald-800 focus:border-red-600 focus:outline-none"
               />
-              <div className="flex flex-wrap items-center gap-1.5">
-                <span className="text-xs text-slate-500 mr-1">Польские буквы:</span>
-                {POLISH_DIACRITIC_KEYS.map((ch) => (
-                  <button
-                    key={ch}
-                    type="button"
-                    onClick={() => insertDiacritic(ch)}
-                    className="h-8 w-8 rounded-lg border border-slate-300 bg-white text-sm font-semibold text-slate-800 hover:bg-red-50 hover:border-red-400"
-                  >
-                    {ch}
-                  </button>
-                ))}
-              </div>
+              <PolishDiacriticBar
+                onInsert={insertDiacritic}
+                buttonClassName="h-8 w-8 rounded-lg border border-slate-300 bg-white text-sm font-semibold text-slate-800 hover:bg-red-50 hover:border-red-400 active:scale-95"
+              />
             </div>
           )}
         </div>
@@ -895,6 +1019,7 @@ export function ExerciseCard({ exercise, onComplete }: ExerciseCardProps) {
       <div className="flex items-center justify-end gap-3 pt-2">
         {feedback && (feedback.status === 'correct' || feedback.status === 'warning') ? (
           <button
+            ref={nextBtnRef}
             type="button"
             onClick={() => onComplete(wasFirstTrySuccess)}
             className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-5 py-2.5 text-sm font-bold text-white shadow-xs hover:bg-emerald-700 transition-colors"

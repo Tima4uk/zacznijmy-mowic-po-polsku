@@ -174,6 +174,7 @@ export interface QuestStep {
   id: string;
   stepTitle: string;
   situationRu: string;
+  npcSpeaker?: string;
   npcLinePl?: string;
   npcAudioUrl?: string;
   exercise: Exercise;
@@ -195,6 +196,8 @@ export interface CourseModule {
     title: string;
     descriptionRu: string;
     locationName: string;
+    completionTitleRu?: string;
+    completionMessageRu?: string;
     steps: QuestStep[];
   };
   finalTest: {

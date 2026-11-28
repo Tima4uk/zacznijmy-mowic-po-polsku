@@ -85,6 +85,17 @@ for (const mod of ALL_MODULES) {
       }
     }
 
+    // Проверка эталонов free_translation
+    if (ex.type === 'free_translation') {
+      for (const ans of ex.acceptedAnswers) {
+        const res = validatePolishAnswer(ans, ex.acceptedAnswers, ex.interferenceChecks);
+        if (!res.isCorrect) {
+          console.error(`  ❌ Упражнение ${ex.id} (free_translation): эталон "${ans}" не проходит валидатор!`);
+          hasErrors = true;
+        }
+      }
+    }
+
     // Проверка эталонов error_detector
     if (ex.type === 'error_detector') {
       if (ex.errorWordIndex < 0 || ex.errorWordIndex >= ex.words.length) {
@@ -178,6 +189,45 @@ for (const pack of THEMATIC_VOCAB_PACKS) {
   );
 }
 console.log('');
+
+// 5. Глобальная проверка уникальности ID между всеми модулями и пакетами
+const globalVocabIds = new Map<string, string>();
+const globalExerciseIds = new Map<string, string>();
+
+for (const mod of ALL_MODULES) {
+  for (const voc of mod.vocabulary) {
+    if (globalVocabIds.has(voc.id)) {
+      console.error(`  ❌ Глобальный дубликат vocab.id "${voc.id}" в ${mod.id} и ${globalVocabIds.get(voc.id)}`);
+      hasErrors = true;
+    } else {
+      globalVocabIds.set(voc.id, mod.id);
+    }
+  }
+  const exList = [
+    ...mod.lessons.flatMap((l) => l.exercises),
+    ...mod.quest.steps.map((s) => s.exercise),
+    ...mod.finalTest.exercises,
+  ];
+  for (const ex of exList) {
+    if (globalExerciseIds.has(ex.id)) {
+      console.error(`  ❌ Глобальный дубликат exercise.id "${ex.id}" в ${mod.id} и ${globalExerciseIds.get(ex.id)}`);
+      hasErrors = true;
+    } else {
+      globalExerciseIds.set(ex.id, mod.id);
+    }
+  }
+}
+
+for (const pack of THEMATIC_VOCAB_PACKS) {
+  for (const item of pack.words) {
+    if (globalVocabIds.has(item.id)) {
+      console.error(`  ❌ Глобальный дубликат vocab.id "${item.id}" в ${pack.id} и ${globalVocabIds.get(item.id)}`);
+      hasErrors = true;
+    } else {
+      globalVocabIds.set(item.id, pack.id);
+    }
+  }
+}
 
 if (hasErrors) {
   console.error('❌ Скан выявил ошибки! Исправьте их перед выпуском релиза.');
