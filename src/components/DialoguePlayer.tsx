@@ -218,8 +218,8 @@ export function DialoguePlayer({ dialogue }: DialoguePlayerProps) {
                 isLinePlaying
                   ? 'border-red-500 ring-2 ring-red-500/25 bg-red-50/60'
                   : line.role === 'user'
-                  ? 'border-red-200 bg-red-50/40 ml-4 sm:ml-8'
-                  : 'border-slate-200 bg-slate-50 mr-4 sm:mr-8'
+                  ? 'border-red-200 bg-red-50/40 ml-2 sm:ml-8'
+                  : 'border-slate-200 bg-slate-50 mr-2 sm:mr-8'
               }`}
             >
               <div className="flex flex-wrap items-center justify-between gap-2">
@@ -246,7 +246,7 @@ export function DialoguePlayer({ dialogue }: DialoguePlayerProps) {
                       onClick={() =>
                         setPeekedLines((prev) => ({ ...prev, [idx]: !prev[idx] }))
                       }
-                      className="inline-flex items-center gap-1 rounded-md bg-white px-2 py-1 text-xs font-semibold text-slate-600 border border-slate-200 hover:bg-slate-100"
+                      className="inline-flex items-center gap-1 rounded-md bg-white px-2.5 py-2 sm:py-1.5 text-xs font-semibold text-slate-600 border border-slate-200 hover:bg-slate-100"
                     >
                       <Eye className="h-3.5 w-3.5" aria-hidden="true" />
                       {isPeeked ? 'Скрыть' : 'Подсмотреть'}
@@ -256,7 +256,7 @@ export function DialoguePlayer({ dialogue }: DialoguePlayerProps) {
                   <button
                     type="button"
                     onClick={() => handlePlaySingleLine(idx)}
-                    className="inline-flex items-center gap-1 rounded-md bg-white px-2.5 py-1 text-xs font-semibold text-red-700 border border-slate-200 hover:bg-red-50"
+                    className="inline-flex items-center gap-1 rounded-md bg-white px-3 py-2 sm:py-1.5 text-xs font-semibold text-red-700 border border-slate-200 hover:bg-red-50"
                   >
                     <Volume2 className="h-3.5 w-3.5" aria-hidden="true" />
                     Слушать
@@ -268,7 +268,7 @@ export function DialoguePlayer({ dialogue }: DialoguePlayerProps) {
                       stopPolishAudio();
                       setOpenShadowIdx((curr) => (curr === idx ? null : idx));
                     }}
-                    className={`inline-flex items-center gap-1 rounded-md px-2.5 py-1 text-xs font-semibold border transition-colors ${
+                    className={`inline-flex items-center gap-1 rounded-md px-3 py-2 sm:py-1.5 text-xs font-semibold border transition-colors ${
                       isShadowOpen
                         ? 'border-indigo-600 bg-indigo-600 text-white'
                         : 'border-indigo-200 bg-white text-indigo-800 hover:bg-indigo-50'

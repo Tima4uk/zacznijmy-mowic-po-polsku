@@ -369,7 +369,7 @@ export function NotificationCenter({
           ref={dialogRef}
           {...({ closedby: 'any' } as React.DialogHTMLAttributes<HTMLDialogElement>)}
           aria-labelledby={titleId}
-          className="m-auto w-full max-w-xl rounded-2xl border border-slate-200 bg-white p-0 text-slate-900 shadow-2xl backdrop:bg-slate-950/60 backdrop:backdrop-blur-xs"
+          className="mt-auto mb-0 w-full max-w-none rounded-t-3xl rounded-b-none max-h-[90dvh] sm:m-auto sm:w-[calc(100%-2rem)] sm:max-w-xl sm:rounded-2xl border border-slate-200 bg-white p-0 text-slate-900 shadow-2xl backdrop:bg-slate-950/60 backdrop:backdrop-blur-xs"
         >
         <div className="sticky top-0 z-10 flex items-center justify-between border-b border-slate-200 bg-white px-6 py-4">
           <div className="flex items-center gap-2.5">
@@ -389,7 +389,7 @@ export function NotificationCenter({
           </form>
         </div>
 
-        <div className="max-h-[78vh] space-y-5 overflow-y-auto p-6">
+        <div className="max-h-[78dvh] space-y-5 overflow-y-auto p-4 sm:p-6 pb-safe">
           {/* 1. Прогресс дневной нормы */}
           <section className="rounded-2xl border border-slate-200 bg-slate-50 p-4 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">

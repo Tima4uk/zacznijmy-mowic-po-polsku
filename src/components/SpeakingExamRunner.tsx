@@ -291,8 +291,9 @@ export function SpeakingExamRunner({ taskId }: SpeakingExamRunnerProps) {
         </div>
       </div>
 
-      {/* Task Header Card */}
-      <section className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-6 shadow-2xs space-y-4">
+      <div className="grid gap-5 lg:grid-cols-12 lg:items-start">
+        {/* Task Header Card (left sticky column on tablets/desktops) */}
+        <section className="lg:col-span-5 lg:sticky lg:top-20 rounded-2xl border border-slate-200 bg-white p-5 sm:p-6 shadow-2xs space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-2">
             <span className="rounded-md bg-red-50 px-2.5 py-1 text-xs font-bold text-red-700 border border-red-200">
@@ -346,6 +347,7 @@ export function SpeakingExamRunner({ taskId }: SpeakingExamRunnerProps) {
         {task.sceneId && <SpeakingSceneIllustration sceneId={task.sceneId} />}
       </section>
 
+        <div className="lg:col-span-7 space-y-5">
       {errorRu && (
         <div
           role="alert"
@@ -366,7 +368,7 @@ export function SpeakingExamRunner({ taskId }: SpeakingExamRunnerProps) {
               </div>
               <p className="text-sm text-slate-700">
                 Таймер подготовки:{' '}
-                <strong className="text-lg font-extrabold text-slate-900">
+                <strong className="text-lg font-extrabold text-slate-900 tabular-nums">
                   {formatClock(prepRemainingSec)}
                 </strong>{' '}
                 — продумайте план ответа или начинайте говорить сразу.
@@ -410,116 +412,124 @@ export function SpeakingExamRunner({ taskId }: SpeakingExamRunnerProps) {
 
       {/* STAGE 2: RECORDING WITH LIVE FEEDBACK */}
       {stage === 'recording' && (
-        <section className="rounded-2xl border-2 border-red-300 bg-white p-5 sm:p-6 shadow-sm space-y-5">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-3">
-              <span className="inline-flex h-3 w-3 rounded-full bg-red-600 animate-pulse" />
-              <div>
-                <span className="text-sm font-extrabold text-slate-900 block">
-                  Идёт запись ответа • {formatClock(elapsedSpeakSec)} /{' '}
-                  {formatClock(task.speakTimeSec)}
-                </span>
-                <span className="text-xs text-slate-500">
-                  {speechMode === 'dual'
-                    ? 'Web Speech (pl-PL) + аудиозапись'
-                    : 'Режим аудиозаписи (самопроверка на разборе)'}
-                </span>
-              </div>
-            </div>
-
-            <button
-              type="button"
-              onClick={handleStopRecording}
-              className="inline-flex items-center gap-2 rounded-xl bg-slate-900 px-5 py-2.5 text-sm font-extrabold text-white hover:bg-slate-800"
-            >
-              <Square className="h-4 w-4 fill-white" aria-hidden="true" />
-              Стоп и разбор
-            </button>
-          </div>
-
-          {/* Live Mic Volume Meter */}
-          <div className="space-y-1">
-            <div className="flex justify-between text-[11px] font-semibold text-slate-500">
-              <span>Сигнал микрофона</span>
-              <span>Слов распознано: {evaluation.wordCount}</span>
-            </div>
-            <div className="h-2.5 w-full overflow-hidden rounded-full bg-slate-200">
-              <div
-                className="h-full rounded-full bg-emerald-500 transition-all duration-75"
-                style={{ width: `${Math.max(4, Math.round(volumeLevel * 100))}%` }}
-              />
-            </div>
-          </div>
-
-          {noticeRu && (
-            <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
-              {noticeRu}
-            </p>
-          )}
-
-          {/* Live Transcript */}
-          <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 min-h-[88px] space-y-1">
-            <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 block">
-              Живой транскрипт (pl-PL)
-            </span>
-            {fullLiveTranscript ? (
-              <p className="text-sm text-slate-900 leading-relaxed">
-                <span>{committedTranscript}</span>
-                {interimTranscript && (
-                  <span className="text-slate-400 italic"> {interimTranscript}</span>
-                )}
-              </p>
-            ) : (
-              <p className="text-xs text-slate-500">
-                {speechMode === 'dual'
-                  ? 'Говорите по-польски спокойно и чётко — слова появятся здесь в реальном времени...'
-                  : 'Голос записывается в память браузера. После остановки вы сможете прослушать запись и проверить пункты.'}
+        <div className="space-y-4">
+          <section className="rounded-2xl border-2 border-red-200 bg-white p-5 sm:p-6 shadow-sm space-y-5">
+            {noticeRu && (
+              <p className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+                {noticeRu}
               </p>
             )}
-          </div>
 
-          {/* Live Interactive Checklist */}
-          <div className="space-y-2">
-            <span className="text-xs font-bold uppercase tracking-wider text-slate-600 block">
-              Чек-лист коммуникативных задач ({evaluation.passedCheckpointsCount}/
-              {evaluation.totalCheckpointsCount})
-            </span>
-            <div className="grid gap-2 sm:grid-cols-2">
-              {evaluation.checkpointResults.map((cp) => (
-                <div
-                  key={cp.id}
-                  className={`rounded-xl border p-3 text-xs transition-colors ${
-                    cp.passed
-                      ? 'border-emerald-300 bg-emerald-50 text-emerald-950'
-                      : 'border-slate-200 bg-white text-slate-700'
-                  }`}
-                >
-                  <div className="flex items-start gap-2">
-                    {cp.passed ? (
-                      <CheckCircle2
-                        className="h-4 w-4 text-emerald-600 shrink-0 mt-0.5"
-                        aria-hidden="true"
-                      />
-                    ) : (
-                      <Circle
-                        className="h-4 w-4 text-slate-300 shrink-0 mt-0.5"
-                        aria-hidden="true"
-                      />
-                    )}
-                    <div className="space-y-0.5">
-                      <span className="font-bold block">{cp.labelRu}</span>
-                      {!cp.passed && examMode === 'training' && (
-                        <span className="text-[11px] text-slate-500 block">
-                          Подсказка: «{cp.hintPl}»
-                        </span>
+            {/* Live Transcript */}
+            <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 min-h-[88px] space-y-1">
+              <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500 block">
+                Живой транскрипт (pl-PL)
+              </span>
+              {fullLiveTranscript ? (
+                <p className="text-sm text-slate-900 leading-relaxed">
+                  <span>{committedTranscript}</span>
+                  {interimTranscript && (
+                    <span className="text-slate-400 italic"> {interimTranscript}</span>
+                  )}
+                </p>
+              ) : (
+                <p className="text-xs text-slate-500">
+                  {speechMode === 'dual'
+                    ? 'Говорите по-польски спокойно и чётко — слова появятся здесь в реальном времени...'
+                    : 'Голос записывается в память браузера. После остановки вы сможете прослушать запись и проверить пункты.'}
+                </p>
+              )}
+            </div>
+
+            {/* Live Interactive Checklist */}
+            <div className="space-y-2">
+              <span className="text-xs font-bold uppercase tracking-wider text-slate-600 block">
+                Чек-лист коммуникативных задач ({evaluation.passedCheckpointsCount}/
+                {evaluation.totalCheckpointsCount})
+              </span>
+              <div className="grid gap-2 sm:grid-cols-2">
+                {evaluation.checkpointResults.map((cp) => (
+                  <div
+                    key={cp.id}
+                    className={`rounded-xl border p-3 text-xs transition-colors ${
+                      cp.passed
+                        ? 'border-emerald-300 bg-emerald-50 text-emerald-950'
+                        : 'border-slate-200 bg-white text-slate-700'
+                    }`}
+                  >
+                    <div className="flex items-start gap-2">
+                      {cp.passed ? (
+                        <CheckCircle2
+                          className="h-4 w-4 text-emerald-600 shrink-0 mt-0.5"
+                          aria-hidden="true"
+                        />
+                      ) : (
+                        <Circle
+                          className="h-4 w-4 text-slate-300 shrink-0 mt-0.5"
+                          aria-hidden="true"
+                        />
                       )}
+                      <div className="space-y-0.5">
+                        <span className="font-bold block">{cp.labelRu}</span>
+                        {!cp.passed && examMode === 'training' && (
+                          <span className="text-[11px] text-slate-500 block">
+                            Подсказка: «{cp.hintPl}»
+                          </span>
+                        )}
+                      </div>
                     </div>
                   </div>
+                ))}
+              </div>
+            </div>
+          </section>
+
+          {/* Sticky Bottom Recording Control Bar */}
+          <div className="sticky bottom-2 z-20 rounded-2xl border-2 border-red-300 bg-white/95 backdrop-blur-md p-3.5 pb-safe shadow-lg space-y-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-3">
+                <span className="inline-flex h-3 w-3 rounded-full bg-[#C81E3A] animate-pulse shrink-0" />
+                <div>
+                  <span className="text-xs sm:text-sm font-extrabold text-slate-900 block tabular-nums">
+                    Запись • {formatClock(elapsedSpeakSec)} / {formatClock(task.speakTimeSec)}
+                  </span>
+                  <span className="text-[11px] text-slate-500 tabular-nums">
+                    {speechMode === 'dual'
+                      ? `Распознавание (pl-PL) • ${evaluation.wordCount} сл.`
+                      : 'Запись голоса (самопроверка)'}
+                  </span>
                 </div>
-              ))}
+              </div>
+
+              {/* 9-bar Live Voice Equalizer */}
+              <div
+                className="flex h-7 items-center gap-1 px-2"
+                aria-hidden="true"
+                title="Уровень микрофона"
+              >
+                {[0.45, 0.72, 0.95, 0.65, 1.0, 0.8, 0.55, 0.85, 0.5].map((weight, idx) => {
+                  const activeLevel = Math.max(0.14, Math.min(1, volumeLevel * weight * 1.15));
+                  return (
+                    <span
+                      key={idx}
+                      className="w-1 rounded-full bg-[#C81E3A] transition-[height] duration-75 motion-reduce:transition-none"
+                      style={{ height: `${Math.round(activeLevel * 24)}px` }}
+                    />
+                  );
+                })}
+              </div>
+
+              <button
+                type="button"
+                onClick={handleStopRecording}
+                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-xl bg-[#C81E3A] border-b-2 border-[#9B152B] px-5 py-3 sm:py-2.5 text-sm font-extrabold text-white hover:bg-[#A6162E] active:translate-y-px transition-all"
+              >
+                <Square className="h-4 w-4 fill-white" aria-hidden="true" />
+                Стоп и разбор
+              </button>
             </div>
           </div>
-        </section>
+        </div>
       )}
 
       {/* STAGE 3: REVIEW & SELF-CHECK */}
@@ -752,13 +762,15 @@ export function SpeakingExamRunner({ taskId }: SpeakingExamRunnerProps) {
             <button
               type="button"
               onClick={handleSaveAndFinish}
-              className="rounded-xl bg-red-600 px-5 py-2.5 text-xs sm:text-sm font-extrabold text-white hover:bg-red-700 transition-colors"
+              className="w-full sm:w-auto rounded-xl bg-red-600 px-5 py-3 sm:py-2.5 text-xs sm:text-sm font-extrabold text-white hover:bg-red-700 transition-colors"
             >
               {savedScore !== null ? 'Готово • вернуться к заданиям →' : 'Завершить и сохранить результат'}
             </button>
           </div>
         </section>
       )}
+        </div>
+      </div>
     </div>
   );
 }

@@ -83,7 +83,7 @@ export function VocabStudioTab({
   return (
     <section className="space-y-6">
       {/* 1. Три режима активного расширения словарного запаса */}
-      <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-2xs space-y-4">
+      <div className="editorial-card rounded-2xl border p-5 space-y-4">
         <div>
           <h2 className="text-lg font-extrabold text-slate-900">
             Тренажёр активного словарного запаса (A0 → B2)
@@ -93,7 +93,7 @@ export function VocabStudioTab({
           </p>
         </div>
 
-        <div className="grid gap-3 sm:grid-cols-3">
+        <div className="grid gap-3 md:grid-cols-3">
           <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 flex flex-col justify-between gap-3">
             <div className="space-y-1">
               <span className="inline-flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-slate-800">
@@ -160,7 +160,7 @@ export function VocabStudioTab({
       </div>
 
       {/* 2. Тематические пакеты расширения словаря */}
-      <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-2xs space-y-4">
+      <div className="editorial-card rounded-2xl border p-5 space-y-4">
         <div>
           <h3 className="text-base font-extrabold text-slate-900">
             Тематические наборы слов для жизни в Польше ({getAllPackWords().length} слов с озвучкой)
@@ -170,7 +170,7 @@ export function VocabStudioTab({
           </p>
         </div>
 
-        <div className="grid gap-3 sm:grid-cols-3">
+        <div className="grid gap-3 grid-cols-1 md:grid-cols-2 lg:grid-cols-3">
           {THEMATIC_VOCAB_PACKS.map((pack) => (
             <article
               key={pack.id}
@@ -185,7 +185,7 @@ export function VocabStudioTab({
                 </div>
                 <h4 className="text-sm font-bold text-slate-900">{pack.titleRu}</h4>
                 <p className="text-xs text-slate-600">{pack.descriptionRu}</p>
-                <p className="text-[11px] text-slate-500 pt-1">
+                <p className="text-[11px] text-slate-500 pt-1 line-clamp-2">
                   Слова:{' '}
                   <span className="font-medium text-slate-700">
                     {pack.words.map((i) => i.pl).join(', ')}
@@ -289,11 +289,16 @@ export function VocabStudioTab({
                 ref={customWordPlRef}
                 id="custom-word-pl"
                 type="text"
+                lang="pl"
+                autoComplete="off"
+                autoCorrect="off"
+                autoCapitalize="none"
+                spellCheck={false}
                 required
                 value={newWordPl}
                 onChange={(e) => setNewWordPl(e.target.value)}
                 placeholder="Напр.: zaświadczenie / umowa najmu"
-                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-red-600 focus:outline-hidden"
+                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-base sm:text-sm text-slate-900 focus:border-red-600 focus:outline-hidden"
               />
             </div>
             <div>
@@ -310,7 +315,7 @@ export function VocabStudioTab({
                 value={newWordRu}
                 onChange={(e) => setNewWordRu(e.target.value)}
                 placeholder="Напр.: справка / договор аренды"
-                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-red-600 focus:outline-hidden"
+                className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-base sm:text-sm text-slate-900 focus:border-red-600 focus:outline-hidden"
               />
             </div>
           </div>

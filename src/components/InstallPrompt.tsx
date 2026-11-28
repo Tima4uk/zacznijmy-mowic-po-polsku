@@ -158,7 +158,7 @@ export function InstallPrompt() {
               onClose={() => setIsGuideOpen(false)}
               {...({ closedby: 'any' } as React.DialogHTMLAttributes<HTMLDialogElement>)}
               aria-labelledby="install-guide-title"
-              className="m-auto w-full max-w-md rounded-2xl bg-white p-6 shadow-xl border border-slate-200 backdrop:bg-slate-900/60 backdrop:backdrop-blur-xs"
+              className="mt-auto mb-0 w-full max-w-none rounded-t-3xl rounded-b-none max-h-[90dvh] overflow-y-auto sm:m-auto sm:w-[calc(100%-2rem)] sm:max-w-md sm:rounded-2xl bg-white p-5 sm:p-6 pb-safe shadow-xl border border-slate-200 backdrop:bg-slate-900/60 backdrop:backdrop-blur-xs"
             >
               <div className="space-y-4">
                 <div className="flex items-start justify-between">

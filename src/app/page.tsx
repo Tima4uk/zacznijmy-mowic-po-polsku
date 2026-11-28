@@ -22,10 +22,13 @@ import { ALL_MODULES, getModuleById } from '@/content/modules';
 import { getAllPackWords } from '@/content/vocab-packs';
 import { isActiveLexiconMastered, isCardReviewed } from '@/lib/srs';
 import { computeSkillRadar, selectWeakSpotExercises } from '@/lib/adaptive';
+import { getTodayIsoDate } from '@/lib/notifications';
 import { useAppStore } from '@/store/useAppStore';
 import { InstallPrompt } from '@/components/InstallPrompt';
 import { NotificationCenter } from '@/components/NotificationCenter';
 import { MissedProgressBanner } from '@/components/MissedProgressBanner';
+import { ThemeToggle } from '@/components/ThemeToggle';
+import { ProgressRing } from '@/components/ProgressRing';
 import { LessonsTab } from '@/components/dashboard/LessonsTab';
 import { VocabStudioTab } from '@/components/dashboard/VocabStudioTab';
 import { RoadmapTab } from '@/components/dashboard/RoadmapTab';
@@ -95,6 +98,7 @@ export default function HomePage() {
     streakDays,
     totalExercisesSolved,
     correctFirstTryCount,
+    notificationSettings,
   } = useAppStore();
 
   const [isGrammarOpen, setIsGrammarOpen] = useState(false);
@@ -151,6 +155,19 @@ export default function HomePage() {
   const completedLessonsCount = activeModule.lessons.filter(
     (l) => Boolean(completedItems[l.id])
   ).length;
+  const moduleProgressPercent =
+    activeModule.lessons.length > 0
+      ? Math.round((completedLessonsCount / activeModule.lessons.length) * 100)
+      : 0;
+  const todayGoal = Math.max(1, notificationSettings.dailyGoalExercises);
+  const todayDone =
+    notificationSettings.todayDate === getTodayIsoDate()
+      ? notificationSettings.todayExercisesDone
+      : 0;
+  const dailyGoalPercent = Math.min(
+    100,
+    Math.round((todayDone / todayGoal) * 100)
+  );
   const nextLesson = activeModule.lessons.find(
     (l) => !completedItems[l.id]
   );
@@ -175,47 +192,48 @@ export default function HomePage() {
   }
 
   return (
-    <div className="min-h-screen flex flex-col">
+    <div className="min-h-dvh flex flex-col">
       {/* Top Navigation Bar */}
       <header className="sticky top-0 z-20 border-b border-slate-200 bg-white/95 backdrop-blur-xs">
-        <div className="mx-auto flex max-w-5xl items-center justify-between px-4 py-3.5">
+        <div className="mx-auto flex max-w-5xl items-center justify-between gap-2 px-3 sm:px-4 py-2.5 sm:py-3.5">
           <button
             type="button"
             onClick={() => setView({ mode: 'dashboard' })}
-            className="flex items-center gap-2.5 text-left"
+            className="flex items-center gap-2 sm:gap-2.5 text-left min-w-0"
           >
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-red-600 font-extrabold text-white shadow-2xs">
+            <div className="flex h-8 w-8 sm:h-9 sm:w-9 shrink-0 items-center justify-center rounded-xl bg-[#C81E3A] text-xs sm:text-sm font-extrabold text-white shadow-2xs">
               PL
             </div>
-            <div>
-              <span className="block text-sm sm:text-base font-extrabold text-slate-900 leading-tight">
+            <div className="min-w-0">
+              <span className="block text-sm sm:text-base font-extrabold text-slate-900 leading-tight truncate">
                 Zacznijmy mówić po polsku
               </span>
-              <span className="block text-xs font-medium text-slate-500">
+              <span className="hidden sm:block text-xs font-medium text-slate-500">
                 Путь A0 → B1 (Rezydent UE) → B2 • Релиз 5 (v0.5.0)
               </span>
             </div>
           </button>
 
-          <div className="flex items-center gap-2 sm:gap-3">
+          <div className="flex items-center gap-1.5 sm:gap-3 shrink-0">
             <button
               type="button"
               onClick={() => setProfileModalOpen(true)}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-indigo-200 bg-indigo-50/80 hover:bg-indigo-100 px-2.5 py-1.5 text-xs font-bold text-indigo-950 transition-colors shadow-2xs"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-indigo-200 bg-indigo-50/80 hover:bg-indigo-100 px-2 sm:px-2.5 py-1.5 text-xs font-bold text-indigo-950 transition-colors shadow-2xs"
               title="Переключить или создать профиль ученика"
             >
               <span className="text-sm">{currentProfile?.avatar || '🦉'}</span>
-              <span className="max-w-[70px] sm:max-w-[110px] truncate font-semibold">
+              <span className="hidden sm:inline max-w-[110px] truncate font-semibold">
                 {currentProfile?.name || 'Ученик'}
               </span>
             </button>
 
             <div
-              className="inline-flex items-center gap-1.5 rounded-xl border border-amber-200 bg-amber-50 px-3 py-1.5 text-xs font-bold text-amber-900"
+              className="inline-flex items-center gap-1 rounded-xl border border-amber-200 bg-amber-50 px-2 sm:px-3 py-1.5 text-xs font-bold text-amber-900"
               title="Серия дней занятий"
             >
               <Flame className="h-4 w-4 text-amber-600" aria-hidden="true" />
-              <span>{isHydrated ? streakDays : 0} дн.</span>
+              <span>{isHydrated ? streakDays : 0}</span>
+              <span className="hidden sm:inline">дн.</span>
             </div>
 
             <NotificationCenter
@@ -226,12 +244,15 @@ export default function HomePage() {
             <button
               type="button"
               onClick={() => setIsGrammarOpen(true)}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-800 hover:bg-slate-100"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-2.5 sm:px-3 py-1.5 text-xs font-semibold text-slate-800 hover:bg-slate-100"
+              title="Шпаргалка и кальки"
             >
               <Sparkles className="h-4 w-4 text-red-600" aria-hidden="true" />
               <span className="hidden sm:inline">Шпаргалка и кальки</span>
-              <span className="sm:hidden">Правила</span>
+              <span className="sm:hidden sr-only">Правила</span>
             </button>
+
+            <ThemeToggle variant="compact" />
 
             <InstallPrompt />
           </div>
@@ -239,7 +260,11 @@ export default function HomePage() {
       </header>
 
       {/* Main Content */}
-      <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-6 sm:py-8">
+      <main
+        className={`mx-auto w-full max-w-5xl flex-1 px-3 sm:px-4 py-4 sm:py-8 ${
+          activeView.mode === 'dashboard' ? 'pb-24 md:pb-8' : 'pb-safe'
+        }`}
+      >
         {activeView.mode === 'lesson' && (
           <LessonRunner
             lessonId={activeView.lessonId}
@@ -268,9 +293,9 @@ export default function HomePage() {
             {/* Module Switcher Bar */}
             <section
               aria-label="Выбор учебного модуля"
-              className="flex flex-wrap items-center gap-2 rounded-2xl border border-slate-200 bg-white p-3 shadow-2xs"
+              className="flex flex-nowrap overflow-x-auto no-scrollbar snap-x items-center gap-2 rounded-2xl border border-slate-200 bg-white p-2.5 sm:p-3 shadow-2xs sm:flex-wrap"
             >
-              <span className="inline-flex items-center gap-1.5 px-2.5 text-xs font-bold uppercase tracking-wider text-slate-500">
+              <span className="hidden sm:inline-flex items-center gap-1.5 px-2.5 text-xs font-bold uppercase tracking-wider text-slate-500 shrink-0">
                 <Layers className="h-4 w-4 text-red-600" aria-hidden="true" />
                 Модуль:
               </span>
@@ -285,7 +310,7 @@ export default function HomePage() {
                       selectModule(mod.id);
                       setActiveTab('lessons');
                     }}
-                    className={`inline-flex items-center gap-2 rounded-xl px-3.5 py-2 text-xs sm:text-sm font-bold transition-all ${
+                    className={`shrink-0 snap-start inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs sm:text-sm font-bold transition-all whitespace-nowrap ${
                       isSelected
                         ? 'bg-slate-900 text-white shadow-2xs'
                         : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
@@ -310,19 +335,19 @@ export default function HomePage() {
               onOpenNotifications={() => setIsNotificationsOpen(true)}
             />
 
-            {/* Hero / Metrics Banner */}
-            <section className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-6 shadow-2xs space-y-5">
+            {/* Bento-Hero / Metrics Banner */}
+            <section className="editorial-hero rounded-2xl border p-5 sm:p-6 space-y-5">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-                <div className="space-y-1">
-                  <div className="inline-flex items-center gap-2 rounded-md bg-red-50 px-2.5 py-1 text-xs font-bold text-red-700 border border-red-200">
+                <div className="space-y-1.5">
+                  <div className="inline-flex items-center gap-2 rounded-lg bg-red-50 px-2.5 py-1 text-xs font-bold text-red-700 border border-red-200">
                     <span>
                       Релиз #{activeModule.releaseNumber} • Уровень {activeModule.level}
                     </span>
                   </div>
-                  <h1 className="text-xl sm:text-2xl font-extrabold text-slate-900">
+                  <h1 className="text-xl sm:text-2xl font-extrabold tracking-tight text-slate-900">
                     {activeModule.titlePl}
                   </h1>
-                  <p className="text-sm text-slate-600 max-w-2xl">
+                  <p className="text-sm text-slate-600 max-w-2xl leading-relaxed">
                     {activeModule.subtitleRu}
                   </p>
                 </div>
@@ -332,7 +357,7 @@ export default function HomePage() {
                     <button
                       type="button"
                       onClick={primaryCtaAction}
-                      className="inline-flex items-center justify-center gap-2 rounded-xl bg-red-600 px-5 py-3 text-sm font-extrabold text-white shadow-sm hover:bg-red-700 transition-colors"
+                      className="inline-flex items-center justify-center gap-2 rounded-xl bg-[#C81E3A] border-b-2 border-[#9B152B] px-5 py-3 text-sm font-extrabold text-white shadow-sm hover:bg-[#A6162E] active:translate-y-px transition-all"
                     >
                       <span>{primaryCtaLabel}</span>
                       <ArrowRight className="h-4 w-4" aria-hidden="true" />
@@ -357,9 +382,9 @@ export default function HomePage() {
                       onClick={() =>
                         setView({ mode: 'srs_session', drillMode: 'dictation' })
                       }
-                      className="inline-flex items-center justify-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100 transition-colors"
+                      className="inline-flex items-center justify-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100 transition-colors"
                     >
-                      <Headphones className="h-3.5 w-3.5 text-red-600" aria-hidden="true" />
+                      <Headphones className="h-3.5 w-3.5 text-[#C81E3A]" aria-hidden="true" />
                       На слух
                     </button>
 
@@ -368,7 +393,7 @@ export default function HomePage() {
                       onClick={() =>
                         setView({ mode: 'srs_session', drillMode: 'spelling' })
                       }
-                      className="inline-flex items-center justify-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100 transition-colors"
+                      className="inline-flex items-center justify-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100 transition-colors"
                     >
                       <PenTool className="h-3.5 w-3.5 text-indigo-600" aria-hidden="true" />
                       Прописать
@@ -379,7 +404,7 @@ export default function HomePage() {
                       onClick={() =>
                         setView({ mode: 'srs_session', drillMode: 'context' })
                       }
-                      className="inline-flex items-center justify-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100 transition-colors"
+                      className="inline-flex items-center justify-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100 transition-colors"
                     >
                       <Brain className="h-3.5 w-3.5 text-slate-700" aria-hidden="true" />
                       SRS модуля ({activeModule.vocabulary.length})
@@ -388,23 +413,32 @@ export default function HomePage() {
                 </div>
               </div>
 
-              {/* Measurable Learning Metrics */}
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 pt-2">
-                <div className="rounded-xl border border-slate-200 bg-slate-50 p-3.5">
-                  <span className="text-xs font-medium text-slate-500 block">
-                    Прогресс Модуля {activeModule.releaseNumber}
-                  </span>
-                  <span className="text-lg font-extrabold text-slate-900">
-                    {completedLessonsCount} / {activeModule.lessons.length} уроков
-                  </span>
+              {/* Bento Learning Metrics with SVG Progress Rings */}
+              <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 pt-1">
+                <div className="editorial-card rounded-xl border p-3.5 flex items-center">
+                  <ProgressRing
+                    percent={moduleProgressPercent}
+                    valueText={`${completedLessonsCount} / ${activeModule.lessons.length} ур.`}
+                    label={`Модуль ${activeModule.releaseNumber}`}
+                    accentColor="#C81E3A"
+                  />
                 </div>
 
-                <div className="rounded-xl border border-slate-200 bg-slate-50 p-3.5">
-                  <span className="text-xs font-medium text-slate-500 block">
+                <div className="editorial-card rounded-xl border p-3.5 flex items-center">
+                  <ProgressRing
+                    percent={dailyGoalPercent}
+                    valueText={`${todayDone} / ${todayGoal} упр.`}
+                    label="Цель сегодня"
+                    accentColor={dailyGoalPercent >= 100 ? '#059669' : '#4f46e5'}
+                  />
+                </div>
+
+                <div className="editorial-card rounded-xl border p-3.5 flex flex-col justify-center">
+                  <span className="text-[11px] font-semibold text-slate-500 block">
                     Точность с 1-й попытки
                   </span>
                   <span
-                    className={`text-lg font-extrabold ${
+                    className={`text-lg font-extrabold tabular-nums ${
                       accuracyPercent !== null
                         ? 'text-emerald-700'
                         : 'text-slate-400'
@@ -417,24 +451,15 @@ export default function HomePage() {
                   </span>
                 </div>
 
-                <div className="rounded-xl border border-slate-200 bg-slate-50 p-3.5">
-                  <span className="text-xs font-medium text-slate-500 block">
+                <div className="editorial-card rounded-xl border p-3.5 flex flex-col justify-center">
+                  <span className="text-[11px] font-semibold text-slate-500 block">
                     Активная морфология SRS
                   </span>
-                  <span className="text-lg font-extrabold text-slate-900 block">
-                    {productionStageCount} / {activeModule.vocabulary.length} слов
+                  <span className="text-base sm:text-lg font-extrabold text-slate-900 block tabular-nums">
+                    {productionStageCount} / {activeModule.vocabulary.length} сл.
                   </span>
-                  <span className="text-[11px] font-medium text-slate-500">
-                    в т.ч. закреплено ≥14 дн.: {masteredCount}
-                  </span>
-                </div>
-
-                <div className="rounded-xl border border-slate-200 bg-slate-50 p-3.5">
-                  <span className="text-xs font-medium text-slate-500 block">
-                    Словарный запас в базе
-                  </span>
-                  <span className="text-sm font-bold text-red-700 block mt-0.5">
-                    {totalBuiltInWords} слов курса + {customWords.length} своих
+                  <span className="text-[11px] font-medium text-slate-500 truncate">
+                    База: {totalBuiltInWords + customWords.length} • ≥14 дн.: {masteredCount}
                   </span>
                 </div>
               </div>
@@ -499,10 +524,10 @@ export default function HomePage() {
               </div>
             </section>
 
-            {/* Navigation Tabs */}
+            {/* Desktop/Tablet Navigation Tabs */}
             <nav
               aria-label="Разделы обучения"
-              className="flex border-b border-slate-200 gap-2 overflow-x-auto"
+              className="hidden md:flex border-b border-slate-200 gap-2 overflow-x-auto"
             >
               <button
                 type="button"
@@ -579,6 +604,96 @@ export default function HomePage() {
           </div>
         )}
       </main>
+
+      {/* Mobile Bottom Navigation Bar (Material 3 / iOS pill style) */}
+      {activeView.mode === 'dashboard' && (
+        <nav
+          aria-label="Мобильная навигация"
+          className="fixed inset-x-0 bottom-0 z-30 border-t border-slate-200 bg-white/95 backdrop-blur-md pb-safe md:hidden"
+        >
+          <div className="grid grid-cols-4 px-1 pt-1">
+            <button
+              type="button"
+              onClick={() => {
+                setActiveTab('lessons');
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+              }}
+              className={`flex min-h-14 flex-col items-center justify-center gap-0.5 py-1 text-[11px] font-bold transition-colors ${
+                activeTab === 'lessons' ? 'text-red-700' : 'text-slate-600'
+              }`}
+            >
+              <span
+                className={`inline-flex items-center justify-center rounded-full px-4 py-1 transition-colors ${
+                  activeTab === 'lessons' ? 'bg-red-50' : ''
+                }`}
+              >
+                <BookOpen className="h-5 w-5" aria-hidden="true" />
+              </span>
+              <span>Уроки</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setActiveTab('exam');
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+              }}
+              className={`flex min-h-14 flex-col items-center justify-center gap-0.5 py-1 text-[11px] font-bold transition-colors ${
+                activeTab === 'exam' ? 'text-red-700' : 'text-slate-600'
+              }`}
+            >
+              <span
+                className={`inline-flex items-center justify-center rounded-full px-4 py-1 transition-colors ${
+                  activeTab === 'exam' ? 'bg-red-50' : ''
+                }`}
+              >
+                <GraduationCap className="h-5 w-5" aria-hidden="true" />
+              </span>
+              <span>Экзамен</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setActiveTab('vocab');
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+              }}
+              className={`flex min-h-14 flex-col items-center justify-center gap-0.5 py-1 text-[11px] font-bold transition-colors ${
+                activeTab === 'vocab' ? 'text-red-700' : 'text-slate-600'
+              }`}
+            >
+              <span
+                className={`inline-flex items-center justify-center rounded-full px-4 py-1 transition-colors ${
+                  activeTab === 'vocab' ? 'bg-red-50' : ''
+                }`}
+              >
+                <Volume2 className="h-5 w-5" aria-hidden="true" />
+              </span>
+              <span>Словарь</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => {
+                setActiveTab('roadmap');
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+              }}
+              className={`flex min-h-14 flex-col items-center justify-center gap-0.5 py-1 text-[11px] font-bold transition-colors ${
+                activeTab === 'roadmap' ? 'text-red-700' : 'text-slate-600'
+              }`}
+            >
+              <span
+                className={`inline-flex items-center justify-center rounded-full px-4 py-1 transition-colors ${
+                  activeTab === 'roadmap' ? 'bg-red-50' : ''
+                }`}
+              >
+                <Compass className="h-5 w-5" aria-hidden="true" />
+              </span>
+              <span>Карта</span>
+            </button>
+          </div>
+        </nav>
+      )}
 
       {isGrammarOpen && (
         <GrammarDialog

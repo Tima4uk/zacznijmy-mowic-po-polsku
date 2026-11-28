@@ -1,13 +1,435 @@
 @import "tailwindcss";
 
+@theme inline {
+  --font-sans: var(--font-manrope), system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --font-mono: var(--font-jetbrains-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
 :root {
-  --brand-red: #dc2626;
+  --bg-canvas-light: #faf9f7;
+  --bg-canvas-dark: #0f1117;
+  --bg-surface-light: #ffffff;
+  --bg-surface-dark: #171a22;
+  --bg-subtle-light: #f4f1ec;
+  --bg-subtle-dark: #1f2430;
+  --border-subtle-light: #e7e2d9;
+  --border-subtle-dark: #2b3142;
+  --ink-primary-light: #18181b;
+  --ink-primary-dark: #f3f4f6;
+  --ink-secondary-light: #57534e;
+  --ink-secondary-dark: #a1a7b8;
+  --ink-muted-light: #78716c;
+  --ink-muted-dark: #848ca2;
+  --brand-light: #c81e3a;
+  --brand-dark: #f43f5e;
+  --brand-hover-light: #a6162e;
+  --brand-hover-dark: #fb7185;
+  --brand-soft-light: #fdf2f4;
+  --brand-soft-dark: #32161e;
+  --scrollbar-track-light: #f1ede6;
+  --scrollbar-track-dark: #171a22;
+  --scrollbar-thumb-light: #c4bdb2;
+  --scrollbar-thumb-dark: #434b61;
+
+  --bg-canvas: var(--bg-canvas-light);
+  --bg-surface: var(--bg-surface-light);
+  --bg-subtle: var(--bg-subtle-light);
+  --border-subtle: var(--border-subtle-light);
+  --ink-primary: var(--ink-primary-light);
+  --ink-secondary: var(--ink-secondary-light);
+  --ink-muted: var(--ink-muted-light);
+  --brand: var(--brand-light);
+  --brand-hover: var(--brand-hover-light);
+  --brand-soft: var(--brand-soft-light);
+  --scrollbar-track: var(--scrollbar-track-light);
+  --scrollbar-thumb: var(--scrollbar-thumb-light);
+
+  @media (prefers-color-scheme: dark) {
+    --bg-canvas: var(--bg-canvas-dark);
+    --bg-surface: var(--bg-surface-dark);
+    --bg-subtle: var(--bg-subtle-dark);
+    --border-subtle: var(--border-subtle-dark);
+    --ink-primary: var(--ink-primary-dark);
+    --ink-secondary: var(--ink-secondary-dark);
+    --ink-muted: var(--ink-muted-dark);
+    --brand: var(--brand-dark);
+    --brand-hover: var(--brand-hover-dark);
+    --brand-soft: var(--brand-soft-dark);
+    --scrollbar-track: var(--scrollbar-track-dark);
+    --scrollbar-thumb: var(--scrollbar-thumb-dark);
+  }
+
+  @supports (color: light-dark(white, black)) {
+    --bg-canvas: light-dark(var(--bg-canvas-light), var(--bg-canvas-dark));
+    --bg-surface: light-dark(var(--bg-surface-light), var(--bg-surface-dark));
+    --bg-subtle: light-dark(var(--bg-subtle-light), var(--bg-subtle-dark));
+    --border-subtle: light-dark(var(--border-subtle-light), var(--border-subtle-dark));
+    --ink-primary: light-dark(var(--ink-primary-light), var(--ink-primary-dark));
+    --ink-secondary: light-dark(var(--ink-secondary-light), var(--ink-secondary-dark));
+    --ink-muted: light-dark(var(--ink-muted-light), var(--ink-muted-dark));
+    --brand: light-dark(var(--brand-light), var(--brand-dark));
+    --brand-hover: light-dark(var(--brand-hover-light), var(--brand-hover-dark));
+    --brand-soft: light-dark(var(--brand-soft-light), var(--brand-soft-dark));
+    --scrollbar-track: light-dark(var(--scrollbar-track-light), var(--scrollbar-track-dark));
+    --scrollbar-thumb: light-dark(var(--scrollbar-thumb-light), var(--scrollbar-thumb-dark));
+  }
+
+  color-scheme: light dark;
+
+  &:has(> head > meta[name="color-scheme"][content="dark"]) {
+    color-scheme: dark;
+  }
+  &:has(> head > meta[name="color-scheme"][content="light"]) {
+    color-scheme: light;
+  }
+
+  accent-color: var(--brand);
+  scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
+}
+
+@supports not (scrollbar-color: auto) {
+  ::-webkit-scrollbar {
+    width: 10px;
+    height: 10px;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: var(--scrollbar-thumb);
+    border-radius: 9999px;
+  }
+  ::-webkit-scrollbar-track {
+    background: var(--scrollbar-track);
+  }
 }
 
 body {
-  background-color: #f8fafc;
-  color: #0f172a;
-  font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+  background-color: var(--bg-canvas);
+  color: var(--ink-primary);
+  font-family: var(--font-sans);
+}
+
+/* Warm Editorial cards & Bento hero surfaces */
+.editorial-hero {
+  background: linear-gradient(135deg, var(--bg-surface) 0%, var(--bg-subtle) 100%);
+  border-color: var(--border-subtle);
+  box-shadow: 0 10px 30px -14px rgba(24, 24, 27, 0.08);
+}
+
+.editorial-card {
+  background-color: var(--bg-surface);
+  border-color: var(--border-subtle);
+  box-shadow: 0 4px 18px -10px rgba(24, 24, 27, 0.07);
+}
+
+/* Harmonized dark theme surfaces & tinted badges while keeping text-white pure #ffffff */
+:root:has(> head > meta[name="color-scheme"][content="dark"]) .editorial-hero {
+  box-shadow: 0 12px 32px -12px rgba(0, 0, 0, 0.45);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not(:has(> head > meta[name="color-scheme"][content="light"])) .editorial-hero {
+    box-shadow: 0 12px 32px -12px rgba(0, 0, 0, 0.45);
+  }
+}
+
+:root:has(> head > meta[name="color-scheme"][content="dark"]) .bg-white,
+:root:has(> head > meta[name="color-scheme"][content="dark"]) .bg-white\/95,
+:root:has(> head > meta[name="color-scheme"][content="dark"]) .bg-white\/85,
+:root:has(> head > meta[name="color-scheme"][content="dark"]) .bg-white\/80 {
+  background-color: var(--bg-surface);
+}
+
+:root:has(> head > meta[name="color-scheme"][content="dark"]) .bg-slate-50,
+:root:has(> head > meta[name="color-scheme"][content="dark"]) .bg-slate-50\/80,
+:root:has(> head > meta[name="color-scheme"][content="dark"]) .bg-slate-50\/70,
+:root:has(> head > meta[name="color-scheme"][content="dark"]) .bg-slate-50\/50 {
+  background-color: var(--bg-subtle);
+}
+
+:root:has(> head > meta[name="color-scheme"][content="dark"]) .bg-slate-100 {
+  background-color: #252b39;
+}
+
+:root:has(> head > meta[name="color-scheme"][content="dark"]) .bg-slate-900 {
+  background-color: #242a38;
+}
+
+:root:has(> head > meta[name="color-scheme"][content="dark"]) .border-slate-100,
+:root:has(> head > meta[name="color-scheme"][content="dark"]) .border-slate-200,
+:root:has(> head > meta[name="color-scheme"][content="dark"]) .border-slate-200\/80,
+:root:has(> head > meta[name="color-scheme"][content="dark"]) .border-slate-300 {
+  border-color: var(--border-subtle);
+}
+
+:root:has(> head > meta[name="color-scheme"][content="dark"]) .text-slate-900 {
+  color: var(--ink-primary);
+}
+
+:root:has(> head > meta[name="color-scheme"][content="dark"]) .text-slate-800 {
+  color: #e5e7eb;
+}
+
+:root:has(> head > meta[name="color-scheme"][content="dark"]) .text-slate-700 {
+  color: #cbd5e1;
+}
+
+:root:has(> head > meta[name="color-scheme"][content="dark"]) .text-slate-600,
+:root:has(> head > meta[name="color-scheme"][content="dark"]) .text-slate-500 {
+  color: var(--ink-secondary);
+}
+
+:root:has(> head > meta[name="color-scheme"][content="dark"]) .text-slate-400 {
+  color: var(--ink-muted);
+}
+
+:root:has(> head > meta[name="color-scheme"][content="dark"]) .bg-red-50,
+:root:has(> head > meta[name="color-scheme"][content="dark"]) .bg-red-50\/60,
+:root:has(> head > meta[name="color-scheme"][content="dark"]) .bg-red-50\/40,
+:root:has(> head > meta[name="color-scheme"][content="dark"]) .bg-red-100 {
+  background-color: rgba(200, 30, 58, 0.18);
+}
+
+:root:has(> head > meta[name="color-scheme"][content="dark"]) .border-red-200,
+:root:has(> head > meta[name="color-scheme"][content="dark"]) .border-red-300 {
+  border-color: rgba(244, 63, 94, 0.35);
+}
+
+:root:has(> head > meta[name="color-scheme"][content="dark"]) .text-red-950,
+:root:has(> head > meta[name="color-scheme"][content="dark"]) .text-red-900,
+:root:has(> head > meta[name="color-scheme"][content="dark"]) .text-red-800,
+:root:has(> head > meta[name="color-scheme"][content="dark"]) .text-red-700 {
+  color: #fda4af;
+}
+
+:root:has(> head > meta[name="color-scheme"][content="dark"]) .bg-indigo-50,
+:root:has(> head > meta[name="color-scheme"][content="dark"]) .bg-indigo-50\/80,
+:root:has(> head > meta[name="color-scheme"][content="dark"]) .bg-indigo-50\/70,
+:root:has(> head > meta[name="color-scheme"][content="dark"]) .bg-indigo-50\/60,
+:root:has(> head > meta[name="color-scheme"][content="dark"]) .bg-indigo-50\/50,
+:root:has(> head > meta[name="color-scheme"][content="dark"]) .bg-indigo-50\/40,
+:root:has(> head > meta[name="color-scheme"][content="dark"]) .bg-indigo-100 {
+  background-color: rgba(99, 102, 241, 0.18);
+}
+
+:root:has(> head > meta[name="color-scheme"][content="dark"]) .border-indigo-200,
+:root:has(> head > meta[name="color-scheme"][content="dark"]) .border-indigo-300 {
+  border-color: rgba(129, 140, 248, 0.35);
+}
+
+:root:has(> head > meta[name="color-scheme"][content="dark"]) .text-indigo-950,
+:root:has(> head > meta[name="color-scheme"][content="dark"]) .text-indigo-900,
+:root:has(> head > meta[name="color-scheme"][content="dark"]) .text-indigo-800,
+:root:has(> head > meta[name="color-scheme"][content="dark"]) .text-indigo-700 {
+  color: #c7d2fe;
+}
+
+:root:has(> head > meta[name="color-scheme"][content="dark"]) .bg-emerald-50,
+:root:has(> head > meta[name="color-scheme"][content="dark"]) .bg-emerald-50\/70,
+:root:has(> head > meta[name="color-scheme"][content="dark"]) .bg-emerald-100 {
+  background-color: rgba(16, 185, 129, 0.17);
+}
+
+:root:has(> head > meta[name="color-scheme"][content="dark"]) .border-emerald-200,
+:root:has(> head > meta[name="color-scheme"][content="dark"]) .border-emerald-300 {
+  border-color: rgba(52, 211, 153, 0.35);
+}
+
+:root:has(> head > meta[name="color-scheme"][content="dark"]) .text-emerald-950,
+:root:has(> head > meta[name="color-scheme"][content="dark"]) .text-emerald-900,
+:root:has(> head > meta[name="color-scheme"][content="dark"]) .text-emerald-800,
+:root:has(> head > meta[name="color-scheme"][content="dark"]) .text-emerald-700 {
+  color: #6ee7b7;
+}
+
+:root:has(> head > meta[name="color-scheme"][content="dark"]) .bg-amber-50,
+:root:has(> head > meta[name="color-scheme"][content="dark"]) .bg-amber-50\/75,
+:root:has(> head > meta[name="color-scheme"][content="dark"]) .bg-amber-50\/70,
+:root:has(> head > meta[name="color-scheme"][content="dark"]) .bg-amber-50\/50,
+:root:has(> head > meta[name="color-scheme"][content="dark"]) .bg-amber-100,
+:root:has(> head > meta[name="color-scheme"][content="dark"]) .bg-amber-200\/80 {
+  background-color: rgba(245, 158, 11, 0.18);
+}
+
+:root:has(> head > meta[name="color-scheme"][content="dark"]) .border-amber-200,
+:root:has(> head > meta[name="color-scheme"][content="dark"]) .border-amber-300 {
+  border-color: rgba(251, 191, 36, 0.35);
+}
+
+:root:has(> head > meta[name="color-scheme"][content="dark"]) .text-amber-950,
+:root:has(> head > meta[name="color-scheme"][content="dark"]) .text-amber-900,
+:root:has(> head > meta[name="color-scheme"][content="dark"]) .text-amber-800,
+:root:has(> head > meta[name="color-scheme"][content="dark"]) .text-amber-700 {
+  color: #fcd34d;
+}
+
+:root:has(> head > meta[name="color-scheme"][content="dark"]) .bg-rose-50,
+:root:has(> head > meta[name="color-scheme"][content="dark"]) .bg-rose-50\/70,
+:root:has(> head > meta[name="color-scheme"][content="dark"]) .bg-rose-100 {
+  background-color: rgba(244, 63, 94, 0.18);
+}
+
+:root:has(> head > meta[name="color-scheme"][content="dark"]) .border-rose-200 {
+  border-color: rgba(251, 113, 133, 0.35);
+}
+
+:root:has(> head > meta[name="color-scheme"][content="dark"]) .text-rose-950,
+:root:has(> head > meta[name="color-scheme"][content="dark"]) .text-rose-900,
+:root:has(> head > meta[name="color-scheme"][content="dark"]) .text-rose-800,
+:root:has(> head > meta[name="color-scheme"][content="dark"]) .text-rose-700 {
+  color: #fda4af;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not(:has(> head > meta[name="color-scheme"][content="light"])) .bg-white,
+  :root:not(:has(> head > meta[name="color-scheme"][content="light"])) .bg-white\/95,
+  :root:not(:has(> head > meta[name="color-scheme"][content="light"])) .bg-white\/85,
+  :root:not(:has(> head > meta[name="color-scheme"][content="light"])) .bg-white\/80 {
+    background-color: var(--bg-surface);
+  }
+  :root:not(:has(> head > meta[name="color-scheme"][content="light"])) .bg-slate-50,
+  :root:not(:has(> head > meta[name="color-scheme"][content="light"])) .bg-slate-50\/80,
+  :root:not(:has(> head > meta[name="color-scheme"][content="light"])) .bg-slate-50\/70,
+  :root:not(:has(> head > meta[name="color-scheme"][content="light"])) .bg-slate-50\/50 {
+    background-color: var(--bg-subtle);
+  }
+  :root:not(:has(> head > meta[name="color-scheme"][content="light"])) .bg-slate-100 {
+    background-color: #252b39;
+  }
+  :root:not(:has(> head > meta[name="color-scheme"][content="light"])) .bg-slate-900 {
+    background-color: #242a38;
+  }
+  :root:not(:has(> head > meta[name="color-scheme"][content="light"])) .border-slate-100,
+  :root:not(:has(> head > meta[name="color-scheme"][content="light"])) .border-slate-200,
+  :root:not(:has(> head > meta[name="color-scheme"][content="light"])) .border-slate-200\/80,
+  :root:not(:has(> head > meta[name="color-scheme"][content="light"])) .border-slate-300 {
+    border-color: var(--border-subtle);
+  }
+  :root:not(:has(> head > meta[name="color-scheme"][content="light"])) .text-slate-900 {
+    color: var(--ink-primary);
+  }
+  :root:not(:has(> head > meta[name="color-scheme"][content="light"])) .text-slate-800 {
+    color: #e5e7eb;
+  }
+  :root:not(:has(> head > meta[name="color-scheme"][content="light"])) .text-slate-700 {
+    color: #cbd5e1;
+  }
+  :root:not(:has(> head > meta[name="color-scheme"][content="light"])) .text-slate-600,
+  :root:not(:has(> head > meta[name="color-scheme"][content="light"])) .text-slate-500 {
+    color: var(--ink-secondary);
+  }
+  :root:not(:has(> head > meta[name="color-scheme"][content="light"])) .text-slate-400 {
+    color: var(--ink-muted);
+  }
+  :root:not(:has(> head > meta[name="color-scheme"][content="light"])) .bg-red-50,
+  :root:not(:has(> head > meta[name="color-scheme"][content="light"])) .bg-red-50\/60,
+  :root:not(:has(> head > meta[name="color-scheme"][content="light"])) .bg-red-50\/40,
+  :root:not(:has(> head > meta[name="color-scheme"][content="light"])) .bg-red-100 {
+    background-color: rgba(200, 30, 58, 0.18);
+  }
+  :root:not(:has(> head > meta[name="color-scheme"][content="light"])) .border-red-200,
+  :root:not(:has(> head > meta[name="color-scheme"][content="light"])) .border-red-300 {
+    border-color: rgba(244, 63, 94, 0.35);
+  }
+  :root:not(:has(> head > meta[name="color-scheme"][content="light"])) .text-red-950,
+  :root:not(:has(> head > meta[name="color-scheme"][content="light"])) .text-red-900,
+  :root:not(:has(> head > meta[name="color-scheme"][content="light"])) .text-red-800,
+  :root:not(:has(> head > meta[name="color-scheme"][content="light"])) .text-red-700 {
+    color: #fda4af;
+  }
+  :root:not(:has(> head > meta[name="color-scheme"][content="light"])) .bg-indigo-50,
+  :root:not(:has(> head > meta[name="color-scheme"][content="light"])) .bg-indigo-50\/80,
+  :root:not(:has(> head > meta[name="color-scheme"][content="light"])) .bg-indigo-50\/70,
+  :root:not(:has(> head > meta[name="color-scheme"][content="light"])) .bg-indigo-50\/60,
+  :root:not(:has(> head > meta[name="color-scheme"][content="light"])) .bg-indigo-50\/50,
+  :root:not(:has(> head > meta[name="color-scheme"][content="light"])) .bg-indigo-50\/40,
+  :root:not(:has(> head > meta[name="color-scheme"][content="light"])) .bg-indigo-100 {
+    background-color: rgba(99, 102, 241, 0.18);
+  }
+  :root:not(:has(> head > meta[name="color-scheme"][content="light"])) .border-indigo-200,
+  :root:not(:has(> head > meta[name="color-scheme"][content="light"])) .border-indigo-300 {
+    border-color: rgba(129, 140, 248, 0.35);
+  }
+  :root:not(:has(> head > meta[name="color-scheme"][content="light"])) .text-indigo-950,
+  :root:not(:has(> head > meta[name="color-scheme"][content="light"])) .text-indigo-900,
+  :root:not(:has(> head > meta[name="color-scheme"][content="light"])) .text-indigo-800,
+  :root:not(:has(> head > meta[name="color-scheme"][content="light"])) .text-indigo-700 {
+    color: #c7d2fe;
+  }
+  :root:not(:has(> head > meta[name="color-scheme"][content="light"])) .bg-emerald-50,
+  :root:not(:has(> head > meta[name="color-scheme"][content="light"])) .bg-emerald-50\/70,
+  :root:not(:has(> head > meta[name="color-scheme"][content="light"])) .bg-emerald-100 {
+    background-color: rgba(16, 185, 129, 0.17);
+  }
+  :root:not(:has(> head > meta[name="color-scheme"][content="light"])) .border-emerald-200,
+  :root:not(:has(> head > meta[name="color-scheme"][content="light"])) .border-emerald-300 {
+    border-color: rgba(52, 211, 153, 0.35);
+  }
+  :root:not(:has(> head > meta[name="color-scheme"][content="light"])) .text-emerald-950,
+  :root:not(:has(> head > meta[name="color-scheme"][content="light"])) .text-emerald-900,
+  :root:not(:has(> head > meta[name="color-scheme"][content="light"])) .text-emerald-800,
+  :root:not(:has(> head > meta[name="color-scheme"][content="light"])) .text-emerald-700 {
+    color: #6ee7b7;
+  }
+  :root:not(:has(> head > meta[name="color-scheme"][content="light"])) .bg-amber-50,
+  :root:not(:has(> head > meta[name="color-scheme"][content="light"])) .bg-amber-50\/75,
+  :root:not(:has(> head > meta[name="color-scheme"][content="light"])) .bg-amber-50\/70,
+  :root:not(:has(> head > meta[name="color-scheme"][content="light"])) .bg-amber-50\/50,
+  :root:not(:has(> head > meta[name="color-scheme"][content="light"])) .bg-amber-100,
+  :root:not(:has(> head > meta[name="color-scheme"][content="light"])) .bg-amber-200\/80 {
+    background-color: rgba(245, 158, 11, 0.18);
+  }
+  :root:not(:has(> head > meta[name="color-scheme"][content="light"])) .border-amber-200,
+  :root:not(:has(> head > meta[name="color-scheme"][content="light"])) .border-amber-300 {
+    border-color: rgba(251, 191, 36, 0.35);
+  }
+  :root:not(:has(> head > meta[name="color-scheme"][content="light"])) .text-amber-950,
+  :root:not(:has(> head > meta[name="color-scheme"][content="light"])) .text-amber-900,
+  :root:not(:has(> head > meta[name="color-scheme"][content="light"])) .text-amber-800,
+  :root:not(:has(> head > meta[name="color-scheme"][content="light"])) .text-amber-700 {
+    color: #fcd34d;
+  }
+  :root:not(:has(> head > meta[name="color-scheme"][content="light"])) .bg-rose-50,
+  :root:not(:has(> head > meta[name="color-scheme"][content="light"])) .bg-rose-50\/70,
+  :root:not(:has(> head > meta[name="color-scheme"][content="light"])) .bg-rose-100 {
+    background-color: rgba(244, 63, 94, 0.18);
+  }
+  :root:not(:has(> head > meta[name="color-scheme"][content="light"])) .border-rose-200 {
+    border-color: rgba(251, 113, 133, 0.35);
+  }
+  :root:not(:has(> head > meta[name="color-scheme"][content="light"])) .text-rose-950,
+  :root:not(:has(> head > meta[name="color-scheme"][content="light"])) .text-rose-900,
+  :root:not(:has(> head > meta[name="color-scheme"][content="light"])) .text-rose-800,
+  :root:not(:has(> head > meta[name="color-scheme"][content="light"])) .text-rose-700 {
+    color: #fda4af;
+  }
+}
+
+/* Native <dialog> top-layer entry & backdrop transitions (animate-to-from-top-layer) */
+dialog {
+  opacity: 0;
+  transition-property: opacity, transform, display, overlay;
+  transition-duration: 0.24s;
+  transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+  transition-behavior: allow-discrete;
+
+  @media (prefers-reduced-motion: no-preference) {
+    transform: translateY(14px) scale(0.98);
+  }
+}
+
+dialog[open] {
+  opacity: 1;
+
+  @starting-style {
+    opacity: 0;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    transform: translateY(0) scale(1);
+
+    @starting-style {
+      transform: translateY(14px) scale(0.98);
+    }
+  }
 }
 
 dialog:modal {
@@ -15,8 +437,86 @@ dialog:modal {
 }
 
 dialog::backdrop {
-  background-color: rgba(15, 23, 42, 0.55);
+  background-color: rgba(15, 23, 42, 0);
   backdrop-filter: blur(2px);
   overflow: hidden;
   overscroll-behavior: contain;
+  transition-property: background-color, display, overlay;
+  transition-duration: 0.24s;
+  transition-timing-function: ease-out;
+  transition-behavior: allow-discrete;
+}
+
+dialog[open]::backdrop {
+  background-color: rgba(15, 23, 42, 0.58);
+
+  @starting-style {
+    background-color: rgba(15, 23, 42, 0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  dialog,
+  dialog::backdrop {
+    transition-duration: 0.1s;
+  }
+}
+
+/* Micro-animations for exercise feedback & cards */
+@keyframes fade-up-enter {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes gentle-shake {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+  20% {
+    transform: translateX(-4px);
+  }
+  40% {
+    transform: translateX(4px);
+  }
+  60% {
+    transform: translateX(-3px);
+  }
+  80% {
+    transform: translateX(3px);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .animate-fade-up {
+    animation: fade-up-enter 0.22s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  .animate-shake {
+    animation: gentle-shake 0.32s ease-in-out both;
+  }
+}
+
+button,
+[role='button'] {
+  touch-action: manipulation;
+}
+
+.pb-safe {
+  padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
 }

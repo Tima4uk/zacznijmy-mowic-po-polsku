@@ -30,9 +30,9 @@ export function ExamB1Tab() {
   return (
     <div className="space-y-8">
       {/* Intro Banner */}
-      <section className="rounded-2xl border border-indigo-200 bg-indigo-50/60 p-5 space-y-2">
-        <div className="flex items-center gap-2 text-indigo-950">
-          <GraduationCap className="h-5 w-5 text-indigo-600" aria-hidden="true" />
+      <section className="editorial-hero rounded-2xl border p-5 space-y-2">
+        <div className="flex items-center gap-2 text-slate-900">
+          <GraduationCap className="h-5 w-5 text-[#C81E3A]" aria-hidden="true" />
           <h2 className="text-base sm:text-lg font-extrabold">
             Экзаменационный тренажёр B1 (Rezydent UE): Речь и Письмо
           </h2>
@@ -65,7 +65,7 @@ export function ExamB1Tab() {
             return (
               <article
                 key={task.id}
-                className="rounded-2xl border border-slate-200 bg-white p-5 shadow-2xs flex flex-col justify-between gap-4 hover:border-slate-300 transition-colors"
+                className="editorial-card rounded-2xl border p-5 flex flex-col justify-between gap-4 hover:border-slate-300 transition-colors"
               >
                 <div className="space-y-2">
                   <div className="flex flex-wrap items-center gap-1.5">
@@ -100,7 +100,7 @@ export function ExamB1Tab() {
                     onClick={() =>
                       setView({ mode: 'speaking_exam', taskId: task.id })
                     }
-                    className="rounded-xl bg-slate-900 px-3.5 py-2 text-xs font-bold text-white hover:bg-slate-800"
+                    className="rounded-xl bg-[#C81E3A] border-b-2 border-[#9B152B] px-3.5 py-2 text-xs font-bold text-white hover:bg-[#A6162E] active:translate-y-px transition-all"
                   >
                     {done ? 'Тренировать ещё →' : 'Начать речь →'}
                   </button>
@@ -132,7 +132,7 @@ export function ExamB1Tab() {
             return (
               <article
                 key={task.id}
-                className="rounded-2xl border border-slate-200 bg-white p-5 shadow-2xs flex flex-col justify-between gap-4 hover:border-slate-300 transition-colors"
+                className="editorial-card rounded-2xl border p-5 flex flex-col justify-between gap-4 hover:border-slate-300 transition-colors"
               >
                 <div className="space-y-2">
                   <div className="flex flex-wrap items-center gap-1.5">

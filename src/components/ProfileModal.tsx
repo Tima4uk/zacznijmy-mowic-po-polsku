@@ -22,6 +22,7 @@ import {
   importAppBackup,
   parseAndValidateBackup,
 } from '@/lib/backup';
+import { ThemeToggle } from '@/components/ThemeToggle';
 
 function formatRuProfiles(count: number): string {
   const mod100 = Math.abs(count) % 100;
@@ -210,9 +211,9 @@ export function ProfileModal() {
         setProfileModalOpen(false);
       }}
       aria-labelledby="profile-modal-title"
-      className="m-auto w-[calc(100%-2rem)] max-w-lg rounded-3xl bg-transparent p-0 backdrop:bg-slate-900/60 backdrop:backdrop-blur-sm"
+      className="mt-auto mb-0 w-full max-w-none rounded-t-3xl rounded-b-none max-h-[90dvh] sm:m-auto sm:w-[calc(100%-2rem)] sm:max-w-lg sm:rounded-3xl bg-transparent p-0 backdrop:bg-slate-900/60 backdrop:backdrop-blur-sm"
     >
-      <div className="bg-white rounded-3xl shadow-2xl w-full overflow-hidden border border-slate-100 flex flex-col max-h-[90vh]">
+      <div className="bg-white rounded-t-3xl sm:rounded-3xl shadow-2xl w-full overflow-hidden border border-slate-100 flex flex-col max-h-[90dvh]">
         {/* Шапка модального окна */}
         <div className="p-6 bg-gradient-to-r from-slate-900 to-indigo-950 text-white flex items-center justify-between">
           <div className="flex items-center gap-3">
@@ -236,7 +237,7 @@ export function ProfileModal() {
         </div>
 
         {/* Контент модального окна */}
-        <div className="p-6 overflow-y-auto space-y-6">
+        <div className="p-4 sm:p-6 overflow-y-auto space-y-6 pb-safe">
           {!isCreating ? (
             <>
               {/* Список профилей */}
@@ -370,6 +371,19 @@ export function ProfileModal() {
                 <span>Добавить нового ученика</span>
               </button>
 
+              {/* Настройка цветовой темы */}
+              <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4 space-y-2.5">
+                <div>
+                  <h3 className="text-xs font-bold uppercase tracking-wider text-slate-700">
+                    Оформление темы
+                  </h3>
+                  <p className="text-[11px] text-slate-500 mt-0.5">
+                    По умолчанию подстраивается под систему, но можно закрепить светлую или тёмную тему.
+                  </p>
+                </div>
+                <ThemeToggle variant="segmented" />
+              </div>
+
               {/* Резервная копия прогресса (JSON Export / Import) */}
               <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4 space-y-3">
                 <div>
@@ -485,7 +499,7 @@ export function ProfileModal() {
                   maxLength={30}
                   autoFocus
                   required
-                  className="w-full px-4 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 text-sm font-medium"
+                  className="w-full px-4 py-2.5 rounded-xl border border-slate-200 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 text-base sm:text-sm font-medium"
                 />
               </div>
 

@@ -15,6 +15,7 @@ import {
   Shuffle,
   Clock,
   Mic,
+  ChevronDown,
 } from 'lucide-react';
 import { ALL_MODULES, getModuleById } from '@/content/modules';
 import { THEMATIC_VOCAB_PACKS, getAllPackWords } from '@/content/vocab-packs';
@@ -209,6 +210,15 @@ export function SrsTrainer() {
     }
   }, [checkResult]);
 
+  // Автофокус поля ввода только на десктопах с мышью/тачпадом (на мобильных не поднимаем экранную клавиатуру поверх карточки)
+  useEffect(() => {
+    if (typeof window === 'undefined' || checkResult || sessionDone) return;
+    const isPointerFine = window.matchMedia?.('(pointer: fine)').matches;
+    if (isPointerFine && (drillMode === 'dictation' || drillMode === 'spelling' || stage === 'production')) {
+      writtenInputRef.current?.focus();
+    }
+  }, [drillMode, stage, cardIndex, checkResult, sessionDone]);
+
   const resetCardState = () => {
     setIsFlipped(false);
     setUserInput('');
@@ -345,33 +355,101 @@ export function SrsTrainer() {
           На главный экран
         </button>
 
-        <span className="text-xs font-bold text-slate-500">
+        <span className="text-xs font-bold text-slate-500 tabular-nums">
           {sessionQueue.length > 0
             ? `Слово ${Math.min(cardIndex + 1, sessionQueue.length)} из ${sessionQueue.length}`
             : '0 слов к повторению'}
         </span>
       </div>
 
-      {/* Панель выбора режима и колоды слов */}
-      <section className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5 shadow-2xs space-y-4">
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-          <div>
-            <h1 className="text-base sm:text-lg font-extrabold text-slate-900">
-              Тренажёр словарного запаса: На слух и Прописывание
-            </h1>
-            <p className="text-xs text-slate-500">
-              Сначала подаются просроченные карточки SRS, затем новые. Переключайте режим для аудиодиктанта, правописания и падежей.
-            </p>
-          </div>
+      {sessionQueue.length > 0 && !sessionDone && (
+        <div
+          className="h-1.5 w-full overflow-hidden rounded-full bg-slate-200"
+          aria-hidden="true"
+        >
+          <div
+            className="h-full rounded-full bg-[#C81E3A] transition-[width] duration-300 ease-out"
+            style={{
+              width: `${Math.round(
+                ((cardIndex + 1) / Math.max(1, sessionQueue.length)) * 100
+              )}%`,
+            }}
+          />
+        </div>
+      )}
 
-          {/* Выбор колоды, размера порции и перемешивание */}
-          <div className="flex flex-wrap items-center gap-2">
-            <Layers className="h-4 w-4 text-slate-400 shrink-0" aria-hidden="true" />
+      {/* Компактная панель выбора режима и сворачиваемых настроек колоды */}
+      <section className="rounded-2xl border border-slate-200 bg-white p-3.5 sm:p-5 shadow-2xs space-y-3">
+        {/* 3 вкладки режимов тренировки в компактной 3-колоночной строке */}
+        <div className="grid grid-cols-3 gap-1.5 sm:gap-2">
+          <button
+            type="button"
+            onClick={() => handleSelectMode('dictation')}
+            className={`flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-2 rounded-xl border px-2 sm:px-3.5 py-2 sm:py-2.5 text-[11px] sm:text-sm font-bold transition-all ${
+              drillMode === 'dictation'
+                ? 'border-red-600 bg-red-600 text-white shadow-2xs'
+                : 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'
+            }`}
+          >
+            <Headphones className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <span>
+              На слух <span className="hidden sm:inline">(Диктант)</span>
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => handleSelectMode('spelling')}
+            className={`flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-2 rounded-xl border px-2 sm:px-3.5 py-2 sm:py-2.5 text-[11px] sm:text-sm font-bold transition-all ${
+              drillMode === 'spelling'
+                ? 'border-red-600 bg-red-600 text-white shadow-2xs'
+                : 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'
+            }`}
+          >
+            <PenTool className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <span>
+              Прописать <span className="hidden sm:inline">(RU → PL)</span>
+            </span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => handleSelectMode('context')}
+            className={`flex flex-col sm:flex-row items-center justify-center gap-1 sm:gap-2 rounded-xl border px-2 sm:px-3.5 py-2 sm:py-2.5 text-[11px] sm:text-sm font-bold transition-all ${
+              drillMode === 'context'
+                ? 'border-red-600 bg-red-600 text-white shadow-2xs'
+                : 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'
+            }`}
+          >
+            <Brain className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <span>
+              Контекст <span className="hidden sm:inline">(SRS)</span>
+            </span>
+          </button>
+        </div>
+
+        <details className="group rounded-xl border border-slate-200 bg-slate-50/80">
+          <summary className="flex cursor-pointer select-none items-center justify-between gap-2 px-3 py-2 text-xs font-bold text-slate-700 hover:text-slate-900 list-none">
+            <span className="inline-flex items-center gap-1.5 truncate">
+              <Layers className="h-3.5 w-3.5 text-red-600 shrink-0" aria-hidden="true" />
+              <span>Настройки колоды</span>
+              <span className="text-slate-500 font-medium">
+                • {batchLimit > 0 ? `${batchLimit} сл.` : 'все'}
+                {strictDiacritics ? ' • строгая диакритика' : ''}
+              </span>
+            </span>
+            <ChevronDown
+              className="h-4 w-4 text-slate-500 shrink-0 transition-transform group-open:rotate-180"
+              aria-hidden="true"
+            />
+          </summary>
+
+          <div className="flex flex-wrap items-center gap-2 border-t border-slate-200 p-3">
             <select
               value={sourceDeck}
               onChange={(e) => handleSelectDeck(e.target.value)}
               aria-label="Выбор набора слов"
-              className="rounded-xl border border-slate-300 bg-slate-50 px-3 py-2 text-xs font-bold text-slate-800 focus:border-red-600 focus:outline-none max-w-[260px] sm:max-w-xs"
+              className="w-full sm:w-auto rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-bold text-slate-800 focus:border-red-600 focus:outline-none sm:max-w-xs"
             >
               <option value="due_srs">
                 ⏰ К повторению по SRS сейчас ({dueCount})
@@ -407,7 +485,7 @@ export function SrsTrainer() {
                 resetCardState();
               }}
               aria-label="Размер сессии"
-              className="rounded-xl border border-slate-300 bg-slate-50 px-2.5 py-2 text-xs font-bold text-slate-700 focus:border-red-600 focus:outline-none"
+              className="rounded-xl border border-slate-300 bg-white px-2.5 py-2 text-xs font-bold text-slate-700 focus:border-red-600 focus:outline-none"
             >
               <option value={10}>По 10 слов</option>
               <option value={20}>По 20 слов</option>
@@ -431,7 +509,7 @@ export function SrsTrainer() {
               Перемешать
             </button>
 
-            <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-slate-200 bg-slate-50 px-2.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100">
+            <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-2.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100">
               <input
                 type="checkbox"
                 checked={strictDiacritics}
@@ -444,49 +522,7 @@ export function SrsTrainer() {
               <span>Строгая диакритика B1/B2</span>
             </label>
           </div>
-        </div>
-
-        {/* 3 вкладки режимов тренировки */}
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2 pt-1">
-          <button
-            type="button"
-            onClick={() => handleSelectMode('dictation')}
-            className={`flex items-center justify-center gap-2 rounded-xl border px-3.5 py-2.5 text-xs sm:text-sm font-bold transition-all ${
-              drillMode === 'dictation'
-                ? 'border-red-600 bg-red-600 text-white shadow-2xs'
-                : 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'
-            }`}
-          >
-            <Headphones className="h-4 w-4" aria-hidden="true" />
-            <span>1. На слух (Аудиодиктант)</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => handleSelectMode('spelling')}
-            className={`flex items-center justify-center gap-2 rounded-xl border px-3.5 py-2.5 text-xs sm:text-sm font-bold transition-all ${
-              drillMode === 'spelling'
-                ? 'border-red-600 bg-red-600 text-white shadow-2xs'
-                : 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'
-            }`}
-          >
-            <PenTool className="h-4 w-4" aria-hidden="true" />
-            <span>2. Прописать (RU → PL)</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={() => handleSelectMode('context')}
-            className={`flex items-center justify-center gap-2 rounded-xl border px-3.5 py-2.5 text-xs sm:text-sm font-bold transition-all ${
-              drillMode === 'context'
-                ? 'border-red-600 bg-red-600 text-white shadow-2xs'
-                : 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'
-            }`}
-          >
-            <Brain className="h-4 w-4" aria-hidden="true" />
-            <span>3. В контексте (Морфология SRS)</span>
-          </button>
-        </div>
+        </details>
       </section>
 
       {!sessionDone && sourceDeck === 'due_srs' && vocabList.length === 0 && (
@@ -590,13 +626,17 @@ export function SrsTrainer() {
                 <input
                   ref={writtenInputRef}
                   type="text"
+                  lang="pl"
+                  autoComplete="off"
+                  autoCorrect="off"
+                  autoCapitalize="none"
+                  spellCheck={false}
                   value={userInput}
                   onChange={(e) => {
                     setUserInput(e.target.value);
                     setCheckResult(null);
                   }}
                   placeholder="Введите услышанное слово..."
-                  autoFocus
                   className="w-full rounded-xl border-2 border-slate-300 bg-white px-4 py-3 text-base sm:text-lg font-bold text-slate-900 focus:border-red-600 focus:outline-none"
                 />
 
@@ -605,10 +645,10 @@ export function SrsTrainer() {
 
               {checkResult && (
                 <div
-                  className={`rounded-xl border p-4 space-y-2.5 text-sm ${
+                  className={`animate-fade-up rounded-xl border p-4 space-y-2.5 text-sm ${
                     checkResult.isCorrect
                       ? 'border-emerald-300 bg-emerald-50 text-emerald-950'
-                      : 'border-red-300 bg-red-50 text-red-950'
+                      : 'animate-shake border-red-300 bg-red-50 text-red-950'
                   }`}
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
@@ -651,7 +691,7 @@ export function SrsTrainer() {
                 {!checkResult ? (
                   <button
                     type="submit"
-                    className="rounded-xl bg-slate-900 px-5 py-2.5 text-sm font-bold text-white hover:bg-slate-800"
+                    className="w-full sm:w-auto rounded-xl bg-slate-900 px-5 py-3 sm:py-2.5 text-sm font-bold text-white hover:bg-slate-800"
                   >
                     Проверить диктант
                   </button>
@@ -660,7 +700,7 @@ export function SrsTrainer() {
                     ref={nextBtnRef}
                     type="button"
                     onClick={() => handleNextCard('again')}
-                    className="rounded-xl bg-amber-600 px-5 py-2.5 text-sm font-bold text-white hover:bg-amber-700"
+                    className="w-full sm:w-auto rounded-xl bg-amber-600 px-5 py-3 sm:py-2.5 text-sm font-bold text-white hover:bg-amber-700"
                   >
                     Повторить позже в сессии →
                   </button>
@@ -669,16 +709,16 @@ export function SrsTrainer() {
                     ref={nextBtnRef}
                     type="button"
                     onClick={() => handleNextCard('good')}
-                    className="rounded-xl bg-emerald-600 px-5 py-2.5 text-sm font-bold text-white hover:bg-emerald-700"
+                    className="w-full sm:w-auto rounded-xl bg-emerald-600 px-5 py-3 sm:py-2.5 text-sm font-bold text-white hover:bg-emerald-700"
                   >
                     Закреплено →
                   </button>
                 ) : (
-                  <>
+                  <div className="grid grid-cols-3 gap-2 w-full sm:flex sm:w-auto sm:justify-end">
                     <button
                       type="button"
                       onClick={() => handleNextCard('hard')}
-                      className="rounded-xl border border-amber-300 bg-amber-50 px-4 py-2.5 text-xs sm:text-sm font-bold text-amber-900 hover:bg-amber-100"
+                      className="rounded-xl border border-amber-300 bg-amber-50 px-3 sm:px-4 py-3 sm:py-2.5 text-xs sm:text-sm font-bold text-amber-900 hover:bg-amber-100"
                     >
                       Трудно
                     </button>
@@ -686,18 +726,18 @@ export function SrsTrainer() {
                       ref={nextBtnRef}
                       type="button"
                       onClick={() => handleNextCard('good')}
-                      className="rounded-xl bg-emerald-600 px-5 py-2.5 text-xs sm:text-sm font-bold text-white hover:bg-emerald-700"
+                      className="rounded-xl bg-emerald-600 px-3 sm:px-5 py-3 sm:py-2.5 text-xs sm:text-sm font-bold text-white hover:bg-emerald-700"
                     >
                       Хорошо →
                     </button>
                     <button
                       type="button"
                       onClick={() => handleNextCard('easy')}
-                      className="rounded-xl border border-emerald-300 bg-emerald-50 px-4 py-2.5 text-xs sm:text-sm font-bold text-emerald-800 hover:bg-emerald-100"
+                      className="rounded-xl border border-emerald-300 bg-emerald-50 px-3 sm:px-4 py-3 sm:py-2.5 text-xs sm:text-sm font-bold text-emerald-800 hover:bg-emerald-100"
                     >
                       Легко
                     </button>
-                  </>
+                  </div>
                 )}
               </div>
             </form>
@@ -754,13 +794,17 @@ export function SrsTrainer() {
                 <input
                   ref={writtenInputRef}
                   type="text"
+                  lang="pl"
+                  autoComplete="off"
+                  autoCorrect="off"
+                  autoCapitalize="none"
+                  spellCheck={false}
                   value={userInput}
                   onChange={(e) => {
                     setUserInput(e.target.value);
                     setCheckResult(null);
                   }}
                   placeholder="Введите слово по-польски..."
-                  autoFocus
                   className="w-full rounded-xl border-2 border-slate-300 bg-white px-4 py-3 text-base sm:text-lg font-bold text-slate-900 focus:border-red-600 focus:outline-none"
                 />
 
@@ -769,10 +813,10 @@ export function SrsTrainer() {
 
               {checkResult && (
                 <div
-                  className={`rounded-xl border p-4 space-y-2.5 text-sm ${
+                  className={`animate-fade-up rounded-xl border p-4 space-y-2.5 text-sm ${
                     checkResult.isCorrect
                       ? 'border-emerald-300 bg-emerald-50 text-emerald-950'
-                      : 'border-red-300 bg-red-50 text-red-950'
+                      : 'animate-shake border-red-300 bg-red-50 text-red-950'
                   }`}
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
@@ -831,7 +875,7 @@ export function SrsTrainer() {
                 {!checkResult ? (
                   <button
                     type="submit"
-                    className="rounded-xl bg-slate-900 px-5 py-2.5 text-sm font-bold text-white hover:bg-slate-800"
+                    className="w-full sm:w-auto rounded-xl bg-slate-900 px-5 py-3 sm:py-2.5 text-sm font-bold text-white hover:bg-slate-800"
                   >
                     Проверить правописание
                   </button>
@@ -840,7 +884,7 @@ export function SrsTrainer() {
                     ref={nextBtnRef}
                     type="button"
                     onClick={() => handleNextCard('again')}
-                    className="rounded-xl bg-amber-600 px-5 py-2.5 text-sm font-bold text-white hover:bg-amber-700"
+                    className="w-full sm:w-auto rounded-xl bg-amber-600 px-5 py-3 sm:py-2.5 text-sm font-bold text-white hover:bg-amber-700"
                   >
                     Повторить позже в сессии →
                   </button>
@@ -849,16 +893,16 @@ export function SrsTrainer() {
                     ref={nextBtnRef}
                     type="button"
                     onClick={() => handleNextCard('good')}
-                    className="rounded-xl bg-emerald-600 px-5 py-2.5 text-sm font-bold text-white hover:bg-emerald-700"
+                    className="w-full sm:w-auto rounded-xl bg-emerald-600 px-5 py-3 sm:py-2.5 text-sm font-bold text-white hover:bg-emerald-700"
                   >
                     Закреплено →
                   </button>
                 ) : (
-                  <>
+                  <div className="grid grid-cols-3 gap-2 w-full sm:flex sm:w-auto sm:justify-end">
                     <button
                       type="button"
                       onClick={() => handleNextCard('hard')}
-                      className="rounded-xl border border-amber-300 bg-amber-50 px-4 py-2.5 text-xs sm:text-sm font-bold text-amber-900 hover:bg-amber-100"
+                      className="rounded-xl border border-amber-300 bg-amber-50 px-3 sm:px-4 py-3 sm:py-2.5 text-xs sm:text-sm font-bold text-amber-900 hover:bg-amber-100"
                     >
                       Трудно
                     </button>
@@ -866,18 +910,18 @@ export function SrsTrainer() {
                       ref={nextBtnRef}
                       type="button"
                       onClick={() => handleNextCard('good')}
-                      className="rounded-xl bg-emerald-600 px-5 py-2.5 text-xs sm:text-sm font-bold text-white hover:bg-emerald-700"
+                      className="rounded-xl bg-emerald-600 px-3 sm:px-5 py-3 sm:py-2.5 text-xs sm:text-sm font-bold text-white hover:bg-emerald-700"
                     >
                       Хорошо →
                     </button>
                     <button
                       type="button"
                       onClick={() => handleNextCard('easy')}
-                      className="rounded-xl border border-emerald-300 bg-emerald-50 px-4 py-2.5 text-xs sm:text-sm font-bold text-emerald-800 hover:bg-emerald-100"
+                      className="rounded-xl border border-emerald-300 bg-emerald-50 px-3 sm:px-4 py-3 sm:py-2.5 text-xs sm:text-sm font-bold text-emerald-800 hover:bg-emerald-100"
                     >
                       Легко
                     </button>
-                  </>
+                  </div>
                 )}
               </div>
             </form>
@@ -1035,6 +1079,11 @@ export function SrsTrainer() {
                             <input
                               ref={writtenInputRef}
                               type="text"
+                              lang="pl"
+                              autoComplete="off"
+                              autoCorrect="off"
+                              autoCapitalize="none"
+                              spellCheck={false}
                               value={userInput}
                               onChange={(e) => {
                                 setUserInput(e.target.value);
@@ -1042,7 +1091,7 @@ export function SrsTrainer() {
                               }}
                               placeholder={currentVocab.srsBaseHint}
                               aria-label={currentVocab.srsBaseHint}
-                              className="mx-1.5 w-44 rounded-lg border-2 border-slate-300 bg-white px-2.5 py-1 text-base font-bold text-red-700 focus:border-red-600 focus:outline-none"
+                              className="mx-1.5 w-36 sm:w-44 max-w-full rounded-lg border-2 border-slate-300 bg-white px-2.5 py-1 text-base font-bold text-red-700 focus:border-red-600 focus:outline-none"
                             />
                           )}
                         </React.Fragment>
@@ -1102,7 +1151,7 @@ export function SrsTrainer() {
                     <div className="flex justify-end">
                       <button
                         type="submit"
-                        className="rounded-xl bg-slate-900 px-5 py-2.5 text-sm font-bold text-white hover:bg-slate-800"
+                        className="w-full sm:w-auto rounded-xl bg-slate-900 px-5 py-3 sm:py-2.5 text-sm font-bold text-white hover:bg-slate-800"
                       >
                         Проверить форму
                       </button>
@@ -1114,7 +1163,7 @@ export function SrsTrainer() {
                           ref={nextBtnRef}
                           type="button"
                           onClick={() => handleNextCard('again')}
-                          className="rounded-xl bg-amber-600 px-5 py-2.5 text-sm font-bold text-white hover:bg-amber-700"
+                          className="w-full sm:w-auto rounded-xl bg-amber-600 px-5 py-3 sm:py-2.5 text-sm font-bold text-white hover:bg-amber-700"
                         >
                           Повторить позже в сессии →
                         </button>
@@ -1123,16 +1172,16 @@ export function SrsTrainer() {
                           ref={nextBtnRef}
                           type="button"
                           onClick={() => handleNextCard('good')}
-                          className="rounded-xl bg-emerald-600 px-5 py-2.5 text-sm font-bold text-white hover:bg-emerald-700"
+                          className="w-full sm:w-auto rounded-xl bg-emerald-600 px-5 py-3 sm:py-2.5 text-sm font-bold text-white hover:bg-emerald-700"
                         >
                           Закреплено →
                         </button>
                       ) : (
-                        <>
+                        <div className="grid grid-cols-3 gap-2 w-full sm:flex sm:w-auto sm:justify-end">
                           <button
                             type="button"
                             onClick={() => handleNextCard('hard')}
-                            className="rounded-xl border border-amber-300 bg-amber-50 px-4 py-2.5 text-xs sm:text-sm font-bold text-amber-900 hover:bg-amber-100"
+                            className="rounded-xl border border-amber-300 bg-amber-50 px-3 sm:px-4 py-3 sm:py-2.5 text-xs sm:text-sm font-bold text-amber-900 hover:bg-amber-100"
                           >
                             Трудно
                           </button>
@@ -1140,18 +1189,18 @@ export function SrsTrainer() {
                             ref={nextBtnRef}
                             type="button"
                             onClick={() => handleNextCard('good')}
-                            className="rounded-xl bg-emerald-600 px-5 py-2.5 text-xs sm:text-sm font-bold text-white hover:bg-emerald-700"
+                            className="rounded-xl bg-emerald-600 px-3 sm:px-5 py-3 sm:py-2.5 text-xs sm:text-sm font-bold text-white hover:bg-emerald-700"
                           >
                             Хорошо →
                           </button>
                           <button
                             type="button"
                             onClick={() => handleNextCard('easy')}
-                            className="rounded-xl border border-emerald-300 bg-emerald-50 px-4 py-2.5 text-xs sm:text-sm font-bold text-emerald-800 hover:bg-emerald-100"
+                            className="rounded-xl border border-emerald-300 bg-emerald-50 px-3 sm:px-4 py-3 sm:py-2.5 text-xs sm:text-sm font-bold text-emerald-800 hover:bg-emerald-100"
                           >
                             Легко
                           </button>
-                        </>
+                        </div>
                       )}
                     </div>
                   )}

@@ -69,7 +69,7 @@ export function GrammarDialog({ isOpen, onClose }: GrammarDialogProps) {
       ref={dialogRef}
       {...({ closedby: 'any' } as React.DialogHTMLAttributes<HTMLDialogElement>)}
       aria-labelledby={titleId}
-      className="m-auto w-full max-w-3xl rounded-2xl border border-slate-200 bg-white p-0 text-slate-900 shadow-2xl backdrop:bg-slate-950/60 backdrop:backdrop-blur-xs"
+      className="mt-auto mb-0 w-full max-w-none rounded-t-3xl rounded-b-none max-h-[90dvh] sm:m-auto sm:w-[calc(100%-2rem)] sm:max-w-3xl sm:rounded-2xl border border-slate-200 bg-white p-0 text-slate-900 shadow-2xl backdrop:bg-slate-950/60 backdrop:backdrop-blur-xs"
     >
       <div className="sticky top-0 z-10 border-b border-slate-200 bg-white px-6 pt-4 pb-3 space-y-3">
         <div className="flex items-center justify-between">
@@ -158,7 +158,7 @@ export function GrammarDialog({ isOpen, onClose }: GrammarDialogProps) {
         </div>
       </div>
 
-      <div className="max-h-[75vh] space-y-6 overflow-y-auto p-6">
+      <div className="max-h-[75dvh] space-y-6 overflow-y-auto p-4 sm:p-6 pb-safe">
         {/* ВКЛАДКА 1: ГЛАГОЛЫ И КЛИНИКА ОШИБОК */}
         {cheatTab === 'verbs_clinic' && (
           <>
@@ -183,7 +183,7 @@ export function GrammarDialog({ isOpen, onClose }: GrammarDialogProps) {
                 <table className="w-full text-left text-xs sm:text-sm">
                   <thead className="bg-slate-900 text-xs font-semibold text-white uppercase">
                     <tr>
-                      <th className="px-3 py-2.5">Лицо / Местоимение</th>
+                      <th className="sticky left-0 z-10 bg-slate-900 px-3 py-2.5">Лицо / Местоимение</th>
                       <th className="px-3 py-2.5">
                         I спряжение
                         <span className="block text-[10px] font-normal text-slate-300">
@@ -218,7 +218,7 @@ export function GrammarDialog({ isOpen, onClose }: GrammarDialogProps) {
                   </thead>
                   <tbody className="divide-y divide-slate-200">
                     <tr>
-                      <td className="px-3 py-2 font-bold text-slate-800">ja</td>
+                      <td className="sticky left-0 z-10 bg-white px-3 py-2 font-bold text-slate-800">ja</td>
                       <td className="px-3 py-2 font-bold text-red-700">-ę</td>
                       <td className="px-3 py-2 font-bold text-indigo-700">-ę</td>
                       <td className="px-3 py-2 font-bold text-emerald-700">-m</td>
@@ -226,7 +226,7 @@ export function GrammarDialog({ isOpen, onClose }: GrammarDialogProps) {
                       <td className="px-3 py-2 font-semibold text-slate-900">jestem, -m</td>
                     </tr>
                     <tr className="bg-slate-50/70">
-                      <td className="px-3 py-2 font-bold text-slate-800">ty</td>
+                      <td className="sticky left-0 z-10 bg-slate-50 px-3 py-2 font-bold text-slate-800">ty</td>
                       <td className="px-3 py-2 font-bold text-red-700">-esz</td>
                       <td className="px-3 py-2 font-bold text-indigo-700">-isz, -ysz</td>
                       <td className="px-3 py-2 font-bold text-emerald-700">-asz</td>
@@ -234,7 +234,7 @@ export function GrammarDialog({ isOpen, onClose }: GrammarDialogProps) {
                       <td className="px-3 py-2 font-semibold text-slate-900">jesteś, -esz, -asz</td>
                     </tr>
                     <tr className="bg-amber-50/60">
-                      <td className="px-3 py-2 font-bold text-amber-950">
+                      <td className="sticky left-0 z-10 bg-amber-50 px-3 py-2 font-bold text-amber-950">
                         on, ona, ono, pan, pani
                       </td>
                       <td className="px-3 py-2 font-bold text-red-700">-e</td>
@@ -244,7 +244,7 @@ export function GrammarDialog({ isOpen, onClose }: GrammarDialogProps) {
                       <td className="px-3 py-2 font-bold text-slate-900">jest, -e, -a</td>
                     </tr>
                     <tr>
-                      <td className="px-3 py-2 font-bold text-slate-800">my</td>
+                      <td className="sticky left-0 z-10 bg-white px-3 py-2 font-bold text-slate-800">my</td>
                       <td className="px-3 py-2 font-semibold text-slate-800">-my</td>
                       <td className="px-3 py-2 font-semibold text-slate-800">-my</td>
                       <td className="px-3 py-2 font-semibold text-slate-800">-my</td>
@@ -252,7 +252,7 @@ export function GrammarDialog({ isOpen, onClose }: GrammarDialogProps) {
                       <td className="px-3 py-2 font-semibold text-slate-900">jesteśmy, -my</td>
                     </tr>
                     <tr className="bg-slate-50/70">
-                      <td className="px-3 py-2 font-bold text-slate-800">wy</td>
+                      <td className="sticky left-0 z-10 bg-slate-50 px-3 py-2 font-bold text-slate-800">wy</td>
                       <td className="px-3 py-2 font-semibold text-slate-800">-cie</td>
                       <td className="px-3 py-2 font-semibold text-slate-800">-cie</td>
                       <td className="px-3 py-2 font-semibold text-slate-800">-cie</td>
@@ -260,7 +260,7 @@ export function GrammarDialog({ isOpen, onClose }: GrammarDialogProps) {
                       <td className="px-3 py-2 font-semibold text-slate-900">jesteście, -cie</td>
                     </tr>
                     <tr className="bg-amber-50/60">
-                      <td className="px-3 py-2 font-bold text-amber-950">
+                      <td className="sticky left-0 z-10 bg-amber-50 px-3 py-2 font-bold text-amber-950">
                         oni, one, panowie, panie, państwo
                       </td>
                       <td className="px-3 py-2 font-bold text-red-700">-ą</td>
@@ -326,7 +326,7 @@ export function GrammarDialog({ isOpen, onClose }: GrammarDialogProps) {
                 <table className="w-full text-left text-xs sm:text-sm">
                   <thead className="bg-slate-50 text-xs font-semibold text-slate-600 uppercase">
                     <tr>
-                      <th className="px-3 py-2.5">Лицо</th>
+                      <th className="sticky left-0 z-10 bg-slate-50 px-3 py-2.5">Лицо</th>
                       <th className="px-3 py-2.5">I спр.: PRACOWAĆ (-ę/-esz)</th>
                       <th className="px-3 py-2.5">II спр.: MÓWIĆ (-ę/-isz)</th>
                       <th className="px-3 py-2.5">III спр.: MIESZKAĆ (-m/-asz)</th>
@@ -336,7 +336,7 @@ export function GrammarDialog({ isOpen, onClose }: GrammarDialogProps) {
                   </thead>
                   <tbody className="divide-y divide-slate-200">
                     <tr>
-                      <td className="px-3 py-2 font-medium text-slate-700">1 л. (ja)</td>
+                      <td className="sticky left-0 z-10 bg-white px-3 py-2 font-medium text-slate-700">1 л. (ja)</td>
                       <td className="px-3 py-2">pracuj<strong>ę</strong></td>
                       <td className="px-3 py-2">mówi<strong>ę</strong></td>
                       <td className="px-3 py-2">mieszka<strong>m</strong></td>
@@ -344,7 +344,7 @@ export function GrammarDialog({ isOpen, onClose }: GrammarDialogProps) {
                       <td className="px-3 py-2 font-semibold text-red-700">jestem / wiem</td>
                     </tr>
                     <tr>
-                      <td className="px-3 py-2 font-medium text-slate-700">2 л. (ty — другу)</td>
+                      <td className="sticky left-0 z-10 bg-white px-3 py-2 font-medium text-slate-700">2 л. (ty — другу)</td>
                       <td className="px-3 py-2">pracuj<strong>esz</strong></td>
                       <td className="px-3 py-2">mów<strong>isz</strong></td>
                       <td className="px-3 py-2">mieszka<strong>sz</strong></td>
@@ -352,7 +352,7 @@ export function GrammarDialog({ isOpen, onClose }: GrammarDialogProps) {
                       <td className="px-3 py-2 font-semibold text-red-700">jesteś / wiesz</td>
                     </tr>
                     <tr className="bg-amber-50/60">
-                      <td className="px-3 py-2 font-bold text-amber-900">
+                      <td className="sticky left-0 z-10 bg-amber-50 px-3 py-2 font-bold text-amber-900">
                         3 л. (on/ona / Pan/Pani)
                       </td>
                       <td className="px-3 py-2 font-bold text-slate-900">pracuj<strong>e</strong></td>
@@ -362,7 +362,7 @@ export function GrammarDialog({ isOpen, onClose }: GrammarDialogProps) {
                       <td className="px-3 py-2 font-bold text-red-700">jest / wie</td>
                     </tr>
                     <tr>
-                      <td className="px-3 py-2 font-medium text-slate-700">1 л. мн. (my)</td>
+                      <td className="sticky left-0 z-10 bg-white px-3 py-2 font-medium text-slate-700">1 л. мн. (my)</td>
                       <td className="px-3 py-2">pracuje<strong>my</strong></td>
                       <td className="px-3 py-2">mówi<strong>my</strong></td>
                       <td className="px-3 py-2">mieszka<strong>my</strong></td>
@@ -370,7 +370,7 @@ export function GrammarDialog({ isOpen, onClose }: GrammarDialogProps) {
                       <td className="px-3 py-2 font-semibold text-red-700">jesteśmy / wiemy</td>
                     </tr>
                     <tr>
-                      <td className="px-3 py-2 font-medium text-slate-700">2 л. мн. (wy — друзьям)</td>
+                      <td className="sticky left-0 z-10 bg-white px-3 py-2 font-medium text-slate-700">2 л. мн. (wy — друзьям)</td>
                       <td className="px-3 py-2">pracuje<strong>cie</strong></td>
                       <td className="px-3 py-2">mówi<strong>cie</strong></td>
                       <td className="px-3 py-2">mieszka<strong>cie</strong></td>
@@ -378,7 +378,7 @@ export function GrammarDialog({ isOpen, onClose }: GrammarDialogProps) {
                       <td className="px-3 py-2 font-semibold text-red-700">jesteście / wiecie</td>
                     </tr>
                     <tr className="bg-amber-50/60">
-                      <td className="px-3 py-2 font-bold text-amber-900">
+                      <td className="sticky left-0 z-10 bg-amber-50 px-3 py-2 font-bold text-amber-900">
                         3 л. мн. (oni/one / Państwo)
                       </td>
                       <td className="px-3 py-2 font-bold text-slate-900">pracu<strong>ją</strong></td>

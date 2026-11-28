@@ -87,7 +87,7 @@ interface PolishDiacriticBarProps {
 export function PolishDiacriticBar({
   onInsert,
   className = '',
-  buttonClassName = 'h-8 w-8 rounded-lg border border-slate-300 bg-slate-50 text-sm font-semibold text-slate-800 hover:bg-red-50 hover:border-red-400 active:scale-95',
+  buttonClassName = 'h-10 min-w-10 sm:h-8 sm:w-8 rounded-lg border border-slate-300 bg-slate-50 text-base sm:text-sm font-semibold text-slate-800 hover:bg-red-50 hover:border-red-400 active:scale-95 touch-manipulation',
 }: PolishDiacriticBarProps) {
   const onInsertRef = useRef(onInsert);
   useEffect(() => {

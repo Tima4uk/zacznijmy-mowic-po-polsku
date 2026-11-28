@@ -123,8 +123,9 @@ export function WritingExamRunner({ taskId }: WritingExamRunnerProps) {
         </div>
       </div>
 
-      {/* Task Prompt */}
-      <section className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-6 shadow-2xs space-y-4">
+      <div className="grid gap-5 lg:grid-cols-12 lg:items-start">
+        {/* Task Prompt */}
+        <section className="lg:col-span-5 lg:sticky lg:top-20 rounded-2xl border border-slate-200 bg-white p-5 sm:p-6 shadow-2xs space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-2">
             <span className="inline-flex items-center gap-1 rounded-md bg-indigo-50 px-2.5 py-1 text-xs font-bold text-indigo-800 border border-indigo-200">
@@ -161,7 +162,7 @@ export function WritingExamRunner({ taskId }: WritingExamRunnerProps) {
       </section>
 
       {/* Writing Editor & Live Counters */}
-      <section className="rounded-2xl border border-slate-200 bg-white p-5 sm:p-6 shadow-2xs space-y-4">
+      <section className="lg:col-span-7 rounded-2xl border border-slate-200 bg-white p-5 sm:p-6 shadow-2xs space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <label
             htmlFor="b1-writing-editor"
@@ -177,6 +178,11 @@ export function WritingExamRunner({ taskId }: WritingExamRunnerProps) {
         <textarea
           id="b1-writing-editor"
           ref={textareaRef}
+          lang="pl"
+          autoComplete="off"
+          autoCorrect="off"
+          autoCapitalize="none"
+          spellCheck={false}
           value={text}
           onChange={(e) => {
             setText(e.target.value);
@@ -184,7 +190,7 @@ export function WritingExamRunner({ taskId }: WritingExamRunnerProps) {
           }}
           rows={8}
           placeholder="Напишите работу здесь... (польские буквы можно вставлять кнопками ниже или через Alt + буква)"
-          className="w-full rounded-xl border border-slate-300 bg-white p-3.5 text-sm text-slate-900 leading-relaxed focus:border-red-600 focus:outline-hidden focus:ring-2 focus:ring-red-600/15"
+          className="w-full rounded-xl border border-slate-300 bg-white p-3.5 text-base sm:text-sm text-slate-900 leading-relaxed focus:border-red-600 focus:outline-hidden focus:ring-2 focus:ring-red-600/15"
         />
 
         <PolishDiacriticBar
@@ -324,6 +330,7 @@ export function WritingExamRunner({ taskId }: WritingExamRunnerProps) {
           </div>
         )}
       </section>
+      </div>
     </div>
   );
 }

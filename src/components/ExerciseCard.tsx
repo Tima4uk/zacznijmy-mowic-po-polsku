@@ -559,6 +559,11 @@ export function ExerciseCard({
                       clozeInputRefs.current[blankIdx] = el;
                     }}
                     type="text"
+                    lang="pl"
+                    autoComplete="off"
+                    autoCorrect="off"
+                    autoCapitalize="none"
+                    spellCheck={false}
                     value={clozeValues[blankIdx] ?? ''}
                     onFocus={() => setActiveBlankIndex(blankIdx)}
                     onChange={(e) => {
@@ -569,7 +574,7 @@ export function ExerciseCard({
                     }}
                     placeholder={blank?.baseWordHint}
                     aria-label={blank?.baseWordHint ?? `Пропуск ${blankIdx + 1}`}
-                    className="w-40 sm:w-48 rounded-lg border-2 border-slate-300 bg-white px-2.5 py-1 text-base font-semibold text-red-700 placeholder:font-normal placeholder:text-xs placeholder:text-slate-400 focus:border-red-600 focus:outline-none"
+                    className="w-36 sm:w-48 max-w-full rounded-lg border-2 border-slate-300 bg-white px-2.5 py-1 text-base font-semibold text-red-700 placeholder:font-normal placeholder:text-xs placeholder:text-slate-400 focus:border-red-600 focus:outline-none"
                   />
                 </span>
               );
@@ -597,7 +602,7 @@ export function ExerciseCard({
                     setSelectedTokens(selectedTokens.filter((_, i) => i !== idx));
                     setFeedback(null);
                   }}
-                  className="rounded-lg bg-red-600 px-3 py-1.5 text-sm font-semibold text-white shadow-2xs hover:bg-red-700"
+                  className="rounded-lg bg-[#C81E3A] border-b-2 border-[#9B152B] px-3 py-1.5 text-sm font-semibold text-white shadow-2xs hover:bg-[#A6162E] active:translate-y-px transition-all"
                 >
                   {tok}
                 </button>
@@ -621,7 +626,7 @@ export function ExerciseCard({
                     setSelectedTokens([...selectedTokens, token]);
                     setFeedback(null);
                   }}
-                  className="rounded-lg border border-slate-300 bg-white px-3 py-1.5 text-sm font-medium text-slate-800 hover:bg-slate-100 disabled:opacity-35 disabled:pointer-events-none"
+                  className="rounded-lg border border-slate-300 border-b-2 bg-white px-3 py-1.5 text-sm font-medium text-slate-800 hover:bg-slate-100 active:translate-y-px transition-all disabled:opacity-35 disabled:pointer-events-none"
                 >
                   {token}
                 </button>
@@ -650,6 +655,11 @@ export function ExerciseCard({
           <textarea
             ref={freeTextareaRef}
             rows={2}
+            lang="pl"
+            autoComplete="off"
+            autoCorrect="off"
+            autoCapitalize="none"
+            spellCheck={false}
             value={freeInput}
             onChange={(e) => {
               setFreeInput(e.target.value);
@@ -728,7 +738,7 @@ export function ExerciseCard({
             )}
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div className="grid grid-cols-2 gap-2 sm:gap-4">
             {/* Left Column */}
             <div className="space-y-2">
               <p className="text-xs font-bold uppercase tracking-wider text-slate-500 px-1">
@@ -753,7 +763,7 @@ export function ExerciseCard({
                       setActiveLeftPairId(pair.id);
                       setFeedback(null);
                     }}
-                    className={`w-full flex items-center justify-between gap-2 rounded-xl border p-3 text-left text-sm font-semibold transition-all ${
+                    className={`w-full flex items-center justify-between gap-1.5 sm:gap-2 rounded-xl border p-2.5 sm:p-3 text-left text-xs sm:text-sm font-semibold leading-snug transition-all ${
                       isSelectedLeft
                         ? 'border-red-600 bg-red-50/70 ring-2 ring-red-600/20 text-slate-900'
                         : linkedRightId
@@ -822,7 +832,7 @@ export function ExerciseCard({
                       );
                       setActiveLeftPairId(nextUnmatched?.id ?? null);
                     }}
-                    className={`w-full flex items-center justify-between gap-2 rounded-xl border p-3 text-left text-sm font-medium transition-all ${
+                    className={`w-full flex items-center justify-between gap-1.5 sm:gap-2 rounded-xl border p-2.5 sm:p-3 text-left text-xs sm:text-sm font-medium leading-snug transition-all ${
                       linkedLeftIdx >= 0
                         ? 'border-slate-400 bg-slate-50 text-slate-900 font-semibold'
                         : 'border-slate-200 bg-white hover:border-indigo-400 hover:bg-indigo-50/40 text-slate-800'
@@ -903,6 +913,11 @@ export function ExerciseCard({
                         matrixInputRefs.current[idx] = el;
                       }}
                       type="text"
+                      lang="pl"
+                      autoComplete="off"
+                      autoCorrect="off"
+                      autoCapitalize="none"
+                      spellCheck={false}
                       value={matrixValues[idx] ?? ''}
                       onFocus={() => setActiveMatrixCellIndex(idx)}
                       onChange={(e) => {
@@ -913,7 +928,7 @@ export function ExerciseCard({
                       }}
                       placeholder={`Форма для «${cell.personLabel}»...`}
                       aria-label={`Форма глагола ${exercise.verbInfinitivePl} для ${cell.personLabel}`}
-                      className="w-full rounded-lg border-2 border-slate-300 bg-white px-3 py-1.5 text-sm font-bold text-red-700 placeholder:font-normal placeholder:text-xs placeholder:text-slate-400 focus:border-red-600 focus:outline-none"
+                      className="w-full rounded-lg border-2 border-slate-300 bg-white px-3 py-1.5 text-base sm:text-sm font-bold text-red-700 placeholder:font-normal placeholder:text-xs placeholder:text-slate-400 focus:border-red-600 focus:outline-none"
                     />
                   )}
                 </div>
@@ -969,6 +984,11 @@ export function ExerciseCard({
               <input
                 ref={errorInputRef}
                 type="text"
+                lang="pl"
+                autoComplete="off"
+                autoCorrect="off"
+                autoCapitalize="none"
+                spellCheck={false}
                 value={errorCorrectionInput}
                 onChange={(e) => {
                   setErrorCorrectionInput(e.target.value);
@@ -980,7 +1000,7 @@ export function ExerciseCard({
               />
               <PolishDiacriticBar
                 onInsert={insertDiacritic}
-                buttonClassName="h-8 w-8 rounded-lg border border-slate-300 bg-white text-sm font-semibold text-slate-800 hover:bg-red-50 hover:border-red-400 active:scale-95"
+                buttonClassName="h-10 min-w-10 sm:h-8 sm:w-8 rounded-lg border border-slate-300 bg-white text-base sm:text-sm font-semibold text-slate-800 hover:bg-red-50 hover:border-red-400 active:scale-95 touch-manipulation"
               />
             </div>
           )}
@@ -991,12 +1011,12 @@ export function ExerciseCard({
       {feedback && (
         <div
           role="status"
-          className={`rounded-xl border p-4 flex items-start gap-3 ${
+          className={`animate-fade-up rounded-xl border p-4 flex items-start gap-3 ${
             feedback.status === 'correct'
               ? 'border-emerald-300 bg-emerald-50 text-emerald-950'
               : feedback.status === 'warning'
               ? 'border-amber-300 bg-amber-50 text-amber-950'
-              : 'border-red-300 bg-red-50 text-red-950'
+              : 'animate-shake border-red-300 bg-red-50 text-red-950'
           }`}
         >
           {feedback.status === 'correct' && (
@@ -1022,7 +1042,7 @@ export function ExerciseCard({
             ref={nextBtnRef}
             type="button"
             onClick={() => onComplete(wasFirstTrySuccess)}
-            className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-5 py-2.5 text-sm font-bold text-white shadow-xs hover:bg-emerald-700 transition-colors"
+            className="inline-flex w-full sm:w-auto items-center justify-center gap-2 rounded-xl bg-emerald-600 border-b-2 border-emerald-800 px-5 py-3 sm:py-2.5 text-sm font-bold text-white shadow-xs hover:bg-emerald-700 active:translate-y-px transition-all"
           >
             Далее
             <ArrowRight className="h-4 w-4" aria-hidden="true" />
@@ -1030,7 +1050,7 @@ export function ExerciseCard({
         ) : (
           <button
             type="submit"
-            className="inline-flex items-center gap-2 rounded-xl bg-slate-900 px-5 py-2.5 text-sm font-bold text-white shadow-xs hover:bg-slate-800 transition-colors"
+            className="inline-flex w-full sm:w-auto items-center justify-center gap-2 rounded-xl bg-[#C81E3A] border-b-2 border-[#9B152B] px-5 py-3 sm:py-2.5 text-sm font-bold text-white shadow-xs hover:bg-[#A6162E] active:translate-y-px transition-all"
           >
             Проверить ответ
           </button>
