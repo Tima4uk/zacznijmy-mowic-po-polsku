@@ -1,6 +1,6 @@
 // Service Worker for "Zacznijmy mówić po polsku" PWA
-const PAGES_CACHE = 'po-polsku-pages-v5';
-const STATIC_CACHE = 'po-polsku-static-v5';
+const PAGES_CACHE = 'po-polsku-pages-v6';
+const STATIC_CACHE = 'po-polsku-static-v6';
 const AUDIO_CACHE = 'po-polsku-audio-v4';
 const META_CACHE = 'po-polsku-meta-v1';
 const CURRENT_CACHES = [PAGES_CACHE, STATIC_CACHE, AUDIO_CACHE, META_CACHE];
@@ -261,6 +261,50 @@ self.addEventListener('periodicsync', (event) => {
   }
 });
 
+self.addEventListener('push', (event) => {
+  event.waitUntil(
+    (async () => {
+      let payload = {
+        title: '🦉 Czas na polski!',
+        body: 'Пора повторить слова и закрыть дневную цель.',
+        tag: 'polish-daily-missed-progress',
+        url: self.registration.scope,
+        badgeCount: undefined,
+      };
+      if (event.data) {
+        try {
+          const parsed = event.data.json();
+          payload = { ...payload, ...parsed };
+        } catch {
+          const text = event.data.text();
+          if (text) payload.body = text;
+        }
+      }
+
+      const iconUrl = new URL('icon-192.png', self.registration.scope).href;
+      await self.registration.showNotification(payload.title, {
+        body: payload.body,
+        icon: iconUrl,
+        badge: iconUrl,
+        tag: payload.tag || 'polish-daily-missed-progress',
+        data: { url: payload.url || self.registration.scope },
+      });
+
+      if (typeof payload.badgeCount === 'number' && self.navigator) {
+        try {
+          if (payload.badgeCount > 0 && typeof self.navigator.setAppBadge === 'function') {
+            await self.navigator.setAppBadge(payload.badgeCount);
+          } else if (payload.badgeCount <= 0 && typeof self.navigator.clearAppBadge === 'function') {
+            await self.navigator.clearAppBadge();
+          }
+        } catch {
+          // Ignore badge errors
+        }
+      }
+    })()
+  );
+});
+
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
   const targetUrl =
@@ -290,6 +334,14 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(request.url);
   // Только свои ресурсы (не chrome-extension:, не сторонние домены)
   if (url.origin !== self.location.origin) return;
+
+  if (url.pathname === '/api/tts' || url.pathname.endsWith('/api/tts')) {
+    event.respondWith(cacheFirstAudio(request));
+    return;
+  }
+  if (url.pathname.startsWith('/api/') || url.pathname.includes('/api/')) {
+    return;
+  }
 
   if (request.mode === 'navigate') {
     event.respondWith(networkFirstPage(request));

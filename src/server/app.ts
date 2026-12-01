@@ -1,0 +1,552 @@
+import fs from 'node:fs';
+import http from 'node:http';
+import path from 'node:path';
+import { z } from 'zod';
+import { AppBackupPayload, AppBackupSchema } from '../lib/backup';
+import { mergeSyncPayloads } from '../lib/sync-merge';
+import {
+  PolskiServerRepository,
+  createSqliteRepository,
+  hashSyncKey,
+  openPolskiSqliteDb,
+} from './sqlite';
+import {
+  TtsGeneratorFn,
+  TtsValidationError,
+  synthesizeOrReadCachedMp3,
+} from './tts';
+import { SendPushFn, initOrLoadVapidConfig } from './push';
+import { createRequire } from 'node:module';
+import type { PushSubscription } from 'web-push';
+
+const require = createRequire(import.meta.url);
+const webPush = require('web-push') as typeof import('web-push');
+
+const MAX_BODY_BYTES = 5 * 1024 * 1024; // 5 MB
+
+const SubscribeBodySchema = z.object({
+  subscription: z.object({
+    endpoint: z.string().url(),
+    keys: z.object({
+      p256dh: z.string().min(1),
+      auth: z.string().min(1),
+    }),
+  }),
+  profileId: z.string().min(1),
+  syncKey: z.string().optional(),
+  timezone: z.string().min(1).default('Europe/Warsaw'),
+  reminderTime: z
+    .string()
+    .regex(/^\d{2}:\d{2}$/)
+    .default('19:00'),
+  dailyGoalExercises: z.number().int().min(1).max(200).default(10),
+  enabled: z.boolean().default(true),
+  snapshot: z
+    .object({
+      todayDate: z.string().optional(),
+      todayExercisesDone: z.number().optional(),
+      lastActivityDate: z.string().optional(),
+      streakDays: z.number().optional(),
+      dueSrsCount: z.number().optional(),
+    })
+    .default({}),
+});
+
+const MIME_TYPES: Record<string, string> = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'application/javascript; charset=utf-8',
+  '.mjs': 'application/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.json': 'application/json; charset=utf-8',
+  '.webmanifest': 'application/manifest+json; charset=utf-8',
+  '.png': 'image/png',
+  '.jpg': 'image/jpeg',
+  '.jpeg': 'image/jpeg',
+  '.svg': 'image/svg+xml',
+  '.ico': 'image/x-icon',
+  '.woff2': 'font/woff2',
+  '.woff': 'font/woff',
+  '.mp3': 'audio/mpeg',
+  '.txt': 'text/plain; charset=utf-8',
+};
+
+function setCorsHeaders(res: http.ServerResponse): void {
+  const origin = process.env.CORS_ORIGIN || '*';
+  res.setHeader('Access-Control-Allow-Origin', origin);
+  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+  res.setHeader(
+    'Access-Control-Allow-Headers',
+    'Content-Type, Authorization'
+  );
+}
+
+function sendJson(
+  res: http.ServerResponse,
+  statusCode: number,
+  body: unknown
+): void {
+  const json = JSON.stringify(body);
+  res.writeHead(statusCode, {
+    'Content-Type': 'application/json; charset=utf-8',
+    'Cache-Control': 'no-store',
+  });
+  res.end(json);
+}
+
+async function readJsonBody(req: http.IncomingMessage): Promise<unknown> {
+  return new Promise((resolve, reject) => {
+    const chunks: Buffer[] = [];
+    let totalBytes = 0;
+
+    req.on('data', (chunk: Buffer) => {
+      totalBytes += chunk.length;
+      if (totalBytes > MAX_BODY_BYTES) {
+        reject(new Error('PAYLOAD_TOO_LARGE'));
+        req.destroy();
+        return;
+      }
+      chunks.push(chunk);
+    });
+
+    req.on('end', () => {
+      try {
+        const text = Buffer.concat(chunks).toString('utf-8');
+        resolve(text ? JSON.parse(text) : {});
+      } catch {
+        reject(new Error('INVALID_JSON'));
+      }
+    });
+
+    req.on('error', reject);
+  });
+}
+
+async function serveFileWithRange(
+  req: http.IncomingMessage,
+  res: http.ServerResponse,
+  filePath: string,
+  contentType: string,
+  cacheControl: string
+): Promise<void> {
+  const stat = await fs.promises.stat(filePath);
+  const totalSize = stat.size;
+  const rangeHeader = req.headers.range;
+
+  if (rangeHeader && rangeHeader.startsWith('bytes=')) {
+    const [startStr, endStr] = rangeHeader.replace('bytes=', '').split('-');
+    let start = startStr ? Number(startStr) : 0;
+    let end = endStr ? Number(endStr) : totalSize - 1;
+
+    if (!startStr && endStr) {
+      const suffixLength = Number(endStr);
+      start = Math.max(0, totalSize - suffixLength);
+      end = totalSize - 1;
+    }
+
+    if (
+      Number.isNaN(start) ||
+      Number.isNaN(end) ||
+      start < 0 ||
+      start >= totalSize ||
+      end < start
+    ) {
+      res.writeHead(416, { 'Content-Range': `bytes */${totalSize}` });
+      res.end();
+      return;
+    }
+
+    end = Math.min(end, totalSize - 1);
+    const chunkSize = end - start + 1;
+
+    res.writeHead(206, {
+      'Content-Range': `bytes ${start}-${end}/${totalSize}`,
+      'Accept-Ranges': 'bytes',
+      'Content-Length': chunkSize,
+      'Content-Type': contentType,
+      'Cache-Control': cacheControl,
+    });
+    fs.createReadStream(filePath, { start, end }).pipe(res);
+    return;
+  }
+
+  res.writeHead(200, {
+    'Accept-Ranges': 'bytes',
+    'Content-Length': totalSize,
+    'Content-Type': contentType,
+    'Cache-Control': cacheControl,
+  });
+  fs.createReadStream(filePath).pipe(res);
+}
+
+function getClientIp(req: http.IncomingMessage): string {
+  const forwarded = req.headers['x-forwarded-for'];
+  if (typeof forwarded === 'string' && forwarded.trim()) {
+    return forwarded.split(',')[0].trim();
+  }
+  return req.socket.remoteAddress || 'unknown';
+}
+
+export interface PolskiServerHandle {
+  server: http.Server;
+  repo: PolskiServerRepository;
+  vapidPublicKey: string;
+  close: () => Promise<void>;
+}
+
+export function createPolskiHttpServer(options: {
+  dataDir: string;
+  staticDir?: string;
+  ttsGenerator?: TtsGeneratorFn;
+  sendPush?: SendPushFn;
+  rateLimitPerMinute?: number;
+}): PolskiServerHandle {
+  const sqliteDb = openPolskiSqliteDb(options.dataDir);
+  const repo = createSqliteRepository(sqliteDb);
+  const vapid = initOrLoadVapidConfig(repo);
+  const staticRoot = options.staticDir ? path.resolve(options.staticDir) : null;
+  const maxPerMinute = options.rateLimitPerMinute ?? 60;
+  const rateBuckets = new Map<string, { count: number; resetAt: number }>();
+
+  const checkRateLimit = (ip: string): boolean => {
+    const now = Date.now();
+    const bucket = rateBuckets.get(ip);
+    if (!bucket || now >= bucket.resetAt) {
+      rateBuckets.set(ip, { count: 1, resetAt: now + 60_000 });
+      return true;
+    }
+    if (bucket.count >= maxPerMinute) {
+      return false;
+    }
+    bucket.count++;
+    return true;
+  };
+
+  const server = http.createServer(async (req, res) => {
+    setCorsHeaders(res);
+
+    if (req.method === 'OPTIONS') {
+      res.writeHead(204);
+      res.end();
+      return;
+    }
+
+    const reqUrl = new URL(
+      req.url || '/',
+      `http://${req.headers.host || 'localhost'}`
+    );
+    const pathname = reqUrl.pathname;
+
+    try {
+      // 1. Health & capabilities
+      if (req.method === 'GET' && pathname === '/api/health') {
+        sendJson(res, 200, {
+          ok: true,
+          tts: true,
+          webPush: true,
+          vapidPublicKey: vapid.publicKey,
+          timestamp: Date.now(),
+        });
+        return;
+      }
+
+      // 2. Cloud Sync (Local-First Merge)
+      if (req.method === 'POST' && pathname === '/api/sync') {
+        if (!checkRateLimit(getClientIp(req))) {
+          sendJson(res, 429, { error: 'Слишком много запросов. Повторите через минуту.' });
+          return;
+        }
+
+        const authHeader = req.headers.authorization || '';
+        const token = authHeader.startsWith('Bearer ')
+          ? authHeader.slice(7).trim()
+          : '';
+        if (token.length < 8) {
+          sendJson(res, 401, {
+            error: 'Требуется код синхронизации (минимум 8 символов).',
+          });
+          return;
+        }
+
+        const body = (await readJsonBody(req)) as { payload?: unknown };
+        const parsed = AppBackupSchema.safeParse(body?.payload);
+        if (!parsed.success) {
+          sendJson(res, 400, {
+            error: 'Некорректная структура данных синхронизации.',
+          });
+          return;
+        }
+
+        const accountHash = hashSyncKey(token);
+        const existingRaw = repo.getSyncPayload(accountHash);
+        let merged: AppBackupPayload = parsed.data;
+
+        if (existingRaw) {
+          try {
+            const remoteParsed = AppBackupSchema.safeParse(
+              JSON.parse(existingRaw)
+            );
+            if (remoteParsed.success) {
+              merged = mergeSyncPayloads(parsed.data, remoteParsed.data);
+            }
+          } catch {
+            merged = parsed.data;
+          }
+        }
+
+        repo.putSyncPayload(accountHash, JSON.stringify(merged));
+        sendJson(res, 200, { merged, serverTime: Date.now() });
+        return;
+      }
+
+      // 3. Server Neural TTS (/api/tts?text=...&voice=female|male)
+      if (req.method === 'GET' && pathname === '/api/tts') {
+        const text = reqUrl.searchParams.get('text') || '';
+        const voice = reqUrl.searchParams.get('voice') === 'male' ? 'male' : 'female';
+
+        const { filePath, cacheHit } = await synthesizeOrReadCachedMp3({
+          dataDir: options.dataDir,
+          text,
+          voice,
+          generator: options.ttsGenerator,
+        });
+
+        if (!cacheHit && !checkRateLimit(getClientIp(req))) {
+          sendJson(res, 429, { error: 'Превышен лимит запросов синтеза речи.' });
+          return;
+        }
+
+        await serveFileWithRange(
+          req,
+          res,
+          filePath,
+          'audio/mpeg',
+          'public, max-age=31536000, immutable'
+        );
+        return;
+      }
+
+      // 4. Web Push endpoints
+      if (req.method === 'GET' && pathname === '/api/push/vapid-public-key') {
+        sendJson(res, 200, { publicKey: vapid.publicKey });
+        return;
+      }
+
+      if (req.method === 'POST' && pathname === '/api/push/subscribe') {
+        if (!checkRateLimit(getClientIp(req))) {
+          sendJson(res, 429, { error: 'Слишком много запросов.' });
+          return;
+        }
+        const rawBody = await readJsonBody(req);
+        const parsed = SubscribeBodySchema.safeParse(rawBody);
+        if (!parsed.success) {
+          sendJson(res, 400, { error: 'Некорректные данные Web Push подписки.' });
+          return;
+        }
+        const {
+          subscription,
+          profileId,
+          syncKey,
+          timezone,
+          reminderTime,
+          dailyGoalExercises,
+          enabled,
+          snapshot,
+        } = parsed.data;
+        const accountHash =
+          syncKey && syncKey.trim().length >= 8
+            ? hashSyncKey(syncKey)
+            : null;
+
+        repo.upsertPushSubscription({
+          endpoint: subscription.endpoint,
+          subscriptionJson: JSON.stringify(subscription),
+          profileId,
+          accountHash,
+          timezone,
+          reminderTime,
+          dailyGoalExercises,
+          enabled,
+          snapshot,
+        });
+        sendJson(res, 200, { ok: true });
+        return;
+      }
+
+      if (req.method === 'POST' && pathname === '/api/push/unsubscribe') {
+        const body = (await readJsonBody(req)) as { endpoint?: unknown };
+        if (typeof body?.endpoint !== 'string' || !body.endpoint) {
+          sendJson(res, 400, { error: 'Отсутствует endpoint.' });
+          return;
+        }
+        repo.deletePushSubscription(body.endpoint);
+        sendJson(res, 200, { ok: true });
+        return;
+      }
+
+      if (req.method === 'POST' && pathname === '/api/push/test') {
+        if (!checkRateLimit(getClientIp(req))) {
+          sendJson(res, 429, { error: 'Слишком много запросов.' });
+          return;
+        }
+        const body = (await readJsonBody(req)) as {
+          endpoint?: unknown;
+          title?: unknown;
+          body?: unknown;
+        };
+        if (typeof body?.endpoint !== 'string' || !body.endpoint) {
+          sendJson(res, 400, { error: 'Отсутствует endpoint.' });
+          return;
+        }
+        const sub = repo.getPushSubscription(body.endpoint);
+        if (!sub) {
+          sendJson(res, 404, { error: 'Подписка не найдена на сервере.' });
+          return;
+        }
+        const parsedSub = JSON.parse(
+          sub.subscriptionJson
+        ) as PushSubscription;
+        const sendFn =
+          options.sendPush ??
+          ((s, payload) => webPush.sendNotification(s, payload));
+        await sendFn(
+          parsedSub,
+          JSON.stringify({
+            title:
+              typeof body.title === 'string' && body.title
+                ? body.title
+                : '🦉 Czas na polski!',
+            body:
+              typeof body.body === 'string' && body.body
+                ? body.body
+                : 'Тестовый Web Push с вашего VPS работает!',
+            tag: 'polish-study-reminder-test',
+            url: '/',
+          })
+        );
+        sendJson(res, 200, { ok: true });
+        return;
+      }
+
+      if (pathname.startsWith('/api/')) {
+        sendJson(res, 404, { error: 'API маршрут не найден' });
+        return;
+      }
+
+      // 5. Static frontend assets from ./out with HTTP 206 Range for MP3 audio
+      if (!staticRoot || (req.method !== 'GET' && req.method !== 'HEAD')) {
+        res.writeHead(404);
+        res.end('Not found');
+        return;
+      }
+
+      const decodedPath = decodeURIComponent(pathname);
+      const safeRelPath = path
+        .normalize(decodedPath)
+        .replace(/^(\.\.(\/|\\|$))+/, '')
+        .replace(/^[/\\]+/, '');
+      let candidate = path.resolve(staticRoot, safeRelPath);
+
+      if (
+        candidate !== staticRoot &&
+        !candidate.startsWith(staticRoot + path.sep)
+      ) {
+        res.writeHead(403);
+        res.end('Forbidden');
+        return;
+      }
+
+      let exists = false;
+      try {
+        const st = await fs.promises.stat(candidate);
+        if (st.isDirectory()) {
+          candidate = path.join(candidate, 'index.html');
+        }
+        await fs.promises.access(candidate, fs.constants.R_OK);
+        exists = true;
+      } catch {
+        exists = false;
+      }
+
+      if (!exists && !path.extname(candidate)) {
+        const htmlCandidate = `${candidate}.html`;
+        try {
+          await fs.promises.access(htmlCandidate, fs.constants.R_OK);
+          candidate = htmlCandidate;
+          exists = true;
+        } catch {
+          exists = false;
+        }
+      }
+
+      if (!exists) {
+        const notFoundPage = path.join(staticRoot, '404.html');
+        try {
+          const stat404 = await fs.promises.stat(notFoundPage);
+          res.writeHead(404, {
+            'Content-Type': 'text/html; charset=utf-8',
+            'Content-Length': stat404.size,
+          });
+          fs.createReadStream(notFoundPage).pipe(res);
+          return;
+        } catch {
+          res.writeHead(404);
+          res.end('Not found');
+          return;
+        }
+      }
+
+      const ext = path.extname(candidate).toLowerCase();
+      const contentType = MIME_TYPES[ext] || 'application/octet-stream';
+      const isImmutableChunk = decodedPath.startsWith('/_next/static/');
+      const cacheControl =
+        ext === '.html' || decodedPath === '/sw.js'
+          ? 'no-cache'
+          : isImmutableChunk || ext === '.mp3'
+          ? 'public, max-age=31536000, immutable'
+          : 'public, max-age=3600';
+
+      if (ext === '.mp3') {
+        await serveFileWithRange(req, res, candidate, contentType, cacheControl);
+      } else {
+        const stat = await fs.promises.stat(candidate);
+        res.writeHead(200, {
+          'Content-Type': contentType,
+          'Content-Length': stat.size,
+          'Cache-Control': cacheControl,
+        });
+        if (req.method === 'HEAD') {
+          res.end();
+        } else {
+          fs.createReadStream(candidate).pipe(res);
+        }
+      }
+    } catch (err) {
+      if (err instanceof TtsValidationError) {
+        sendJson(res, 400, { error: err.message });
+        return;
+      }
+      if (err instanceof Error && err.message === 'PAYLOAD_TOO_LARGE') {
+        sendJson(res, 413, { error: 'Размер запроса превышает 5 МБ.' });
+        return;
+      }
+      if (err instanceof Error && err.message === 'INVALID_JSON') {
+        sendJson(res, 400, { error: 'Некорректный JSON в теле запроса.' });
+        return;
+      }
+      console.error('Server request error:', err);
+      if (!res.headersSent) {
+        sendJson(res, 500, { error: 'Внутренняя ошибка сервера.' });
+      }
+    }
+  });
+
+  return {
+    server,
+    repo,
+    vapidPublicKey: vapid.publicKey,
+    async close() {
+      await new Promise<void>((resolve) => server.close(() => resolve()));
+      repo.close();
+    },
+  };
+}

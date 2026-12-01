@@ -73,7 +73,11 @@ npm run dev
 | `npm run validate:content` | Проверка всех учебных модулей по `Zod`-схеме (`scripts/validate-content.ts`) |
 | `npm test` | Запуск unit-тестов валидатора, SRS и аудита модулей (`Vitest`) |
 | `npm run generate:audio` | Генерация польских MP3-файлов озвучки в `public/audio/` |
-| `npm run build` | Продакшен-сборка приложения |
+| `npm run build` | Продакшен-сборка статического фронтенда (`./out`) |
+| `npm run build:vps` | Сборка фронтенда (`./out`) + Node 22 VPS-сервера (`dist-server/index.mjs`) |
+| `npm run start:vps` | Запуск VPS-сервера (статика + SQLite Sync + Edge-TTS + Web Push) |
+
+*(Для запуска на Ubuntu VPS через `systemd` + `Caddy` (без Docker) см. [`DEPLOY_VPS.md`](./DEPLOY_VPS.md).)*
 
 ---
 
@@ -83,9 +87,11 @@ npm run dev
 ├── public/
 │   ├── audio/                 # Предгенерированные MP3-файлы польской озвучки (модули и пакеты)
 │   ├── manifest.json          # PWA-манифест
-│   └── sw.js                  # Service Worker (офлайн-кэш + periodicsync)
+│   └── sw.js                  # Service Worker (офлайн-кэш + Web Push + periodicsync)
 ├── scripts/
+│   ├── build-server.mjs       # Сборщик Node 22 сервера (esbuild -> dist-server/index.mjs)
 │   ├── generate_audio.py      # Генератор польской озвучки (edge-tts)
+│   ├── setup-ubuntu-vps.sh    # Нативная установка на Ubuntu (systemd + Caddy, без Docker)
 │   └── validate-content.ts    # CLI-валидатор целостности учебных модулей
 └── src/
     ├── app/                   # Next.js App Router (главный дашборд, layout, стили)
@@ -96,14 +102,17 @@ npm run dev
     │   └── roadmap.ts         # Дорожная карта релизов от A0 до B2
     ├── lib/
     │   ├── __tests__/         # Unit-тесты (Vitest)
-    │   ├── audio.ts           # Аудиоплеер с поддержкой 1.0x / 0.78x и Web Speech fallback
+    │   ├── audio.ts           # Аудиоплеер с поддержкой 1.0x / 0.78x, /api/tts и Web Speech fallback
     │   ├── backup.ts          # Экспорт и импорт полного прогресса в JSON (Zod)
+    │   ├── cloud-sync.ts      # Клиентская синхронизация с VPS и проверка возможностей сервера
     │   ├── db.ts              # Локальная БД IndexedDB (Dexie.js)
-    │   ├── notifications.ts   # Трекер пропусков, календарь, .ics и PWA-уведомления
+    │   ├── notifications.ts   # Трекер пропусков, календарь, .ics и Web Push / PWA
     │   ├── schema.ts          # Zod-схемы валидации курса
     │   ├── shuffle.ts         # Детерминированное перемешивание Фишера–Йетса и derangement
     │   ├── srs.ts             # Двухступенчатый алгоритм интервального повторения
+    │   ├── sync-merge.ts      # Бесконфликтное слияние данных между устройствами
     │   └── validator.ts       # Валидатор польского ввода, диакритики и калек
+    ├── server/                # Лёгкий VPS-бэкенд (node:sqlite, /api/sync, /api/tts, Web Push cron)
     ├── store/
     │   └── useAppStore.ts     # Глобальный стор состояния и синхронизации с IndexedDB
     └── types/

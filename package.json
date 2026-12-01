@@ -6,7 +6,11 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build",
+    "build:server": "node scripts/build-server.mjs",
+    "build:vps": "npm run build && npm run build:server",
     "start": "next start",
+    "dev:server": "node --no-warnings --import tsx src/server/index.ts",
+    "start:vps": "node --no-warnings dist-server/index.mjs",
     "test": "vitest run",
     "test:watch": "vitest",
     "validate:content": "node --import tsx scripts/validate-content.ts",
@@ -19,6 +23,7 @@
     "next": "^15.2.0",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",
+    "web-push": "^4.0.0",
     "zod": "^3.24.2",
     "zustand": "^5.0.3"
   },
@@ -27,6 +32,7 @@
     "@types/node": "^22.13.5",
     "@types/react": "^19.0.10",
     "@types/react-dom": "^19.0.4",
+    "@types/web-push": "^3.6.4",
     "fake-indexeddb": "^6.2.6",
     "postcss": "^8.5.3",
     "tailwindcss": "^4.0.9",

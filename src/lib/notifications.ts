@@ -1023,6 +1023,182 @@ export async function updateAppBadge(count: number): Promise<void> {
   }
 }
 
+export function urlBase64ToUint8Array(base64String: string): Uint8Array {
+  const padding = '='.repeat((4 - (base64String.length % 4)) % 4);
+  const base64 = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/');
+  const rawData = atob(base64);
+  const outputArray = new Uint8Array(rawData.length);
+  for (let i = 0; i < rawData.length; i++) {
+    outputArray[i] = rawData.charCodeAt(i);
+  }
+  return outputArray;
+}
+
+function readCloudSyncMeta(): {
+  enabled: boolean;
+  syncKey: string;
+  apiBase: string;
+} {
+  const fallbackBase = process.env.NEXT_PUBLIC_BASE_PATH || '';
+  if (typeof window === 'undefined') {
+    return { enabled: false, syncKey: '', apiBase: fallbackBase };
+  }
+  try {
+    const raw = localStorage.getItem('polish_cloud_sync_v1');
+    if (!raw) return { enabled: false, syncKey: '', apiBase: fallbackBase };
+    const parsed = JSON.parse(raw) as {
+      enabled?: boolean;
+      syncKey?: string;
+      serverUrl?: string;
+    };
+    const customUrl = typeof parsed.serverUrl === 'string' ? parsed.serverUrl.trim() : '';
+    return {
+      enabled: Boolean(parsed.enabled),
+      syncKey: typeof parsed.syncKey === 'string' ? parsed.syncKey : '',
+      apiBase: customUrl ? customUrl.replace(/\/+$/, '') : fallbackBase,
+    };
+  } catch {
+    return { enabled: false, syncKey: '', apiBase: fallbackBase };
+  }
+}
+
+export async function syncServerWebPushSubscription(params: {
+  profileId: string;
+  settings: NotificationSettings;
+  streakDays: number;
+  dueSrsCount: number;
+  interactiveSubscribe?: boolean;
+}): Promise<'subscribed' | 'updated' | 'unsupported' | 'denied' | 'failed'> {
+  if (
+    typeof window === 'undefined' ||
+    !('serviceWorker' in navigator) ||
+    !('PushManager' in window)
+  ) {
+    return 'unsupported';
+  }
+  if ('Notification' in window && Notification.permission === 'denied') {
+    return 'denied';
+  }
+
+  const { apiBase, enabled: syncEnabled, syncKey } = readCloudSyncMeta();
+  const controller = new AbortController();
+  const timer = window.setTimeout(() => controller.abort(), 3000);
+
+  try {
+    const healthRes = await fetch(`${apiBase}/api/health`, {
+      cache: 'no-store',
+      signal: controller.signal,
+    });
+    if (!healthRes.ok) return 'unsupported';
+    const health = (await healthRes.json()) as {
+      webPush?: boolean;
+      vapidPublicKey?: string | null;
+    };
+    if (!health.webPush || !health.vapidPublicKey) {
+      return 'unsupported';
+    }
+
+    const reg = await navigator.serviceWorker.ready;
+    let sub = await reg.pushManager.getSubscription();
+    const hadSubscription = Boolean(sub);
+
+    if (!sub) {
+      if (!params.interactiveSubscribe) {
+        return 'unsupported';
+      }
+      sub = await reg.pushManager.subscribe({
+        userVisibleOnly: true,
+        applicationServerKey: urlBase64ToUint8Array(
+          health.vapidPublicKey
+        ) as BufferSource,
+      });
+    }
+
+    const tz =
+      Intl.DateTimeFormat().resolvedOptions().timeZone || 'Europe/Warsaw';
+
+    const subRes = await fetch(`${apiBase}/api/push/subscribe`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        subscription: sub.toJSON(),
+        profileId: params.profileId,
+        syncKey: syncEnabled ? syncKey.trim() : '',
+        timezone: tz,
+        reminderTime: params.settings.reminderTime,
+        dailyGoalExercises: params.settings.dailyGoalExercises,
+        enabled: params.settings.enabled,
+        snapshot: {
+          todayDate: params.settings.todayDate,
+          todayExercisesDone: params.settings.todayExercisesDone,
+          lastActivityDate: params.settings.lastActivityDate,
+          streakDays: params.streakDays,
+          dueSrsCount: params.dueSrsCount,
+        },
+      }),
+    });
+
+    if (!subRes.ok) return 'failed';
+    return hadSubscription ? 'updated' : 'subscribed';
+  } catch {
+    return 'failed';
+  } finally {
+    window.clearTimeout(timer);
+  }
+}
+
+export async function unsubscribeServerWebPush(): Promise<void> {
+  if (
+    typeof window === 'undefined' ||
+    !('serviceWorker' in navigator) ||
+    !('PushManager' in window)
+  ) {
+    return;
+  }
+  try {
+    const { apiBase } = readCloudSyncMeta();
+    const reg = await navigator.serviceWorker.getRegistration();
+    const sub = await reg?.pushManager.getSubscription();
+    if (!sub) return;
+    const endpoint = sub.endpoint;
+    await sub.unsubscribe().catch(() => {});
+    await fetch(`${apiBase}/api/push/unsubscribe`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ endpoint }),
+    }).catch(() => {});
+  } catch {
+    // Ignore errors when offline or no server
+  }
+}
+
+export async function sendServerTestWebPush(
+  title: string,
+  body: string
+): Promise<boolean> {
+  if (
+    typeof window === 'undefined' ||
+    !('serviceWorker' in navigator) ||
+    !('PushManager' in window)
+  ) {
+    return false;
+  }
+  try {
+    const { apiBase } = readCloudSyncMeta();
+    const reg = await navigator.serviceWorker.getRegistration();
+    const sub = await reg?.pushManager.getSubscription();
+    if (!sub) return false;
+    const res = await fetch(`${apiBase}/api/push/test`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ endpoint: sub.endpoint, title, body }),
+    });
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
+
 function escapeIcsText(text: string): string {
   return text
     .replace(/\\/g, '\\\\')

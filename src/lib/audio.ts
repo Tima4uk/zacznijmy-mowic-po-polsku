@@ -2,6 +2,15 @@
 
 let currentAudio: HTMLAudioElement | null = null;
 let currentCancelResolver: (() => void) | null = null;
+let serverTtsAvailable = false;
+
+export function setServerTtsAvailable(available: boolean): void {
+  serverTtsAvailable = available;
+}
+
+export function isServerTtsAvailable(): boolean {
+  return serverTtsAvailable;
+}
 
 /**
  * Останавливает текущее воспроизведение MP3 и синтез речи Web Speech API,
@@ -35,9 +44,26 @@ function resolveAudioUrl(audioUrl: string): string {
     : audioUrl;
 }
 
+function resolveEffectiveAudioUrl(
+  audioUrl?: string,
+  fallbackTextPl?: string
+): string | undefined {
+  if (audioUrl) return audioUrl;
+  const trimmed = fallbackTextPl?.trim();
+  if (
+    serverTtsAvailable &&
+    trimmed &&
+    trimmed.length > 0 &&
+    trimmed.length <= 300
+  ) {
+    return `/api/tts?text=${encodeURIComponent(trimmed)}`;
+  }
+  return undefined;
+}
+
 /**
  * Воспроизводит предгенерированный MP3-файл польской озвучки (Azure/Edge Neural TTS),
- * а если файл недоступен или нужно озвучить произвольную фразу — использует браузерный Web Speech API (pl-PL).
+ * а для произвольных фраз на VPS использует серверный /api/tts с откатом на Web Speech API (pl-PL).
  */
 export function playPolishAudio(
   audioUrl?: string,
@@ -48,15 +74,23 @@ export function playPolishAudio(
 
   stopPolishAudio();
 
-  if (audioUrl) {
-    const audio = new Audio(resolveAudioUrl(audioUrl));
+  const effectiveAudioUrl = resolveEffectiveAudioUrl(audioUrl, fallbackTextPl);
+
+  if (effectiveAudioUrl) {
+    const audio = new Audio(resolveAudioUrl(effectiveAudioUrl));
     audio.playbackRate = slow ? 0.78 : 1.0;
     currentAudio = audio;
-    audio.play().catch(() => {
+    let fallbackCalled = false;
+    const triggerFallback = () => {
+      if (fallbackCalled || currentAudio !== audio) return;
+      fallbackCalled = true;
+      audio.onerror = null;
       if (fallbackTextPl) {
         speakWithWebSpeech(fallbackTextPl, slow);
       }
-    });
+    };
+    audio.onerror = triggerFallback;
+    audio.play().catch(triggerFallback);
     return;
   }
 
@@ -74,7 +108,8 @@ export function playPolishAudioAsync(
   fallbackTextPl?: string,
   slow = false
 ): Promise<void> {
-  if (typeof window === 'undefined' || (!audioUrl && !fallbackTextPl)) {
+  const effectiveAudioUrl = resolveEffectiveAudioUrl(audioUrl, fallbackTextPl);
+  if (typeof window === 'undefined' || (!effectiveAudioUrl && !fallbackTextPl)) {
     return Promise.resolve();
   }
 
@@ -82,6 +117,7 @@ export function playPolishAudioAsync(
 
   return new Promise<void>((resolve) => {
     let settled = false;
+    let fallbackCalled = false;
     const finish = () => {
       if (settled) return;
       settled = true;
@@ -98,7 +134,8 @@ export function playPolishAudioAsync(
     currentCancelResolver = finish;
 
     const runFallback = () => {
-      if (settled) return;
+      if (settled || fallbackCalled) return;
+      fallbackCalled = true;
       if (fallbackTextPl) {
         speakWithWebSpeechAsync(fallbackTextPl, slow, finish);
       } else {
@@ -106,8 +143,8 @@ export function playPolishAudioAsync(
       }
     };
 
-    if (audioUrl) {
-      const audio = new Audio(resolveAudioUrl(audioUrl));
+    if (effectiveAudioUrl) {
+      const audio = new Audio(resolveAudioUrl(effectiveAudioUrl));
       audio.playbackRate = slow ? 0.78 : 1.0;
       currentAudio = audio;
       audio.onended = finish;

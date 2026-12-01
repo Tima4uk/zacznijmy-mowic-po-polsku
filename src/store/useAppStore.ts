@@ -12,6 +12,16 @@ import {
 import { createInitialSrsCard, scheduleNextReview, SrsCardState, SrsRating } from '@/lib/srs';
 import { findExerciseById } from '@/lib/adaptive';
 import {
+  recordDeletedCustomWordTombstone,
+  recordDeletedProfileTombstone,
+} from '@/lib/backup';
+import {
+  loadCloudSyncConfig,
+  probeServerCapabilities,
+  scheduleDebouncedCloudSync,
+  syncNowWithServer,
+} from '@/lib/cloud-sync';
+import {
   NotificationSettings,
   getDefaultNotificationSettings,
   getTodayIsoDate,
@@ -68,6 +78,7 @@ interface AppState {
   notificationSettings: NotificationSettings;
 
   hydrateFromDb: () => Promise<void>;
+  refreshActiveProfileInPlace: () => Promise<void>;
   selectModule: (moduleId: string) => void;
   setView: (view: ActiveView) => void;
   setProfileModalOpen: (isOpen: boolean) => void;
@@ -143,6 +154,88 @@ function resolveModuleIdForItem(itemId: string, fallbackModuleId: string): strin
   return fallbackModuleId;
 }
 
+async function loadProfileSnapshotFromDb(targetInput: UserProfile) {
+  let target = targetInput;
+  const today = getTodayIsoDate();
+  const profileNotifSettings = loadNotificationSettings(target.id, today);
+  const streakDays = computeStreakOnOpen({
+    storedStreakDays: target.streakDays,
+    lastActivityDate: profileNotifSettings.lastActivityDate,
+    profileLastActiveDate: target.lastActiveDate,
+    totalExercisesSolved: target.totalExercisesSolved,
+    todayIso: today,
+  });
+  if (streakDays !== target.streakDays) {
+    target = { ...target, streakDays };
+    if (db) {
+      await db.profiles.put(target);
+    }
+  }
+
+  const completedMap: Record<string, CompletedItemRecord> = {};
+  const srsMap: Record<string, SrsCardState> = {};
+  const statsMap: Record<string, ExerciseStatRecord> = {};
+  let logs: InterferenceErrorLog[] = [];
+  let customWordsList: CustomWordRecord[] = [];
+
+  if (db) {
+    const [completedList, existingCards, logsList, userWords, statsList] =
+      await Promise.all([
+        db.completedItems.where('profileId').equals(target.id).toArray(),
+        db.srsCards.where('profileId').equals(target.id).toArray(),
+        db.interferenceLogs
+          .where('profileId')
+          .equals(target.id)
+          .reverse()
+          .limit(50)
+          .toArray(),
+        db.customWords.where('profileId').equals(target.id).reverse().toArray(),
+        db.exerciseStats.where('profileId').equals(target.id).toArray(),
+      ]);
+
+    for (const item of completedList) {
+      completedMap[item.itemId] = item;
+    }
+    for (const card of existingCards) {
+      srsMap[card.vocabId] = card;
+    }
+    for (const stat of statsList) {
+      statsMap[stat.exerciseId] = stat;
+    }
+    logs = logsList;
+    customWordsList = userWords;
+
+    // Инициализируем карточки SRS в памяти (в IndexedDB сохраняются лениво при первом повторении)
+    for (const mod of ALL_MODULES) {
+      for (const vocab of mod.vocabulary) {
+        if (!srsMap[vocab.id]) {
+          srsMap[vocab.id] = createInitialSrsCard(vocab.id, mod.id, target.id);
+        }
+      }
+    }
+    for (const packWord of getAllPackWords()) {
+      if (!srsMap[packWord.id]) {
+        srsMap[packWord.id] = createInitialSrsCard(packWord.id, 'vocab-packs', target.id);
+      }
+    }
+    for (const cw of customWordsList) {
+      if (!srsMap[cw.id]) {
+        srsMap[cw.id] = createInitialSrsCard(cw.id, 'custom-words', target.id);
+      }
+    }
+  }
+
+  return {
+    target,
+    profileNotifSettings,
+    completedMap,
+    srsMap,
+    statsMap,
+    logs,
+    customWordsList,
+  };
+}
+
 export const useAppStore = create<AppState>((set, get) => ({
   isHydrated: false,
   selectedModuleId: 'mod-a0-01',
@@ -193,6 +286,7 @@ export const useAppStore = create<AppState>((set, get) => ({
       saveNotificationSettings(currentProfile.id, nextSettings);
     }
     set({ notificationSettings: nextSettings });
+    scheduleDebouncedCloudSync(() => get().refreshActiveProfileInPlace());
   },
 
   selectModule: (moduleId) => {
@@ -239,6 +333,49 @@ export const useAppStore = create<AppState>((set, get) => ({
     set({ profiles: profileList });
     await get().switchProfile(activeProfile.id);
     set({ isHydrated: true });
+
+    void probeServerCapabilities();
+    const syncCfg = loadCloudSyncConfig();
+    if (syncCfg.enabled && syncCfg.syncKey.trim().length >= 8) {
+      void syncNowWithServer().then((res) => {
+        if (res.ok) {
+          void get().refreshActiveProfileInPlace();
+        }
+      });
+    }
+  },
+
+  refreshActiveProfileInPlace: async () => {
+    if (!db) return;
+    const profileList = await db.profiles.toArray();
+    if (profileList.length === 0) return;
+
+    const currentId = get().currentProfile?.id;
+    const savedId =
+      typeof window !== 'undefined'
+        ? localStorage.getItem(STORAGE_ACTIVE_PROFILE_KEY)
+        : null;
+    const rawTarget =
+      profileList.find((p) => p.id === currentId) ||
+      profileList.find((p) => p.id === savedId) ||
+      profileList[0];
+
+    const loaded = await loadProfileSnapshotFromDb(rawTarget);
+    set({
+      profiles: profileList.map((p) =>
+        p.id === loaded.target.id ? loaded.target : p
+      ),
+      currentProfile: loaded.target,
+      completedItems: loaded.completedMap,
+      srsCards: loaded.srsMap,
+      customWords: loaded.customWordsList,
+      interferenceLogs: loaded.logs,
+      exerciseStats: loaded.statsMap,
+      streakDays: loaded.target.streakDays,
+      totalExercisesSolved: loaded.target.totalExercisesSolved,
+      correctFirstTryCount: loaded.target.correctFirstTryCount,
+      notificationSettings: loaded.profileNotifSettings,
+    });
   },
 
   createProfile: async (input) => {
@@ -262,103 +399,38 @@ export const useAppStore = create<AppState>((set, get) => ({
     set({ profiles: nextProfiles });
 
     await get().switchProfile(newProfile.id);
+    scheduleDebouncedCloudSync(() => get().refreshActiveProfileInPlace());
     return newProfile.id;
   },
 
   switchProfile: async (profileId: string) => {
     const { profiles } = get();
-    let target = profiles.find((p) => p.id === profileId);
-    if (!target) return;
+    const rawTarget = profiles.find((p) => p.id === profileId);
+    if (!rawTarget) return;
 
     if (typeof window !== 'undefined') {
-      localStorage.setItem(STORAGE_ACTIVE_PROFILE_KEY, target.id);
+      localStorage.setItem(STORAGE_ACTIVE_PROFILE_KEY, rawTarget.id);
     }
 
-    const today = getTodayIsoDate();
-    const profileNotifSettings = loadNotificationSettings(target.id, today);
-    const streakDays = computeStreakOnOpen({
-      storedStreakDays: target.streakDays,
-      lastActivityDate: profileNotifSettings.lastActivityDate,
-      profileLastActiveDate: target.lastActiveDate,
-      totalExercisesSolved: target.totalExercisesSolved,
-      todayIso: today,
-    });
-    if (streakDays !== target.streakDays) {
-      target = { ...target, streakDays };
-      if (db) {
-        await db.profiles.put(target);
-      }
-    }
-
-    const completedMap: Record<string, CompletedItemRecord> = {};
-    const srsMap: Record<string, SrsCardState> = {};
-    const statsMap: Record<string, ExerciseStatRecord> = {};
-    let logs: InterferenceErrorLog[] = [];
-    let customWordsList: CustomWordRecord[] = [];
-
-    if (db) {
-      const [completedList, existingCards, logsList, userWords, statsList] =
-        await Promise.all([
-          db.completedItems.where('profileId').equals(target.id).toArray(),
-          db.srsCards.where('profileId').equals(target.id).toArray(),
-          db.interferenceLogs
-            .where('profileId')
-            .equals(target.id)
-            .reverse()
-            .limit(50)
-            .toArray(),
-          db.customWords.where('profileId').equals(target.id).reverse().toArray(),
-          db.exerciseStats.where('profileId').equals(target.id).toArray(),
-        ]);
-
-      for (const item of completedList) {
-        completedMap[item.itemId] = item;
-      }
-      for (const card of existingCards) {
-        srsMap[card.vocabId] = card;
-      }
-      for (const stat of statsList) {
-        statsMap[stat.exerciseId] = stat;
-      }
-      logs = logsList;
-      customWordsList = userWords;
-
-      // Инициализируем карточки SRS в памяти (в IndexedDB сохраняются лениво при первом повторении)
-      for (const mod of ALL_MODULES) {
-        for (const vocab of mod.vocabulary) {
-          if (!srsMap[vocab.id]) {
-            srsMap[vocab.id] = createInitialSrsCard(vocab.id, mod.id, target.id);
-          }
-        }
-      }
-      for (const packWord of getAllPackWords()) {
-        if (!srsMap[packWord.id]) {
-          srsMap[packWord.id] = createInitialSrsCard(packWord.id, 'vocab-packs', target.id);
-        }
-      }
-      for (const cw of customWordsList) {
-        if (!srsMap[cw.id]) {
-          srsMap[cw.id] = createInitialSrsCard(cw.id, 'custom-words', target.id);
-        }
-      }
-    }
-
-    const restoredModuleId = getSavedModuleId(target.id);
+    const loaded = await loadProfileSnapshotFromDb(rawTarget);
+    const restoredModuleId = getSavedModuleId(loaded.target.id);
 
     set({
-      currentProfile: target,
-      profiles: profiles.map((p) => (p.id === target!.id ? target! : p)),
+      currentProfile: loaded.target,
+      profiles: profiles.map((p) =>
+        p.id === loaded.target.id ? loaded.target : p
+      ),
       selectedModuleId: restoredModuleId,
       activeView: { mode: 'dashboard' },
-      completedItems: completedMap,
-      srsCards: srsMap,
-      customWords: customWordsList,
-      interferenceLogs: logs,
-      exerciseStats: statsMap,
-      streakDays: target.streakDays,
-      totalExercisesSolved: target.totalExercisesSolved,
-      correctFirstTryCount: target.correctFirstTryCount,
-      notificationSettings: profileNotifSettings,
+      completedItems: loaded.completedMap,
+      srsCards: loaded.srsMap,
+      customWords: loaded.customWordsList,
+      interferenceLogs: loaded.logs,
+      exerciseStats: loaded.statsMap,
+      streakDays: loaded.target.streakDays,
+      totalExercisesSolved: loaded.target.totalExercisesSolved,
+      correctFirstTryCount: loaded.target.correctFirstTryCount,
+      notificationSettings: loaded.profileNotifSettings,
       isProfileModalOpen: false,
     });
   },
@@ -384,6 +456,7 @@ export const useAppStore = create<AppState>((set, get) => ({
       profiles: nextProfiles,
       currentProfile: currentProfile?.id === profileId ? updated : currentProfile,
     });
+    scheduleDebouncedCloudSync(() => get().refreshActiveProfileInPlace());
   },
 
   deleteProfile: async (profileId: string) => {
@@ -401,6 +474,7 @@ export const useAppStore = create<AppState>((set, get) => ({
       ]);
     }
 
+    recordDeletedProfileTombstone(profileId);
     deleteNotificationSettings(profileId);
     if (typeof window !== 'undefined') {
       try {
@@ -418,6 +492,7 @@ export const useAppStore = create<AppState>((set, get) => ({
     } else {
       set({ profiles: remainingProfiles });
     }
+    scheduleDebouncedCloudSync(() => get().refreshActiveProfileInPlace());
   },
 
   addCustomWord: async (input) => {
@@ -452,6 +527,7 @@ export const useAppStore = create<AppState>((set, get) => ({
         [newWord.id]: newCard,
       },
     }));
+    scheduleDebouncedCloudSync(() => get().refreshActiveProfileInPlace());
   },
 
   deleteCustomWord: async (wordId) => {
@@ -465,6 +541,8 @@ export const useAppStore = create<AppState>((set, get) => ({
       ]);
     }
 
+    recordDeletedCustomWordTombstone(wordId);
+
     set((state) => {
       const nextCards = { ...state.srsCards };
       delete nextCards[wordId];
@@ -473,6 +551,7 @@ export const useAppStore = create<AppState>((set, get) => ({
         srsCards: nextCards,
       };
     });
+    scheduleDebouncedCloudSync(() => get().refreshActiveProfileInPlace());
   },
 
   markItemCompleted: async (itemId, itemType, scorePercent) => {
@@ -502,6 +581,7 @@ export const useAppStore = create<AppState>((set, get) => ({
         [itemId]: record,
       },
     }));
+    scheduleDebouncedCloudSync(() => get().refreshActiveProfileInPlace());
   },
 
   recordAttempt: async (isCorrectFirstTry, meta) => {
@@ -602,6 +682,7 @@ export const useAppStore = create<AppState>((set, get) => ({
       notificationSettings: nextNotif,
       exerciseStats: nextExerciseStats,
     });
+    scheduleDebouncedCloudSync(() => get().refreshActiveProfileInPlace());
   },
 
   logInterferenceError: async (tag, exerciseId, userInput) => {
@@ -621,6 +702,7 @@ export const useAppStore = create<AppState>((set, get) => ({
     set((state) => ({
       interferenceLogs: [entry, ...state.interferenceLogs].slice(0, 50),
     }));
+    scheduleDebouncedCloudSync(() => get().refreshActiveProfileInPlace());
   },
 
   reviewSrsCard: async (vocabId, rating) => {
@@ -643,5 +725,6 @@ export const useAppStore = create<AppState>((set, get) => ({
         [vocabId]: updated,
       },
     }));
+    scheduleDebouncedCloudSync(() => get().refreshActiveProfileInPlace());
   },
 }));

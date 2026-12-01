@@ -115,6 +115,8 @@ export const AppBackupSchema = z.object({
     NotificationSettingsBackupSchema
   ),
   selectedModuleByProfile: z.record(z.string(), z.string()).optional(),
+  deletedProfileIds: z.record(z.string(), z.number()).optional(),
+  deletedCustomWordIds: z.record(z.string(), z.number()).optional(),
 });
 
 export type AppBackupPayload = z.infer<typeof AppBackupSchema>;
@@ -129,6 +131,54 @@ export interface BackupSummary {
 const ACTIVE_PROFILE_KEY = 'active_polish_profile_id';
 const SELECTED_MODULE_PREFIX = 'selected_polish_module_';
 const NOTIF_SETTINGS_PREFIX = 'polish_notif_settings_';
+const DELETED_PROFILES_KEY = 'polish_deleted_profiles_v1';
+const DELETED_CUSTOM_WORDS_KEY = 'polish_deleted_custom_words_v1';
+
+function readTombstoneMap(storageKey: string): Record<string, number> {
+  if (typeof window === 'undefined') return {};
+  try {
+    const raw = localStorage.getItem(storageKey);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw) as unknown;
+    if (!parsed || typeof parsed !== 'object') return {};
+    const out: Record<string, number> = {};
+    for (const [k, v] of Object.entries(parsed)) {
+      if (typeof v === 'number' && Number.isFinite(v)) {
+        out[k] = v;
+      }
+    }
+    return out;
+  } catch {
+    return {};
+  }
+}
+
+function writeTombstoneMap(storageKey: string, map: Record<string, number>): void {
+  if (typeof window === 'undefined') return;
+  try {
+    localStorage.setItem(storageKey, JSON.stringify(map));
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
+export function recordDeletedProfileTombstone(
+  profileId: string,
+  ts = Date.now()
+): void {
+  const map = readTombstoneMap(DELETED_PROFILES_KEY);
+  map[profileId] = Math.max(map[profileId] ?? 0, ts);
+  writeTombstoneMap(DELETED_PROFILES_KEY, map);
+}
+
+export function recordDeletedCustomWordTombstone(
+  wordId: string,
+  ts = Date.now()
+): void {
+  const map = readTombstoneMap(DELETED_CUSTOM_WORDS_KEY);
+  map[wordId] = Math.max(map[wordId] ?? 0, ts);
+  writeTombstoneMap(DELETED_CUSTOM_WORDS_KEY, map);
+}
 
 export async function exportAppBackup(): Promise<AppBackupPayload> {
   if (!db) {
@@ -184,6 +234,9 @@ export async function exportAppBackup(): Promise<AppBackupPayload> {
     }
   }
 
+  const deletedProfileIds = readTombstoneMap(DELETED_PROFILES_KEY);
+  const deletedCustomWordIds = readTombstoneMap(DELETED_CUSTOM_WORDS_KEY);
+
   return {
     version: 1,
     exportedAt: new Date().toISOString(),
@@ -196,6 +249,8 @@ export async function exportAppBackup(): Promise<AppBackupPayload> {
     exerciseStats,
     notificationSettingsByProfile,
     selectedModuleByProfile,
+    deletedProfileIds,
+    deletedCustomWordIds,
   };
 }
 
@@ -241,12 +296,12 @@ export function parseAndValidateBackup(rawJson: string): AppBackupPayload {
   return result.data;
 }
 
-export async function importAppBackup(rawJson: string): Promise<BackupSummary> {
+export async function applyBackupPayloadToLocal(
+  data: AppBackupPayload
+): Promise<BackupSummary> {
   if (!db) {
     throw new Error('База данных браузера недоступна');
   }
-
-  const data = parseAndValidateBackup(rawJson);
 
   await db.transaction(
     'rw',
@@ -324,6 +379,13 @@ export async function importAppBackup(rawJson: string): Promise<BackupSummary> {
         }
       }
 
+      if (data.deletedProfileIds) {
+        writeTombstoneMap(DELETED_PROFILES_KEY, data.deletedProfileIds);
+      }
+      if (data.deletedCustomWordIds) {
+        writeTombstoneMap(DELETED_CUSTOM_WORDS_KEY, data.deletedCustomWordIds);
+      }
+
       const validActiveId =
         data.activeProfileId &&
         data.profiles.some((p) => p.id === data.activeProfileId)
@@ -344,4 +406,9 @@ export async function importAppBackup(rawJson: string): Promise<BackupSummary> {
     srsCount: data.srsCards.length,
     customWordsCount: data.customWords.length,
   };
+}
+
+export async function importAppBackup(rawJson: string): Promise<BackupSummary> {
+  const data = parseAndValidateBackup(rawJson);
+  return applyBackupPayloadToLocal(data);
 }

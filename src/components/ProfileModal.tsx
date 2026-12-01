@@ -12,6 +12,9 @@ import {
   Sparkles,
   Download,
   Upload,
+  Cloud,
+  RefreshCw,
+  Copy,
 } from 'lucide-react';
 import { useAppStore } from '@/store/useAppStore';
 import { DEFAULT_AVATARS, DEFAULT_COLORS } from '@/types/profile';
@@ -22,6 +25,12 @@ import {
   importAppBackup,
   parseAndValidateBackup,
 } from '@/lib/backup';
+import {
+  generateSyncKey,
+  loadCloudSyncConfig,
+  saveCloudSyncConfig,
+  syncNowWithServer,
+} from '@/lib/cloud-sync';
 import { ThemeToggle } from '@/components/ThemeToggle';
 
 function formatRuProfiles(count: number): string {
@@ -59,6 +68,24 @@ export function ProfileModal() {
   const [avatar, setAvatar] = useState('🧑‍🎓');
   const [color, setColor] = useState('indigo');
   const [errorMsg, setErrorMsg] = useState('');
+  const [cloudSyncEnabled, setCloudSyncEnabled] = useState(
+    () => loadCloudSyncConfig().enabled
+  );
+  const [syncKey, setSyncKey] = useState(() => loadCloudSyncConfig().syncKey);
+  const [serverUrl, setServerUrl] = useState(
+    () => loadCloudSyncConfig().serverUrl
+  );
+  const [lastSyncedAt, setLastSyncedAt] = useState<number | null>(
+    () => loadCloudSyncConfig().lastSyncedAt
+  );
+  const [isSyncing, setIsSyncing] = useState(false);
+  const [showAdvancedServerUrl, setShowAdvancedServerUrl] = useState(() =>
+    Boolean(loadCloudSyncConfig().serverUrl.trim())
+  );
+  const [syncFeedback, setSyncFeedback] = useState<{
+    type: 'success' | 'error';
+    text: string;
+  } | null>(null);
   const dialogRef = useRef<HTMLDialogElement>(null);
   const restoreInputRef = useRef<HTMLInputElement>(null);
 
@@ -198,6 +225,72 @@ export function ProfileModal() {
             ? err.message
             : 'Не удалось импортировать резервную копию.',
       });
+    }
+  };
+
+  const handleToggleCloudSync = async (nextEnabled: boolean) => {
+    setSyncFeedback(null);
+    let nextKey = syncKey.trim();
+    if (nextEnabled && nextKey.length < 8) {
+      nextKey = generateSyncKey();
+      setSyncKey(nextKey);
+    }
+    setCloudSyncEnabled(nextEnabled);
+    saveCloudSyncConfig({
+      ...loadCloudSyncConfig(),
+      enabled: nextEnabled,
+      syncKey: nextKey,
+      serverUrl: serverUrl.trim(),
+    });
+    if (nextEnabled) {
+      await handleSyncNow(nextEnabled, nextKey, serverUrl);
+    }
+  };
+
+  const handleSyncNow = async (
+    overrideEnabled = cloudSyncEnabled,
+    overrideKey = syncKey,
+    overrideUrl = serverUrl
+  ) => {
+    setSyncFeedback(null);
+    setIsSyncing(true);
+    try {
+      const res = await syncNowWithServer({
+        enabled: overrideEnabled,
+        syncKey: overrideKey.trim(),
+        serverUrl: overrideUrl.trim(),
+      });
+      if (res.ok) {
+        setLastSyncedAt(res.syncedAt ?? Date.now());
+        await hydrateFromDb();
+        setSyncFeedback({
+          type: 'success',
+          text: '✅ Прогресс синхронизирован с сервером VPS.',
+        });
+      } else {
+        setSyncFeedback({
+          type: 'error',
+          text: res.error || 'Не удалось выполнить синхронизацию.',
+        });
+      }
+    } finally {
+      setIsSyncing(false);
+    }
+  };
+
+  const handleCopySyncKey = async () => {
+    const trimmed = syncKey.trim();
+    if (!trimmed || typeof navigator === 'undefined' || !navigator.clipboard) {
+      return;
+    }
+    try {
+      await navigator.clipboard.writeText(trimmed);
+      setSyncFeedback({
+        type: 'success',
+        text: '📋 Код синхронизации скопирован! Введите его на втором устройстве.',
+      });
+    } catch {
+      // Ignore clipboard permission errors
     }
   };
 
@@ -382,6 +475,142 @@ export function ProfileModal() {
                   </p>
                 </div>
                 <ThemeToggle variant="segmented" />
+              </div>
+
+              {/* Облачная синхронизация (VPS SQLite) */}
+              <div className="rounded-2xl border border-indigo-200 bg-indigo-50/40 p-4 space-y-3">
+                <div className="flex items-start justify-between gap-3">
+                  <div>
+                    <h3 className="text-xs font-bold uppercase tracking-wider text-slate-800 flex items-center gap-1.5">
+                      <Cloud className="h-3.5 w-3.5 text-indigo-600" aria-hidden="true" />
+                      Облачная синхронизация (VPS)
+                    </h3>
+                    <p className="text-[11px] text-slate-500 mt-0.5">
+                      Общий код связывает прогресс, карточки SRS и личные слова между телефоном и ПК.
+                    </p>
+                  </div>
+                  <label className="inline-flex cursor-pointer items-center gap-1.5 shrink-0">
+                    <input
+                      type="checkbox"
+                      checked={cloudSyncEnabled}
+                      onChange={(e) => handleToggleCloudSync(e.target.checked)}
+                      className="h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+                    />
+                    <span className="text-xs font-bold text-slate-800">
+                      {cloudSyncEnabled ? 'Вкл' : 'Выкл'}
+                    </span>
+                  </label>
+                </div>
+
+                <div className="flex flex-wrap gap-2">
+                  <input
+                    type="text"
+                    value={syncKey}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setSyncKey(val);
+                      saveCloudSyncConfig({
+                        ...loadCloudSyncConfig(),
+                        enabled: cloudSyncEnabled,
+                        syncKey: val.trim(),
+                        serverUrl: serverUrl.trim(),
+                      });
+                    }}
+                    placeholder="Код (мин. 8 символов) или создайте"
+                    aria-label="Код облачной синхронизации"
+                    className="flex-1 min-w-[160px] rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs font-mono font-bold text-slate-900 focus:border-indigo-500 focus:outline-none"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const next = generateSyncKey();
+                      setSyncKey(next);
+                      saveCloudSyncConfig({
+                        ...loadCloudSyncConfig(),
+                        enabled: cloudSyncEnabled,
+                        syncKey: next,
+                        serverUrl: serverUrl.trim(),
+                      });
+                    }}
+                    className="rounded-xl border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-100"
+                  >
+                    Создать код
+                  </button>
+                  {syncKey.trim().length > 0 && (
+                    <button
+                      type="button"
+                      onClick={handleCopySyncKey}
+                      aria-label="Скопировать код синхронизации"
+                      title="Скопировать код"
+                      className="rounded-xl border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-bold text-slate-700 hover:bg-slate-100"
+                    >
+                      <Copy className="h-3.5 w-3.5" aria-hidden="true" />
+                    </button>
+                  )}
+                </div>
+
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <button
+                    type="button"
+                    onClick={() => handleSyncNow()}
+                    disabled={isSyncing}
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-3.5 py-2 text-xs font-bold text-white hover:bg-indigo-700 disabled:opacity-50"
+                  >
+                    <RefreshCw
+                      className={`h-3.5 w-3.5 ${isSyncing ? 'animate-spin' : ''}`}
+                      aria-hidden="true"
+                    />
+                    {isSyncing ? 'Синхронизация...' : 'Синхронизировать сейчас'}
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setShowAdvancedServerUrl((v) => !v)}
+                    className="text-[11px] font-semibold text-indigo-700 hover:underline"
+                  >
+                    {showAdvancedServerUrl ? 'Скрыть адрес сервера' : 'Указать другой URL сервера'}
+                  </button>
+                </div>
+
+                {showAdvancedServerUrl && (
+                  <input
+                    type="url"
+                    value={serverUrl}
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      setServerUrl(val);
+                      saveCloudSyncConfig({
+                        ...loadCloudSyncConfig(),
+                        enabled: cloudSyncEnabled,
+                        syncKey: syncKey.trim(),
+                        serverUrl: val.trim(),
+                      });
+                    }}
+                    placeholder="По умолчанию: текущий сервер (оставьте пустым на VPS)"
+                    aria-label="URL сервера синхронизации"
+                    className="w-full rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs text-slate-900 focus:border-indigo-500 focus:outline-none"
+                  />
+                )}
+
+                {lastSyncedAt && (
+                  <p className="text-[11px] text-slate-500">
+                    Последняя синхронизация:{' '}
+                    {new Date(lastSyncedAt).toLocaleString('ru-RU')}
+                  </p>
+                )}
+
+                {syncFeedback && (
+                  <p
+                    role="status"
+                    className={`rounded-xl border px-3 py-2 text-xs font-medium ${
+                      syncFeedback.type === 'success'
+                        ? 'border-emerald-200 bg-emerald-50 text-emerald-900'
+                        : 'border-rose-200 bg-rose-50 text-rose-800'
+                    }`}
+                  >
+                    {syncFeedback.text}
+                  </p>
+                )}
               </div>
 
               {/* Резервная копия прогресса (JSON Export / Import) */}

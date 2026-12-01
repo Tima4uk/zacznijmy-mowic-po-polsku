@@ -25,10 +25,13 @@ import {
   ProgressAlertItem,
   registerPeriodicProgressSync,
   requestBrowserNotificationPermission,
+  sendServerTestWebPush,
   sendStudyNotification,
   shouldTriggerScheduledNotification,
   syncProgressSnapshotToSw,
+  syncServerWebPushSubscription,
   unregisterPeriodicProgressSync,
+  unsubscribeServerWebPush,
   updateAppBadge,
 } from '@/lib/notifications';
 
@@ -142,14 +145,20 @@ export function NotificationCenter({
     });
 
     void updateAppBadge(summary.badgeCount);
+
+    if (notificationSettings.enabled) {
+      void syncServerWebPushSubscription({
+        profileId: currentProfile?.id ?? 'prof-default',
+        settings: notificationSettings,
+        streakDays,
+        dueSrsCount: summary.dueSrsCount,
+        interactiveSubscribe: false,
+      });
+    }
   }, [
     isHydrated,
     currentProfile?.id,
-    notificationSettings.enabled,
-    notificationSettings.reminderTime,
-    notificationSettings.dailyGoalExercises,
-    notificationSettings.lastActivityDate,
-    notificationSettings.lastNotifiedDate,
+    notificationSettings,
     summary.todayIso,
     summary.todayExercisesDone,
     summary.dueSrsCount,
@@ -251,13 +260,28 @@ export function NotificationCenter({
     if (!nextEnabled) {
       updateNotificationSettings({ enabled: false });
       await unregisterPeriodicProgressSync();
-      setTestFeedback('🔕 Ежедневные браузерные напоминания выключены.');
+      await unsubscribeServerWebPush();
+      setTestFeedback('🔕 Ежедневные напоминания и Web Push выключены.');
       return;
     }
 
     const perm = await requestBrowserNotificationPermission();
     if (perm === 'granted') {
       updateNotificationSettings({ enabled: true });
+      const pushStatus = await syncServerWebPushSubscription({
+        profileId: currentProfile?.id ?? 'prof-default',
+        settings: { ...notificationSettings, enabled: true },
+        streakDays,
+        dueSrsCount: summary.dueSrsCount,
+        interactiveSubscribe: true,
+      });
+      if (pushStatus === 'subscribed' || pushStatus === 'updated') {
+        setTestFeedback(
+          '✅ Серверный Web Push (VPS) включён! Уведомления о пропусках придут автоматически, даже если браузер закрыт.'
+        );
+        return;
+      }
+
       const syncStatus = await registerPeriodicProgressSync();
       if (syncStatus === 'registered') {
         setTestFeedback(
@@ -285,6 +309,13 @@ export function NotificationCenter({
     const perm = await requestBrowserNotificationPermission();
     const msg = buildScheduledNotificationMessage(summary, streakDays);
     if (perm === 'granted') {
+      const pushOk = await sendServerTestWebPush(msg.title, msg.body);
+      if (pushOk) {
+        setTestFeedback(
+          `🔔 Серверный Web Push отправлен! Заголовок: «${msg.title}».`
+        );
+        return;
+      }
       const ok = await sendStudyNotification(
         msg.title,
         msg.body,
