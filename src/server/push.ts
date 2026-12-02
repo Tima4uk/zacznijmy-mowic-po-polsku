@@ -26,7 +26,8 @@ export interface VapidConfig {
 
 export function initOrLoadVapidConfig(repo: PolskiServerRepository): VapidConfig {
   const subject =
-    process.env.VAPID_SUBJECT || 'mailto:admin@vps-cf537829.vps.ovh.net';
+    process.env.VAPID_SUBJECT ||
+    'mailto:admin@zacznijmy-mowic-po-polsku.duckdns.org';
   const envPublic = process.env.VAPID_PUBLIC_KEY?.trim();
   const envPrivate = process.env.VAPID_PRIVATE_KEY?.trim();
 

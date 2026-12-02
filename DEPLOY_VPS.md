@@ -1,17 +1,21 @@
-# 🚀 Деплой приложения на ваш OVH VPS (`vps-cf537829.vps.ovh.net`)
+# 🚀 Деплой приложения на ваш OVH VPS (`zacznijmy-mowic-po-polsku.duckdns.org`)
 
-Эта инструкция рассчитана на **Ubuntu 26.04 (2 vCores / 4 GB RAM / 40 GB SSD)** без необходимости покупать отдельный домен: используется ваш бесплатный OVH hostname `vps-cf537829.vps.ovh.net` и автоматический HTTPS от **Caddy**.
+Эта инструкция рассчитана на **Ubuntu 26.04 (2 vCores / 4 GB RAM / 40 GB SSD, IP `57.129.120.83`)** с бесплатным доменом DuckDNS **`zacznijmy-mowic-po-polsku.duckdns.org`** и автоматическим HTTPS.
+
+> Приложение по умолчанию слушает локальный порт `127.0.0.1:3010` (можно переопределить через `APP_PORT`), поэтому оно безопасно сосуществует с другими проектами на этом же сервере (например, `slovo-dom.duckdns.org`). Скрипт установки аккуратно дописывает блок в `/etc/caddy/Caddyfile`, не стирая существующие домены, а если у вас уже работает **Nginx** или **Apache**, не ставит Caddy и печатает готовый конфиг для Nginx + Certbot.
 
 ---
 
-## Установка на Ubuntu: `systemd` + `Caddy` (без Docker)
+## Установка на Ubuntu: `systemd` + `Caddy` / `Nginx` (без Docker)
 
-Docker **не обязателен**: на чистой Ubuntu сервер уже работает нативно на **Node.js 22** (со встроенным `node:sqlite`), системном сервисе `systemd`, небольшом `.venv` для `edge-tts` и нативном `Caddy` (только для бесплатного HTTPS).
+Docker **не обязателен**: на чистой Ubuntu сервер работает нативно на **Node.js 22** (со встроенным `node:sqlite`), системном сервисе `systemd`, небольшом `.venv` для `edge-tts` и reverse proxy для бесплатного HTTPS.
 
 ### 1. Подключитесь по SSH и откройте порты 80 и 443
 
 ```bash
-ssh ubuntu@vps-cf537829.vps.ovh.net
+ssh ubuntu@57.129.120.83
+# или по домену:
+ssh ubuntu@zacznijmy-mowic-po-polsku.duckdns.org
 ```
 
 Если включён `ufw`:
@@ -24,20 +28,56 @@ sudo ufw enable
 ```
 *(Также убедитесь в панели OVH Cloud, что входящий трафик на порты 80 и 443 не заблокирован сетевым фаерволом OVH.)*
 
-### 2. Установка одной командой
+### 2. Установка одной командой (из домашней папки `~`)
 
 ```bash
-sudo mkdir -p /opt/zacznijmy-mowic-po-polsku
-sudo chown $USER:$USER /opt/zacznijmy-mowic-po-polsku
-git clone https://github.com/Tima4uk/zacznijmy-mowic-po-polsku.git /opt/zacznijmy-mowic-po-polsku
-cd /opt/zacznijmy-mowic-po-polsku
-bash scripts/setup-ubuntu-vps.sh
+cd ~
+curl -fsSL https://raw.githubusercontent.com/Tima4uk/zacznijmy-mowic-po-polsku/main/scripts/setup-ubuntu-vps.sh -o setup-polski.sh
+sudo bash setup-polski.sh zacznijmy-mowic-po-polsku.duckdns.org
 ```
 
-Скрипт `scripts/setup-ubuntu-vps.sh` сам поставит Node 22, `caddy`, `.venv` + `edge-tts`, соберёт фронтенд/бэкенд и запустит `polski-app.service` + `caddy`.
+Скрипт `setup-polski.sh` сам клонирует репозиторий в `/opt/zacznijmy-mowic-po-polsku`, поставит Node 22, `.venv` + `edge-tts`, соберёт фронтенд/бэкенд и запустит `polski-app.service` на `127.0.0.1:3010`, после чего настроит Caddy или подскажет блок для Nginx.
+
+После установки проверьте:
+```bash
+curl -s http://127.0.0.1:3010/api/health
+sudo systemctl status polski-app
+```
 
 Через 15–30 секунд приложение откроется по адресу:
-**`https://vps-cf537829.vps.ovh.net`**
+**`https://zacznijmy-mowic-po-polsku.duckdns.org`**
+
+<details>
+<summary>Если на VPS для других доменов уже используется Nginx + Certbot</summary>
+
+Скрипт установки увидит активный `nginx`, не будет ставить Caddy и выведет готовый server-блок. Сохраните его, например, в `/etc/nginx/sites-available/zacznijmy-mowic-po-polsku`:
+
+```nginx
+server {
+    listen 80;
+    server_name zacznijmy-mowic-po-polsku.duckdns.org;
+
+    client_max_body_size 10M;
+
+    location / {
+        proxy_pass http://127.0.0.1:3010;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+}
+```
+
+Затем включите сайт и выпустите SSL-сертификат:
+```bash
+sudo ln -s /etc/nginx/sites-available/zacznijmy-mowic-po-polsku /etc/nginx/sites-enabled/
+sudo nginx -t && sudo systemctl reload nginx
+sudo certbot --nginx -d zacznijmy-mowic-po-polsku.duckdns.org
+```
+
+</details>
 
 ### Полезные команды на Ubuntu
 
@@ -57,6 +97,8 @@ sudo systemctl restart polski-app
 cp /opt/zacznijmy-mowic-po-polsku/data/polski.sqlite ~/polski-backup-$(date +%F).sqlite
 ```
 
+*(Поскольку у вашего OVH VPS статический IP `57.129.120.83`, настраивать cron-обновление IP в DuckDNS не нужно.)*
+
 ---
 
 ## Что появляется после запуска на VPS
@@ -65,7 +107,7 @@ cp /opt/zacznijmy-mowic-po-polsku/data/polski.sqlite ~/polski-backup-$(date +%F)
    - Откройте **Профиль** → **Облачная синхронизация (VPS)** → нажмите **Создать код** (или введите свой от 8 символов) и включите синхронизацию.
    - Введите этот же код на втором устройстве (телефон / ноутбук) — весь прогресс, карточки SRS, статистика ошибок и личные слова автоматически объединятся без потерь.
 2. **Фоновые уведомления Web Push (VAPID):**
-   - Откройте приложение с `https://vps-cf537829.vps.ovh.net` (на iPhone/iPad предварительно добавьте PWA «На экран Домой»).
+   - Откройте приложение с `https://zacznijmy-mowic-po-polsku.duckdns.org` (на iPhone/iPad предварительно добавьте PWA «На экран Домой»).
    - Нажмите на колокольчик в шапке → включите **Ежедневное браузерное напоминание** и нажмите **Проверить уведомление (Тест)**.
    - Сервер сам проверяет расписание каждую минуту с учётом вашего часового пояса и присылает пуш о пропущенных днях и карточках SRS даже при закрытом браузере.
 3. **Нейроозвучка личных слов (`Edge-TTS`):**
@@ -78,7 +120,7 @@ cp /opt/zacznijmy-mowic-po-polsku/data/polski.sqlite ~/polski-backup-$(date +%F)
 В настройках GitHub-репозитория (*Settings → Secrets and variables → Actions*) добавьте:
 - **Variable:** `VPS_DEPLOY_ENABLED` = `true`
 - **Secrets:**
-  - `VPS_HOST` = `vps-cf537829.vps.ovh.net`
+  - `VPS_HOST` = `zacznijmy-mowic-po-polsku.duckdns.org` (или `57.129.120.83`)
   - `VPS_USER` = ваш SSH-пользователь (`ubuntu`)
   - `VPS_SSH_KEY` = приватный SSH-ключ для входа на VPS
 
