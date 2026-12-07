@@ -70,8 +70,8 @@ export const COURSE_ROADMAP: RoadmapMilestone[] = [
     titlePl: 'Co robiłeś wczoraj? Czas przeszły + Egzamin A1',
     titleRu: 'Вчера и раньше: Прошедшее время + Рубежный экзамен A1',
     grammarFocus: 'Czas przeszły во всех лицах и родах (-łem/-łam, -liśmy/-łyśmy)',
-    realLifeScenario: 'Рассказ о переезде в Польшу и сдача первого 5-модульного среза A1',
-    status: 'upcoming',
+    realLifeScenario: 'Рассказ о переезде в Польшу и сдача первого 6-модульного среза A1',
+    status: 'available',
   },
   {
     releaseNumber: 7,

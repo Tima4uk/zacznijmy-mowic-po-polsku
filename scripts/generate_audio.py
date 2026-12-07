@@ -451,6 +451,118 @@ AUDIO_MODULES = {
             "biuro, w biurze. Od poniedziałku do środy pracuję w biurze w centrum.",
         ),
     ],
+    "mod-a1-05": [
+        (
+            "ex-przeprowadzka-story.mp3",
+            VOICE_FEMALE,
+            "Rok temu przeprowadziłam się z Mińska do Gdańska. Na początku nie mówiłam dobrze po polsku, ale dużo się uczyłam. W zeszłym tygodniu poszłam sama do urzędu i bez problemu odebrałam swój numer PESEL.",
+        ),
+        (
+            "ex-exam-a1-audio.mp3",
+            VOICE_MALE,
+            "Pięć minut temu kupiłem w automacie bilet normalny do Poznania, ale zapomniałem zapytać, z którego peronu odjeżdża pociąg. Czy może mi Pani powiedzieć? Oczywiście, z peronu drugiego, tor czwarty.",
+        ),
+        (
+            "dlg-1.mp3",
+            VOICE_MALE,
+            "Panie Pawle, a kiedy właściwie przeprowadziliście się Państwo do Wrocławia?",
+        ),
+        (
+            "dlg-2.mp3",
+            VOICE_MALE,
+            "Przyjechaliśmy do Polski dwa lata temu. Najpierw mieszkaliśmy przez miesiąc u znajomych w Warszawie.",
+        ),
+        (
+            "dlg-3.mp3",
+            VOICE_MALE,
+            "A jak znalazł Pan tutaj pracę i mieszkanie?",
+        ),
+        (
+            "dlg-4.mp3",
+            VOICE_MALE,
+            "Zacząłem szukać pracy jeszcze przed wyjazdem. W końcu znalazłem dobrą ofertę we Wrocławiu i wynajęliśmy to mieszkanie.",
+        ),
+        (
+            "dlg-5.mp3",
+            VOICE_MALE,
+            "Czy mieli Państwo na początku dużo kłopotów z językiem polskim?",
+        ),
+        (
+            "dlg-6.mp3",
+            VOICE_MALE,
+            "Trochę tak, ale codziennie rozmawialiśmy po polsku i w zeszłym tygodniu złożyłem już wniosek o kartę pobytu bez tłumacza!",
+        ),
+        (
+            "quest-npc-1.mp3",
+            VOICE_FEMALE,
+            "Dzień dobry! Kiedy przyjechał Pan do Polski i gdzie Pan wcześniej pracował?",
+        ),
+        (
+            "quest-npc-2.mp3",
+            VOICE_FEMALE,
+            "Rozumiem! A co udało się Panu załatwić w zeszłym tygodniu?",
+        ),
+        (
+            "voc-wczoraj.mp3",
+            VOICE_FEMALE,
+            "wczoraj, przedwczoraj. Wczoraj byliśmy w kinie, a przedwczoraj pracowaliśmy w domu.",
+        ),
+        (
+            "voc-temu.mp3",
+            VOICE_MALE,
+            "dwa lata temu. Przeprowadziliśmy się do Polski dwa lata temu.",
+        ),
+        (
+            "voc-zeszly.mp3",
+            VOICE_FEMALE,
+            "w zeszłym tygodniu, w zeszłym roku. W zeszłym tygodniu zaczęliśmy nowy kurs języka polskiego.",
+        ),
+        (
+            "voc-przeprowadzic.mp3",
+            VOICE_MALE,
+            "przeprowadzić się. W zeszłym roku przeprowadziliśmy się z Białorusi do Gdańska.",
+        ),
+        (
+            "voc-przyjechac.mp3",
+            VOICE_MALE,
+            "przyjechać. Przyjechałem pociągiem rano i od razu poszedłem na kawę.",
+        ),
+        (
+            "voc-wynajac.mp3",
+            VOICE_FEMALE,
+            "wynająć. W końcu wynajęliśmy ciche mieszkanie blisko parku.",
+        ),
+        (
+            "voc-znalezc.mp3",
+            VOICE_MALE,
+            "znaleźć. Szukałem długo kluczy i w końcu znalazłem je pod stołem.",
+        ),
+        (
+            "voc-zaczac.mp3",
+            VOICE_FEMALE,
+            "zacząć. Kiedy zacząłeś uczyć się języka polskiego?",
+        ),
+        (
+            "voc-wziac.mp3",
+            VOICE_MALE,
+            "wziąć. Czy wziąłeś paszport i wniosek do urzędu?",
+        ),
+        (
+            "voc-moc.mp3",
+            VOICE_FEMALE,
+            "móc. Przepraszam, ale wczoraj nie mogłem zadzwonić.",
+        ),
+        (
+            "voc-zapomniec.mp3",
+            VOICE_MALE,
+            "zapomnieć. Niestety zapomniałem dokumentów w domu.",
+        ),
+        (
+            "voc-zlozyc.mp3",
+            VOICE_FEMALE,
+            "złożyć wniosek. W zeszłym tygodniu złożyłem wniosek o kartę pobytu.",
+        ),
+    ],
 }
 
 
