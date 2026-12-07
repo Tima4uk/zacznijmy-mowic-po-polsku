@@ -27,6 +27,7 @@ export interface PushSubscriptionRecord {
   endpoint: string;
   subscriptionJson: string;
   profileId: string;
+  profileName: string;
   accountHash: string | null;
   timezone: string;
   reminderTime: string;
@@ -67,9 +68,10 @@ export function openPolskiSqliteDb(dataDir: string): SqliteDatabaseLike {
     );
 
     CREATE TABLE IF NOT EXISTS push_subscriptions (
-      endpoint TEXT PRIMARY KEY,
+      endpoint TEXT NOT NULL,
       subscription_json TEXT NOT NULL,
       profile_id TEXT NOT NULL,
+      profile_name TEXT NOT NULL DEFAULT '',
       account_hash TEXT,
       timezone TEXT NOT NULL DEFAULT 'Europe/Warsaw',
       reminder_time TEXT NOT NULL DEFAULT '19:00',
@@ -77,9 +79,59 @@ export function openPolskiSqliteDb(dataDir: string): SqliteDatabaseLike {
       enabled INTEGER NOT NULL DEFAULT 1,
       last_pushed_date TEXT NOT NULL DEFAULT '',
       snapshot_json TEXT NOT NULL DEFAULT '{}',
-      updated_at INTEGER NOT NULL
+      updated_at INTEGER NOT NULL,
+      PRIMARY KEY (endpoint, profile_id)
     );
   `);
+
+  // Миграция v1 -> v2: составной PK (endpoint, profile_id) и колонка profile_name
+  const pushCols = db.prepare('PRAGMA table_info(push_subscriptions)').all();
+  const hasProfileName = pushCols.some((c) => c.name === 'profile_name');
+  const profilePk = Number(
+    pushCols.find((c) => c.name === 'profile_id')?.pk ?? 0
+  );
+  if (!hasProfileName || profilePk === 0) {
+    db.exec(`
+      BEGIN TRANSACTION;
+      CREATE TABLE push_subscriptions_v2 (
+        endpoint TEXT NOT NULL,
+        subscription_json TEXT NOT NULL,
+        profile_id TEXT NOT NULL,
+        profile_name TEXT NOT NULL DEFAULT '',
+        account_hash TEXT,
+        timezone TEXT NOT NULL DEFAULT 'Europe/Warsaw',
+        reminder_time TEXT NOT NULL DEFAULT '19:00',
+        daily_goal_exercises INTEGER NOT NULL DEFAULT 10,
+        enabled INTEGER NOT NULL DEFAULT 1,
+        last_pushed_date TEXT NOT NULL DEFAULT '',
+        snapshot_json TEXT NOT NULL DEFAULT '{}',
+        updated_at INTEGER NOT NULL,
+        PRIMARY KEY (endpoint, profile_id)
+      );
+      INSERT INTO push_subscriptions_v2 (
+        endpoint, subscription_json, profile_id, profile_name, account_hash,
+        timezone, reminder_time, daily_goal_exercises, enabled, last_pushed_date,
+        snapshot_json, updated_at
+      )
+      SELECT
+        endpoint,
+        subscription_json,
+        profile_id,
+        ${hasProfileName ? 'profile_name' : "''"},
+        account_hash,
+        timezone,
+        reminder_time,
+        daily_goal_exercises,
+        enabled,
+        last_pushed_date,
+        snapshot_json,
+        updated_at
+      FROM push_subscriptions;
+      DROP TABLE push_subscriptions;
+      ALTER TABLE push_subscriptions_v2 RENAME TO push_subscriptions;
+      COMMIT;
+    `);
+  }
 
   return db;
 }
@@ -93,6 +145,7 @@ export interface PolskiServerRepository {
     endpoint: string;
     subscriptionJson: string;
     profileId: string;
+    profileName?: string;
     accountHash: string | null;
     timezone: string;
     reminderTime: string;
@@ -100,10 +153,14 @@ export interface PolskiServerRepository {
     enabled: boolean;
     snapshot: PushSnapshotData;
   }): void;
-  getPushSubscription(endpoint: string): PushSubscriptionRecord | null;
+  getPushSubscription(
+    endpoint: string,
+    profileId?: string
+  ): PushSubscriptionRecord | null;
   listEnabledPushSubscriptions(): PushSubscriptionRecord[];
-  markPushSent(endpoint: string, dateIso: string): void;
-  deletePushSubscription(endpoint: string): void;
+  markPushSent(endpoint: string, profileId: string, dateIso: string): void;
+  deletePushSubscription(endpoint: string, profileId?: string): void;
+  countPushSubscriptionsForEndpoint(endpoint: string): number;
   close(): void;
 }
 
@@ -120,6 +177,7 @@ function mapPushRow(row: Record<string, unknown>): PushSubscriptionRecord {
     endpoint: String(row.endpoint),
     subscriptionJson: String(row.subscription_json),
     profileId: String(row.profile_id),
+    profileName: String(row.profile_name || ''),
     accountHash:
       typeof row.account_hash === 'string' && row.account_hash.length > 0
         ? row.account_hash
@@ -155,13 +213,13 @@ export function createSqliteRepository(
 
   const upsertPushStmt = db.prepare(`
     INSERT INTO push_subscriptions (
-      endpoint, subscription_json, profile_id, account_hash, timezone,
+      endpoint, subscription_json, profile_id, profile_name, account_hash, timezone,
       reminder_time, daily_goal_exercises, enabled, last_pushed_date, snapshot_json, updated_at
     )
-    VALUES (?, ?, ?, ?, ?, ?, ?, ?, '', ?, ?)
-    ON CONFLICT(endpoint) DO UPDATE SET
+    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, '', ?, ?)
+    ON CONFLICT(endpoint, profile_id) DO UPDATE SET
       subscription_json = excluded.subscription_json,
-      profile_id = excluded.profile_id,
+      profile_name = excluded.profile_name,
       account_hash = excluded.account_hash,
       timezone = excluded.timezone,
       reminder_time = excluded.reminder_time,
@@ -171,17 +229,26 @@ export function createSqliteRepository(
       updated_at = excluded.updated_at
   `);
 
-  const getPushStmt = db.prepare(
-    'SELECT * FROM push_subscriptions WHERE endpoint = ?'
+  const getPushByProfileStmt = db.prepare(
+    'SELECT * FROM push_subscriptions WHERE endpoint = ? AND profile_id = ?'
+  );
+  const getPushLatestStmt = db.prepare(
+    'SELECT * FROM push_subscriptions WHERE endpoint = ? ORDER BY updated_at DESC LIMIT 1'
   );
   const listEnabledPushStmt = db.prepare(
     'SELECT * FROM push_subscriptions WHERE enabled = 1'
   );
   const markPushSentStmt = db.prepare(
-    'UPDATE push_subscriptions SET last_pushed_date = ?, updated_at = ? WHERE endpoint = ?'
+    'UPDATE push_subscriptions SET last_pushed_date = ?, updated_at = ? WHERE endpoint = ? AND profile_id = ?'
   );
-  const deletePushStmt = db.prepare(
+  const deletePushByProfileStmt = db.prepare(
+    'DELETE FROM push_subscriptions WHERE endpoint = ? AND profile_id = ?'
+  );
+  const deletePushAllStmt = db.prepare(
     'DELETE FROM push_subscriptions WHERE endpoint = ?'
+  );
+  const countPushByEndpointStmt = db.prepare(
+    'SELECT COUNT(*) AS cnt FROM push_subscriptions WHERE endpoint = ? AND enabled = 1'
   );
 
   return {
@@ -206,6 +273,7 @@ export function createSqliteRepository(
         input.endpoint,
         input.subscriptionJson,
         input.profileId,
+        input.profileName?.trim() || '',
         input.accountHash,
         input.timezone,
         input.reminderTime,
@@ -215,18 +283,28 @@ export function createSqliteRepository(
         Date.now()
       );
     },
-    getPushSubscription(endpoint) {
-      const row = getPushStmt.get(endpoint);
+    getPushSubscription(endpoint, profileId) {
+      const row = profileId
+        ? getPushByProfileStmt.get(endpoint, profileId)
+        : getPushLatestStmt.get(endpoint);
       return row ? mapPushRow(row) : null;
     },
     listEnabledPushSubscriptions() {
       return listEnabledPushStmt.all().map(mapPushRow);
     },
-    markPushSent(endpoint, dateIso) {
-      markPushSentStmt.run(dateIso, Date.now(), endpoint);
+    markPushSent(endpoint, profileId, dateIso) {
+      markPushSentStmt.run(dateIso, Date.now(), endpoint, profileId);
     },
-    deletePushSubscription(endpoint) {
-      deletePushStmt.run(endpoint);
+    deletePushSubscription(endpoint, profileId) {
+      if (profileId) {
+        deletePushByProfileStmt.run(endpoint, profileId);
+      } else {
+        deletePushAllStmt.run(endpoint);
+      }
+    },
+    countPushSubscriptionsForEndpoint(endpoint) {
+      const row = countPushByEndpointStmt.get(endpoint);
+      return row ? Number(row.cnt || 0) : 0;
     },
     close() {
       db.close();

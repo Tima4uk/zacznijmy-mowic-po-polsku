@@ -1,10 +1,12 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { createRequire } from 'node:module';
 import { AddressInfo } from 'node:net';
 import { afterEach, describe, it, expect, vi } from 'vitest';
 import { createPolskiHttpServer } from '../app';
 import { runPushScheduleTick } from '../push';
+import { createSqliteRepository, openPolskiSqliteDb } from '../sqlite';
 import { AppBackupPayload } from '../../lib/backup';
 import { getDefaultNotificationSettings } from '../../lib/notifications';
 
@@ -280,5 +282,176 @@ describe('VPS Node Server API & Scheduler', () => {
     });
     expect(nextDayTick.deleted).toBe(1);
     expect(handle.repo.listEnabledPushSubscriptions()).toHaveLength(0);
+  });
+
+  it('5. Supports multiple profiles on the same Push endpoint and migrates v1 SQLite', async () => {
+    const { handle, baseUrl } = await startTestServer();
+    const sharedSub = {
+      endpoint: 'https://push.example.test/shared-tablet',
+      keys: { p256dh: 'p256dh-shared', auth: 'auth-shared' },
+    };
+
+    const subAnya = await fetch(`${baseUrl}/api/push/subscribe`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        subscription: sharedSub,
+        profileId: 'prof-1',
+        profileName: 'Аня',
+        timezone: 'Europe/Warsaw',
+        reminderTime: '19:00',
+        dailyGoalExercises: 10,
+        enabled: true,
+        snapshot: {
+          todayDate: '2026-12-01',
+          todayExercisesDone: 2,
+          streakDays: 3,
+          dueSrsCount: 1,
+        },
+      }),
+    });
+    expect(subAnya.status).toBe(200);
+
+    const subPasha = await fetch(`${baseUrl}/api/push/subscribe`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        subscription: sharedSub,
+        profileId: 'prof-2',
+        profileName: 'Паша',
+        timezone: 'Europe/Warsaw',
+        reminderTime: '19:00',
+        dailyGoalExercises: 10,
+        enabled: true,
+        snapshot: {
+          todayDate: '2026-12-01',
+          todayExercisesDone: 4,
+          streakDays: 5,
+          dueSrsCount: 0,
+        },
+      }),
+    });
+    expect(subPasha.status).toBe(200);
+    expect(handle.repo.listEnabledPushSubscriptions()).toHaveLength(2);
+
+    const sentPayloads: Array<{
+      title: string;
+      tag: string;
+      url: string;
+      profileId: string;
+    }> = [];
+    const sendPushSpy = vi.fn(async (_sub: unknown, payloadJson: string) => {
+      sentPayloads.push(JSON.parse(payloadJson));
+      return { statusCode: 201 };
+    });
+
+    const tick = await runPushScheduleTick({
+      repo: handle.repo,
+      sendPush: sendPushSpy,
+      now: new Date('2026-12-01T18:05:00.000Z'),
+    });
+    expect(tick.sent).toBe(2);
+    expect(sentPayloads).toHaveLength(2);
+
+    const anyaPayload = sentPayloads.find((p) => p.profileId === 'prof-1');
+    const pashaPayload = sentPayloads.find((p) => p.profileId === 'prof-2');
+    expect(anyaPayload?.title).toMatch(/^Аня: /);
+    expect(anyaPayload?.tag).toBe('polish-daily-missed-progress-prof-1');
+    expect(anyaPayload?.url).toBe('/?profile=prof-1');
+    expect(pashaPayload?.title).toMatch(/^Паша: /);
+    expect(pashaPayload?.tag).toBe('polish-daily-missed-progress-prof-2');
+    expect(pashaPayload?.url).toBe('/?profile=prof-2');
+
+    // Unsubscribe only prof-2 -> prof-1 must stay enabled
+    const unsubPasha = await fetch(`${baseUrl}/api/push/unsubscribe`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        endpoint: sharedSub.endpoint,
+        profileId: 'prof-2',
+      }),
+    });
+    expect(unsubPasha.status).toBe(200);
+    const unsubBody = (await unsubPasha.json()) as {
+      ok: boolean;
+      remainingForEndpoint: number;
+    };
+    expect(unsubBody.remainingForEndpoint).toBe(1);
+    const remaining = handle.repo.listEnabledPushSubscriptions();
+    expect(remaining).toHaveLength(1);
+    expect(remaining[0].profileId).toBe('prof-1');
+
+    // Legacy v1 SQLite migration test (endpoint TEXT PRIMARY KEY, no profile_name column)
+    const legacyTmp = fs.mkdtempSync(path.join(os.tmpdir(), 'polski-v1-mig-'));
+    try {
+      const legacyDbPath = path.join(legacyTmp, 'polski.sqlite');
+      const require = createRequire(import.meta.url);
+      const { DatabaseSync } = require('node:sqlite') as {
+        DatabaseSync: new (filename: string) => {
+          exec(sql: string): void;
+          close(): void;
+        };
+      };
+      const legacyDb = new DatabaseSync(legacyDbPath);
+      legacyDb.exec(`
+        CREATE TABLE server_meta (key TEXT PRIMARY KEY, value TEXT NOT NULL, updated_at INTEGER NOT NULL);
+        CREATE TABLE sync_accounts (account_hash TEXT PRIMARY KEY, payload_json TEXT NOT NULL, updated_at INTEGER NOT NULL);
+        CREATE TABLE push_subscriptions (
+          endpoint TEXT PRIMARY KEY,
+          subscription_json TEXT NOT NULL,
+          profile_id TEXT NOT NULL,
+          account_hash TEXT,
+          timezone TEXT NOT NULL DEFAULT 'Europe/Warsaw',
+          reminder_time TEXT NOT NULL DEFAULT '19:00',
+          daily_goal_exercises INTEGER NOT NULL DEFAULT 10,
+          enabled INTEGER NOT NULL DEFAULT 1,
+          last_pushed_date TEXT NOT NULL DEFAULT '',
+          snapshot_json TEXT NOT NULL DEFAULT '{}',
+          updated_at INTEGER NOT NULL
+        );
+        INSERT INTO push_subscriptions (
+          endpoint, subscription_json, profile_id, account_hash, timezone,
+          reminder_time, daily_goal_exercises, enabled, last_pushed_date, snapshot_json, updated_at
+        ) VALUES (
+          'https://push.example.test/legacy-ep',
+          '{"endpoint":"https://push.example.test/legacy-ep","keys":{"p256dh":"k","auth":"a"}}',
+          'prof-legacy-1',
+          NULL,
+          'Europe/Warsaw',
+          '19:00',
+          10,
+          1,
+          '',
+          '{}',
+          123456
+        );
+      `);
+      legacyDb.close();
+
+      const migratedDb = openPolskiSqliteDb(legacyTmp);
+      const migratedRepo = createSqliteRepository(migratedDb);
+      migratedRepo.upsertPushSubscription({
+        endpoint: 'https://push.example.test/legacy-ep',
+        subscriptionJson:
+          '{"endpoint":"https://push.example.test/legacy-ep","keys":{"p256dh":"k","auth":"a"}}',
+        profileId: 'prof-legacy-2',
+        profileName: 'Денис',
+        accountHash: null,
+        timezone: 'Europe/Warsaw',
+        reminderTime: '20:00',
+        dailyGoalExercises: 12,
+        enabled: true,
+        snapshot: {},
+      });
+
+      const migratedRows = migratedRepo.listEnabledPushSubscriptions();
+      expect(migratedRows.map((r) => r.profileId).sort()).toEqual([
+        'prof-legacy-1',
+        'prof-legacy-2',
+      ]);
+      migratedRepo.close();
+    } finally {
+      fs.rmSync(legacyTmp, { recursive: true, force: true });
+    }
   });
 });

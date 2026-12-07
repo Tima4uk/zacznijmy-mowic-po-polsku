@@ -23,6 +23,7 @@ import { getAllPackWords } from '@/content/vocab-packs';
 import { isActiveLexiconMastered, isCardReviewed } from '@/lib/srs';
 import { computeSkillRadar, selectWeakSpotExercises } from '@/lib/adaptive';
 import { getTodayIsoDate } from '@/lib/notifications';
+import { markProfilePickedThisSession } from '@/lib/profile-preferences';
 import { useAppStore } from '@/store/useAppStore';
 import { InstallPrompt } from '@/components/InstallPrompt';
 import { NotificationCenter } from '@/components/NotificationCenter';
@@ -78,6 +79,13 @@ const ProfileModal = dynamic(
   () => import('@/components/ProfileModal').then((m) => m.ProfileModal),
   { ssr: false }
 );
+const ProfileChooserOverlay = dynamic(
+  () =>
+    import('@/components/ProfileChooserOverlay').then(
+      (m) => m.ProfileChooserOverlay
+    ),
+  { ssr: false }
+);
 
 export default function HomePage() {
   const {
@@ -87,7 +95,9 @@ export default function HomePage() {
     selectModule,
     activeView,
     setView,
+    profiles,
     currentProfile,
+    switchProfile,
     isProfileModalOpen,
     setProfileModalOpen,
     completedItems,
@@ -108,6 +118,21 @@ export default function HomePage() {
   useEffect(() => {
     hydrateFromDb();
   }, [hydrateFromDb]);
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || !('serviceWorker' in navigator)) return;
+    const onSwMessage = (event: MessageEvent) => {
+      const data = event.data as { type?: string; profileId?: string } | null;
+      if (data?.type === 'SWITCH_PROFILE' && typeof data.profileId === 'string') {
+        markProfilePickedThisSession();
+        void switchProfile(data.profileId);
+      }
+    };
+    navigator.serviceWorker.addEventListener('message', onSwMessage);
+    return () => {
+      navigator.serviceWorker.removeEventListener('message', onSwMessage);
+    };
+  }, [switchProfile]);
 
   const skillRadar = useMemo(
     () => computeSkillRadar(exerciseStats),
@@ -222,7 +247,13 @@ export default function HomePage() {
               title="Переключить или создать профиль ученика"
             >
               <span className="text-sm">{currentProfile?.avatar || '🦉'}</span>
-              <span className="hidden sm:inline max-w-[110px] truncate font-semibold">
+              <span
+                className={
+                  profiles.length >= 2
+                    ? 'inline max-w-[76px] sm:max-w-[110px] truncate font-semibold'
+                    : 'hidden sm:inline max-w-[110px] truncate font-semibold'
+                }
+              >
                 {currentProfile?.name || 'Ученик'}
               </span>
             </button>
@@ -701,6 +732,8 @@ export default function HomePage() {
           onClose={() => setIsGrammarOpen(false)}
         />
       )}
+
+      <ProfileChooserOverlay />
 
       {isProfileModalOpen && <ProfileModal />}
     </div>

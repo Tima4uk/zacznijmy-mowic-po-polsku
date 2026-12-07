@@ -15,6 +15,7 @@ import {
   recordDeletedCustomWordTombstone,
   recordDeletedProfileTombstone,
 } from '@/lib/backup';
+import { markProfilePickedThisSession } from '@/lib/profile-preferences';
 import {
   loadCloudSyncConfig,
   probeServerCapabilities,
@@ -322,13 +323,38 @@ export const useAppStore = create<AppState>((set, get) => ({
       profileList = [defaultProfile];
     }
 
+    const urlProfileId =
+      typeof window !== 'undefined'
+        ? new URLSearchParams(window.location.search).get('profile')
+        : null;
+    const requestedProfile = urlProfileId
+      ? profileList.find((p) => p.id === urlProfileId)
+      : undefined;
+
+    if (requestedProfile && typeof window !== 'undefined') {
+      markProfilePickedThisSession();
+      try {
+        const cleanUrl = new URL(window.location.href);
+        cleanUrl.searchParams.delete('profile');
+        window.history.replaceState(
+          null,
+          '',
+          `${cleanUrl.pathname}${cleanUrl.search}${cleanUrl.hash}`
+        );
+      } catch {
+        // Ignore history errors
+      }
+    }
+
     const savedProfileId =
       typeof window !== 'undefined'
         ? localStorage.getItem(STORAGE_ACTIVE_PROFILE_KEY)
         : null;
 
     const activeProfile =
-      profileList.find((p) => p.id === savedProfileId) || profileList[0];
+      requestedProfile ||
+      profileList.find((p) => p.id === savedProfileId) ||
+      profileList[0];
 
     set({ profiles: profileList });
     await get().switchProfile(activeProfile.id);
@@ -398,6 +424,7 @@ export const useAppStore = create<AppState>((set, get) => ({
     const nextProfiles = [...get().profiles, newProfile];
     set({ profiles: nextProfiles });
 
+    markProfilePickedThisSession();
     await get().switchProfile(newProfile.id);
     scheduleDebouncedCloudSync(() => get().refreshActiveProfileInPlace());
     return newProfile.id;

@@ -46,6 +46,7 @@ export function NotificationCenter({
 }: NotificationCenterProps) {
   const {
     isHydrated,
+    profiles,
     currentProfile,
     streakDays,
     srsCards,
@@ -149,6 +150,7 @@ export function NotificationCenter({
     if (notificationSettings.enabled) {
       void syncServerWebPushSubscription({
         profileId: currentProfile?.id ?? 'prof-default',
+        profileName: currentProfile?.name,
         settings: notificationSettings,
         streakDays,
         dueSrsCount: summary.dueSrsCount,
@@ -158,6 +160,7 @@ export function NotificationCenter({
   }, [
     isHydrated,
     currentProfile?.id,
+    currentProfile?.name,
     notificationSettings,
     summary.todayIso,
     summary.todayExercisesDone,
@@ -189,7 +192,15 @@ export function NotificationCenter({
           profileCreatedAt: currentProfile?.createdAt,
         });
         const msg = buildScheduledNotificationMessage(freshSummary, streakDays);
-        const sent = await sendStudyNotification(msg.title, msg.body);
+        const titleWithProfile =
+          profiles.length > 1 && currentProfile?.name
+            ? `${currentProfile.name}: ${msg.title}`
+            : msg.title;
+        const sent = await sendStudyNotification(
+          titleWithProfile,
+          msg.body,
+          `polish-study-reminder-${currentProfile?.id ?? 'default'}`
+        );
         if (sent) {
           updateNotificationSettings({ lastNotifiedDate: currentToday });
         }
@@ -214,9 +225,12 @@ export function NotificationCenter({
     };
   }, [
     isHydrated,
+    profiles.length,
     notificationSettings,
     srsCards,
     streakDays,
+    currentProfile?.id,
+    currentProfile?.name,
     currentProfile?.totalExercisesSolved,
     currentProfile?.lastActiveDate,
     currentProfile?.createdAt,
@@ -260,8 +274,8 @@ export function NotificationCenter({
     if (!nextEnabled) {
       updateNotificationSettings({ enabled: false });
       await unregisterPeriodicProgressSync();
-      await unsubscribeServerWebPush();
-      setTestFeedback('🔕 Ежедневные напоминания и Web Push выключены.');
+      await unsubscribeServerWebPush(currentProfile?.id);
+      setTestFeedback('🔕 Ежедневные напоминания и Web Push для этого профиля выключены.');
       return;
     }
 
@@ -270,6 +284,7 @@ export function NotificationCenter({
       updateNotificationSettings({ enabled: true });
       const pushStatus = await syncServerWebPushSubscription({
         profileId: currentProfile?.id ?? 'prof-default',
+        profileName: currentProfile?.name,
         settings: { ...notificationSettings, enabled: true },
         streakDays,
         dueSrsCount: summary.dueSrsCount,
@@ -308,28 +323,36 @@ export function NotificationCenter({
   const handleSendTestNotification = async () => {
     const perm = await requestBrowserNotificationPermission();
     const msg = buildScheduledNotificationMessage(summary, streakDays);
+    const titleWithProfile =
+      profiles.length > 1 && currentProfile?.name
+        ? `${currentProfile.name}: ${msg.title}`
+        : msg.title;
     if (perm === 'granted') {
-      const pushOk = await sendServerTestWebPush(msg.title, msg.body);
+      const pushOk = await sendServerTestWebPush(
+        titleWithProfile,
+        msg.body,
+        currentProfile?.id
+      );
       if (pushOk) {
         setTestFeedback(
-          `🔔 Серверный Web Push отправлен! Заголовок: «${msg.title}».`
+          `🔔 Серверный Web Push отправлен! Заголовок: «${titleWithProfile}».`
         );
         return;
       }
       const ok = await sendStudyNotification(
-        msg.title,
+        titleWithProfile,
         msg.body,
-        'polish-study-reminder-test'
+        `polish-study-reminder-test-${currentProfile?.id ?? 'default'}`
       );
       if (ok) {
         setTestFeedback(
-          `🔔 Тестовое уведомление отправлено! Заголовок: «${msg.title}».`
+          `🔔 Тестовое уведомление отправлено! Заголовок: «${titleWithProfile}».`
         );
         return;
       }
     }
     setTestFeedback(
-      `🦉 Напоминание (внутри приложения): ${msg.title} — ${msg.body}`
+      `🦉 Напоминание (внутри приложения): ${titleWithProfile} — ${msg.body}`
     );
   };
 

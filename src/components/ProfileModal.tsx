@@ -31,6 +31,10 @@ import {
   saveCloudSyncConfig,
   syncNowWithServer,
 } from '@/lib/cloud-sync';
+import {
+  loadAskProfileOnLaunch,
+  saveAskProfileOnLaunch,
+} from '@/lib/profile-preferences';
 import { ThemeToggle } from '@/components/ThemeToggle';
 
 function formatRuProfiles(count: number): string {
@@ -56,6 +60,10 @@ export function ProfileModal() {
 
   const [isCreating, setIsCreating] = useState(false);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  const [deleteConfirmName, setDeleteConfirmName] = useState('');
+  const [askProfileOnLaunch, setAskProfileOnLaunch] = useState(() =>
+    loadAskProfileOnLaunch()
+  );
   const [backupFeedback, setBackupFeedback] = useState<{
     type: 'success' | 'error';
     text: string;
@@ -154,6 +162,7 @@ export function ProfileModal() {
     if (profiles.length <= 1) return;
     await deleteProfile(profileId);
     setConfirmDeleteId(null);
+    setDeleteConfirmName('');
   };
 
   const handleExportBackup = async () => {
@@ -300,6 +309,7 @@ export function ProfileModal() {
       {...({ closedby: 'any' } as React.DialogHTMLAttributes<HTMLDialogElement>)}
       onClose={() => {
         setConfirmDeleteId(null);
+        setDeleteConfirmName('');
         setPendingRestore(null);
         setProfileModalOpen(false);
       }}
@@ -347,10 +357,14 @@ export function ProfileModal() {
                       DEFAULT_COLORS.find((c) => c.id === p.color) ||
                       DEFAULT_COLORS[0];
 
+                    const isNameConfirmed =
+                      deleteConfirmName.trim().toLowerCase() ===
+                      p.name.trim().toLowerCase();
+
                     return (
                       <div
                         key={p.id}
-                        className={`group relative flex items-center justify-between p-4 rounded-2xl border-2 transition-all ${
+                        className={`group relative rounded-2xl border-2 p-4 transition-all ${
                           isActive
                             ? 'border-indigo-600 bg-indigo-50/40 shadow-sm'
                             : 'border-slate-100 bg-white hover:border-slate-300 hover:bg-slate-50 cursor-pointer'
@@ -359,93 +373,144 @@ export function ProfileModal() {
                           if (!isActive) switchProfile(p.id);
                         }}
                       >
-                        <div className="flex items-center gap-3.5">
-                          {/* Аватар */}
-                          <div
-                            className={`w-13 h-13 rounded-2xl flex items-center justify-center text-2xl shadow-inner ${colorScheme.bg} text-white`}
-                          >
-                            <span>{p.avatar}</span>
-                          </div>
-
-                          <div>
-                            <div className="flex items-center gap-2">
-                              <span className="font-bold text-slate-900 text-base">
-                                {p.name}
-                              </span>
-                              {isActive && (
-                                <span className="inline-flex items-center gap-1 text-[11px] font-semibold bg-indigo-600 text-white px-2 py-0.5 rounded-full">
-                                  <Check className="w-3 h-3 stroke-[3]" />
-                                  Активен
-                                </span>
-                              )}
-                            </div>
-
-                            {/* Статистика профиля */}
-                            <div className="flex items-center gap-3 mt-1 text-xs text-slate-500">
-                              <span className="inline-flex items-center gap-1">
-                                <Flame className="w-3.5 h-3.5 text-amber-500 fill-amber-500" />
-                                {p.streakDays} дн. ударно
-                              </span>
-                              <span>•</span>
-                              <span className="inline-flex items-center gap-1">
-                                <Award className="w-3.5 h-3.5 text-indigo-500" />
-                                {p.totalExercisesSolved} упр.
-                              </span>
-                            </div>
-                          </div>
-                        </div>
-
-                        {/* Кнопка переключения / удаления */}
-                        <div className="flex items-center gap-2">
-                          {!isActive && (
-                            <button
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                switchProfile(p.id);
-                              }}
-                              className="text-xs font-semibold px-3 py-1.5 bg-slate-100 text-slate-700 hover:bg-indigo-600 hover:text-white rounded-xl transition-colors"
-                            >
-                              Выбрать
-                            </button>
-                          )}
-
-                          {profiles.length > 1 && confirmDeleteId !== p.id && (
-                            <button
-                              type="button"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                setConfirmDeleteId(p.id);
-                              }}
-                              className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors opacity-80 group-hover:opacity-100"
-                              title="Удалить профиль"
-                              aria-label="Удалить профиль"
-                            >
-                              <Trash2 className="w-4 h-4" />
-                            </button>
-                          )}
-
-                          {profiles.length > 1 && confirmDeleteId === p.id && (
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="flex items-center gap-3.5 min-w-0">
+                            {/* Аватар */}
                             <div
-                              className="flex items-center gap-1"
-                              onClick={(e) => e.stopPropagation()}
+                              className={`w-13 h-13 shrink-0 rounded-2xl flex items-center justify-center text-2xl shadow-inner ${colorScheme.bg} text-white`}
                             >
+                              <span>{p.avatar}</span>
+                            </div>
+
+                            <div className="min-w-0">
+                              <div className="flex items-center gap-2">
+                                <span className="font-bold text-slate-900 text-base truncate">
+                                  {p.name}
+                                </span>
+                                {isActive && (
+                                  <span className="inline-flex items-center gap-1 text-[11px] font-semibold bg-indigo-600 text-white px-2 py-0.5 rounded-full shrink-0">
+                                    <Check className="w-3 h-3 stroke-[3]" />
+                                    Активен
+                                  </span>
+                                )}
+                              </div>
+
+                              {/* Статистика профиля */}
+                              <div className="flex items-center gap-3 mt-1 text-xs text-slate-500">
+                                <span className="inline-flex items-center gap-1">
+                                  <Flame className="w-3.5 h-3.5 text-amber-500 fill-amber-500" />
+                                  {p.streakDays} дн. ударно
+                                </span>
+                                <span>•</span>
+                                <span className="inline-flex items-center gap-1">
+                                  <Award className="w-3.5 h-3.5 text-indigo-500" />
+                                  {p.totalExercisesSolved} упр.
+                                </span>
+                              </div>
+                            </div>
+                          </div>
+
+                          {/* Кнопка переключения / удаления */}
+                          <div className="flex items-center gap-2 shrink-0">
+                            {!isActive && (
+                              <button
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  switchProfile(p.id);
+                                }}
+                                className="text-xs font-semibold px-3 py-1.5 bg-slate-100 text-slate-700 hover:bg-indigo-600 hover:text-white rounded-xl transition-colors"
+                              >
+                                Выбрать
+                              </button>
+                            )}
+
+                            {profiles.length > 1 && confirmDeleteId !== p.id && (
                               <button
                                 type="button"
-                                onClick={() => handleConfirmDelete(p.id)}
-                                className="rounded-lg bg-rose-600 px-2 py-1 text-[11px] font-bold text-white hover:bg-rose-700"
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  setConfirmDeleteId(p.id);
+                                  setDeleteConfirmName('');
+                                }}
+                                className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors opacity-80 group-hover:opacity-100"
+                                title="Удалить профиль"
+                                aria-label="Удалить профиль"
                               >
-                                Да
+                                <Trash2 className="w-4 h-4" />
                               </button>
-                              <button
-                                type="button"
-                                onClick={() => setConfirmDeleteId(null)}
-                                className="rounded-lg border border-slate-300 bg-white px-2 py-1 text-[11px] font-bold text-slate-700 hover:bg-slate-100"
-                              >
-                                Отмена
-                              </button>
+                            )}
+
+                            {profiles.length > 1 &&
+                              confirmDeleteId === p.id &&
+                              p.totalExercisesSolved === 0 && (
+                                <div
+                                  className="flex items-center gap-1"
+                                  onClick={(e) => e.stopPropagation()}
+                                >
+                                  <button
+                                    type="button"
+                                    onClick={() => handleConfirmDelete(p.id)}
+                                    className="rounded-lg bg-rose-600 px-2 py-1 text-[11px] font-bold text-white hover:bg-rose-700"
+                                  >
+                                    Да
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setConfirmDeleteId(null);
+                                      setDeleteConfirmName('');
+                                    }}
+                                    className="rounded-lg border border-slate-300 bg-white px-2 py-1 text-[11px] font-bold text-slate-700 hover:bg-slate-100"
+                                  >
+                                    Отмена
+                                  </button>
+                                </div>
+                              )}
+                          </div>
+                        </div>
+
+                        {profiles.length > 1 &&
+                          confirmDeleteId === p.id &&
+                          p.totalExercisesSolved > 0 && (
+                            <div
+                              onClick={(e) => e.stopPropagation()}
+                              className="mt-3 rounded-xl border border-rose-200 bg-rose-50/80 p-3 space-y-2 text-xs"
+                            >
+                              <p className="font-semibold text-rose-900">
+                                У этого ученика уже решено {p.totalExercisesSolved} упр. Чтобы удалить профиль, введите имя «{p.name}»:
+                              </p>
+                              <div className="flex flex-wrap items-center gap-2">
+                                <input
+                                  type="text"
+                                  value={deleteConfirmName}
+                                  onChange={(e) =>
+                                    setDeleteConfirmName(e.target.value)
+                                  }
+                                  placeholder={p.name}
+                                  aria-label={`Подтвердите удаление профиля ${p.name}`}
+                                  className="flex-1 min-w-[140px] rounded-lg border border-rose-300 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-900 focus:border-rose-500 focus:outline-none"
+                                />
+                                <button
+                                  type="button"
+                                  disabled={!isNameConfirmed}
+                                  onClick={() => handleConfirmDelete(p.id)}
+                                  className="rounded-lg bg-rose-600 px-3 py-1.5 font-bold text-white hover:bg-rose-700 disabled:opacity-40"
+                                >
+                                  Удалить
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setConfirmDeleteId(null);
+                                    setDeleteConfirmName('');
+                                  }}
+                                  className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 font-bold text-slate-700 hover:bg-slate-100"
+                                >
+                                  Отмена
+                                </button>
+                              </div>
                             </div>
                           )}
-                        </div>
                       </div>
                     );
                   })}
@@ -463,6 +528,34 @@ export function ProfileModal() {
                 <UserPlus className="w-4 h-4" />
                 <span>Добавить нового ученика</span>
               </button>
+
+              {profiles.length >= 2 && (
+                <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4 flex items-start justify-between gap-3">
+                  <div>
+                    <h3 className="text-xs font-bold uppercase tracking-wider text-slate-700">
+                      Общее устройство
+                    </h3>
+                    <p className="text-[11px] text-slate-500 mt-0.5">
+                      Спрашивать, кто сейчас занимается, при открытии приложения (чтобы не перепутать профили).
+                    </p>
+                  </div>
+                  <label className="inline-flex cursor-pointer items-center gap-1.5 shrink-0 pt-0.5">
+                    <input
+                      type="checkbox"
+                      checked={askProfileOnLaunch}
+                      onChange={(e) => {
+                        const checked = e.target.checked;
+                        setAskProfileOnLaunch(checked);
+                        saveAskProfileOnLaunch(checked);
+                      }}
+                      className="h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+                    />
+                    <span className="text-xs font-bold text-slate-800">
+                      {askProfileOnLaunch ? 'Вкл' : 'Выкл'}
+                    </span>
+                  </label>
+                </div>
+              )}
 
               {/* Настройка цветовой темы */}
               <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4 space-y-2.5">
@@ -483,10 +576,10 @@ export function ProfileModal() {
                   <div>
                     <h3 className="text-xs font-bold uppercase tracking-wider text-slate-800 flex items-center gap-1.5">
                       <Cloud className="h-3.5 w-3.5 text-indigo-600" aria-hidden="true" />
-                      Облачная синхронизация (VPS)
+                      Семейная синхронизация (VPS)
                     </h3>
                     <p className="text-[11px] text-slate-500 mt-0.5">
-                      Общий код связывает прогресс, карточки SRS и личные слова между телефоном и ПК.
+                      Один код синхронизирует все профили этого устройства между телефоном, планшетом и ПК.
                     </p>
                   </div>
                   <label className="inline-flex cursor-pointer items-center gap-1.5 shrink-0">
@@ -654,6 +747,11 @@ export function ProfileModal() {
 
                 {pendingRestore && (
                   <div className="rounded-xl border border-amber-300 bg-amber-50 p-3 space-y-2 text-xs text-amber-950">
+                    {profiles.length > 1 && (
+                      <p className="font-bold text-amber-900">
+                        ⚠️ На этом устройстве сейчас {formatRuProfiles(profiles.length)} — восстановление заменит данные всех профилей.
+                      </p>
+                    )}
                     <p className="font-semibold">
                       Заменить текущие данные бэкапом ({pendingRestore.summary.profilesCount} проф.,{' '}
                       {pendingRestore.summary.completedCount} упр./уроков,{' '}

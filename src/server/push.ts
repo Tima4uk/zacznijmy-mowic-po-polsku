@@ -110,12 +110,26 @@ export function getLocalDateAndTime(
   return { dateIso, hhmm, localWallClock };
 }
 
+function formatProfilePushTitle(
+  baseTitle: string,
+  profileName: string
+): string {
+  const cleanName = profileName.trim();
+  if (!cleanName) return baseTitle;
+  if (baseTitle.startsWith(`${cleanName}:`) || baseTitle.includes(cleanName)) {
+    return baseTitle;
+  }
+  return `${cleanName}: ${baseTitle}`;
+}
+
 function buildMessageForSubscription(
   sub: PushSubscriptionRecord,
   repo: PolskiServerRepository,
   dateIso: string,
   localWallClock: Date
 ): { title: string; body: string; badgeCount: number; shouldSend: boolean } {
+  let profileName = sub.profileName.trim();
+
   if (sub.accountHash) {
     const rawSync = repo.getSyncPayload(sub.accountHash);
     if (rawSync) {
@@ -126,6 +140,9 @@ function buildMessageForSubscription(
           const profile =
             payload.profiles.find((p) => p.id === sub.profileId) ??
             payload.profiles[0];
+          if (profile?.name) {
+            profileName = profile.name.trim();
+          }
 
           const srsMap: Record<string, SrsCardState> = {};
           for (const card of payload.srsCards) {
@@ -157,7 +174,7 @@ function buildMessageForSubscription(
             profile.streakDays
           );
           return {
-            title: msg.title,
+            title: formatProfilePushTitle(msg.title, profileName),
             body: msg.body,
             badgeCount: summary.badgeCount,
             shouldSend: summary.todayRemaining > 0 || summary.dueSrsCount > 0,
@@ -202,7 +219,7 @@ function buildMessageForSubscription(
 
   const msg = buildScheduledNotificationMessage(mergedSummary, streakDays);
   return {
-    title: msg.title,
+    title: formatProfilePushTitle(msg.title, profileName),
     body: msg.body,
     badgeCount: mergedSummary.badgeCount,
     shouldSend:
@@ -243,12 +260,13 @@ export async function runPushScheduleTick(deps: {
         JSON.stringify({
           title: msg.title,
           body: msg.body,
-          tag: 'polish-daily-missed-progress',
+          tag: `polish-daily-missed-progress-${sub.profileId}`,
+          profileId: sub.profileId,
           badgeCount: msg.badgeCount,
-          url: '/',
+          url: `/?profile=${encodeURIComponent(sub.profileId)}`,
         })
       );
-      repo.markPushSent(sub.endpoint, dateIso);
+      repo.markPushSent(sub.endpoint, sub.profileId, dateIso);
       sent++;
     } catch (err) {
       const statusCode =

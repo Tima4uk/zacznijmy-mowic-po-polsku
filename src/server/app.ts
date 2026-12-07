@@ -33,6 +33,7 @@ const SubscribeBodySchema = z.object({
     }),
   }),
   profileId: z.string().min(1),
+  profileName: z.string().max(60).optional(),
   syncKey: z.string().optional(),
   timezone: z.string().min(1).default('Europe/Warsaw'),
   reminderTime: z
@@ -345,6 +346,7 @@ export function createPolskiHttpServer(options: {
         const {
           subscription,
           profileId,
+          profileName,
           syncKey,
           timezone,
           reminderTime,
@@ -361,6 +363,7 @@ export function createPolskiHttpServer(options: {
           endpoint: subscription.endpoint,
           subscriptionJson: JSON.stringify(subscription),
           profileId,
+          profileName: profileName?.trim() || '',
           accountHash,
           timezone,
           reminderTime,
@@ -373,13 +376,23 @@ export function createPolskiHttpServer(options: {
       }
 
       if (req.method === 'POST' && pathname === '/api/push/unsubscribe') {
-        const body = (await readJsonBody(req)) as { endpoint?: unknown };
+        const body = (await readJsonBody(req)) as {
+          endpoint?: unknown;
+          profileId?: unknown;
+        };
         if (typeof body?.endpoint !== 'string' || !body.endpoint) {
           sendJson(res, 400, { error: 'Отсутствует endpoint.' });
           return;
         }
-        repo.deletePushSubscription(body.endpoint);
-        sendJson(res, 200, { ok: true });
+        const profileId =
+          typeof body.profileId === 'string' && body.profileId.trim()
+            ? body.profileId.trim()
+            : undefined;
+        repo.deletePushSubscription(body.endpoint, profileId);
+        const remainingForEndpoint = repo.countPushSubscriptionsForEndpoint(
+          body.endpoint
+        );
+        sendJson(res, 200, { ok: true, remainingForEndpoint });
         return;
       }
 
@@ -390,6 +403,7 @@ export function createPolskiHttpServer(options: {
         }
         const body = (await readJsonBody(req)) as {
           endpoint?: unknown;
+          profileId?: unknown;
           title?: unknown;
           body?: unknown;
         };
@@ -397,7 +411,11 @@ export function createPolskiHttpServer(options: {
           sendJson(res, 400, { error: 'Отсутствует endpoint.' });
           return;
         }
-        const sub = repo.getPushSubscription(body.endpoint);
+        const profileId =
+          typeof body.profileId === 'string' && body.profileId.trim()
+            ? body.profileId.trim()
+            : undefined;
+        const sub = repo.getPushSubscription(body.endpoint, profileId);
         if (!sub) {
           sendJson(res, 404, { error: 'Подписка не найдена на сервере.' });
           return;
@@ -419,8 +437,9 @@ export function createPolskiHttpServer(options: {
               typeof body.body === 'string' && body.body
                 ? body.body
                 : 'Тестовый Web Push с вашего VPS работает!',
-            tag: 'polish-study-reminder-test',
-            url: '/',
+            tag: `polish-study-reminder-test-${sub.profileId}`,
+            profileId: sub.profileId,
+            url: `/?profile=${encodeURIComponent(sub.profileId)}`,
           })
         );
         sendJson(res, 200, { ok: true });

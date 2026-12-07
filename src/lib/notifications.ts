@@ -1064,6 +1064,7 @@ function readCloudSyncMeta(): {
 
 export async function syncServerWebPushSubscription(params: {
   profileId: string;
+  profileName?: string;
   settings: NotificationSettings;
   streakDays: number;
   dueSrsCount: number;
@@ -1123,6 +1124,7 @@ export async function syncServerWebPushSubscription(params: {
       body: JSON.stringify({
         subscription: sub.toJSON(),
         profileId: params.profileId,
+        profileName: params.profileName || '',
         syncKey: syncEnabled ? syncKey.trim() : '',
         timezone: tz,
         reminderTime: params.settings.reminderTime,
@@ -1147,7 +1149,9 @@ export async function syncServerWebPushSubscription(params: {
   }
 }
 
-export async function unsubscribeServerWebPush(): Promise<void> {
+export async function unsubscribeServerWebPush(
+  profileId?: string
+): Promise<void> {
   if (
     typeof window === 'undefined' ||
     !('serviceWorker' in navigator) ||
@@ -1161,12 +1165,27 @@ export async function unsubscribeServerWebPush(): Promise<void> {
     const sub = await reg?.pushManager.getSubscription();
     if (!sub) return;
     const endpoint = sub.endpoint;
-    await sub.unsubscribe().catch(() => {});
-    await fetch(`${apiBase}/api/push/unsubscribe`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ endpoint }),
-    }).catch(() => {});
+
+    let remainingForEndpoint = 0;
+    try {
+      const res = await fetch(`${apiBase}/api/push/unsubscribe`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ endpoint, profileId }),
+      });
+      if (res.ok) {
+        const data = (await res.json()) as { remainingForEndpoint?: unknown };
+        if (typeof data.remainingForEndpoint === 'number') {
+          remainingForEndpoint = data.remainingForEndpoint;
+        }
+      }
+    } catch {
+      // Ignore errors when offline or no server
+    }
+
+    if (!profileId || remainingForEndpoint === 0) {
+      await sub.unsubscribe().catch(() => {});
+    }
   } catch {
     // Ignore errors when offline or no server
   }
@@ -1174,7 +1193,8 @@ export async function unsubscribeServerWebPush(): Promise<void> {
 
 export async function sendServerTestWebPush(
   title: string,
-  body: string
+  body: string,
+  profileId?: string
 ): Promise<boolean> {
   if (
     typeof window === 'undefined' ||
@@ -1191,7 +1211,7 @@ export async function sendServerTestWebPush(
     const res = await fetch(`${apiBase}/api/push/test`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ endpoint: sub.endpoint, title, body }),
+      body: JSON.stringify({ endpoint: sub.endpoint, profileId, title, body }),
     });
     return res.ok;
   } catch {

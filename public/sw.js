@@ -1,6 +1,6 @@
 // Service Worker for "Zacznijmy mówić po polsku" PWA
-const PAGES_CACHE = 'po-polsku-pages-v6';
-const STATIC_CACHE = 'po-polsku-static-v6';
+const PAGES_CACHE = 'po-polsku-pages-v7';
+const STATIC_CACHE = 'po-polsku-static-v7';
 const AUDIO_CACHE = 'po-polsku-audio-v4';
 const META_CACHE = 'po-polsku-meta-v1';
 const CURRENT_CACHES = [PAGES_CACHE, STATIC_CACHE, AUDIO_CACHE, META_CACHE];
@@ -269,6 +269,7 @@ self.addEventListener('push', (event) => {
         body: 'Пора повторить слова и закрыть дневную цель.',
         tag: 'polish-daily-missed-progress',
         url: self.registration.scope,
+        profileId: undefined,
         badgeCount: undefined,
       };
       if (event.data) {
@@ -287,7 +288,10 @@ self.addEventListener('push', (event) => {
         icon: iconUrl,
         badge: iconUrl,
         tag: payload.tag || 'polish-daily-missed-progress',
-        data: { url: payload.url || self.registration.scope },
+        data: {
+          url: payload.url || self.registration.scope,
+          profileId: payload.profileId,
+        },
       });
 
       if (typeof payload.badgeCount === 'number' && self.navigator) {
@@ -307,9 +311,12 @@ self.addEventListener('push', (event) => {
 
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
-  const targetUrl =
-    (event.notification.data && event.notification.data.url) ||
-    self.registration.scope;
+  const notifData = event.notification.data || {};
+  const targetUrl = notifData.url || self.registration.scope;
+  const profileId =
+    typeof notifData.profileId === 'string' && notifData.profileId
+      ? notifData.profileId
+      : null;
 
   event.waitUntil(
     self.clients
@@ -317,6 +324,13 @@ self.addEventListener('notificationclick', (event) => {
       .then((windowClients) => {
         for (const client of windowClients) {
           if (client.url.startsWith(self.location.origin) && 'focus' in client) {
+            if (profileId) {
+              try {
+                client.postMessage({ type: 'SWITCH_PROFILE', profileId });
+              } catch {
+                // Ignore client messaging failure
+              }
+            }
             return client.focus();
           }
         }
