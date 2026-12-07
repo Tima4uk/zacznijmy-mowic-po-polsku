@@ -118,12 +118,14 @@ cp /opt/zacznijmy-mowic-po-polsku/data/polski.sqlite ~/polski-backup-$(date +%F)
 
 ### Как включить AI (`/api/stt` + `/api/evaluate`) на VPS
 
-1. Получите бесплатный API-ключ в [Google AI Studio](https://aistudio.google.com/apikey).
+Поддерживаются как стандартные ключи **Google AI Studio** (`AIza...`), так и ключи **Vertex AI Express Mode** (`AQ....`) — эндпоинт определяется автоматически.
+
+1. Получите API-ключ в [Google AI Studio](https://aistudio.google.com/apikey) или Google Cloud Vertex AI Express Mode.
 2. Создайте файл `/opt/zacznijmy-mowic-po-polsku/.env` на сервере (ключ хранится только на VPS и никогда не попадает в браузер или Git):
    ```bash
    cat <<'EOF' | sudo -u ubuntu tee /opt/zacznijmy-mowic-po-polsku/.env >/dev/null
-   GEMINI_API_KEY=ВАШ_КЛЮЧ_ИЗ_AI_STUDIO
-   GEMINI_MODEL=gemini-2.5-flash
+   GEMINI_API_KEY=ВАШ_КЛЮЧ_API
+   GEMINI_MODEL=gemini-3.8-flash
    EOF
    chmod 600 /opt/zacznijmy-mowic-po-polsku/.env
    sudo systemctl restart polski-app

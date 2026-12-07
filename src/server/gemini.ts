@@ -26,7 +26,15 @@ export function getGeminiApiKey(override?: string): string {
 }
 
 export function getGeminiModel(override?: string): string {
-  return (override ?? process.env.GEMINI_MODEL ?? 'gemini-2.5-flash').trim();
+  return (override ?? process.env.GEMINI_MODEL ?? 'gemini-3.8-flash').trim();
+}
+
+export function resolveGeminiEndpoint(apiKey: string, model: string): string {
+  const encodedModel = encodeURIComponent(model);
+  if (apiKey.startsWith('AQ.')) {
+    return `https://aiplatform.googleapis.com/v1/publishers/google/models/${encodedModel}:generateContent`;
+  }
+  return `https://generativelanguage.googleapis.com/v1beta/models/${encodedModel}:generateContent`;
 }
 
 export function normalizeAudioMimeType(rawMime: string): string {
@@ -58,9 +66,7 @@ async function callGeminiGenerateJson(params: {
 
   const model = getGeminiModel(params.config?.model);
   const fetchFn = params.config?.fetchFn ?? fetch;
-  const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
-    model
-  )}:generateContent`;
+  const endpoint = resolveGeminiEndpoint(apiKey, model);
 
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), params.timeoutMs);
@@ -141,11 +147,12 @@ Rules:
     timeoutMs: 25_000,
     contents: [
       {
+        role: 'user',
         parts: [
           { text: prompt },
           {
-            inline_data: {
-              mime_type: cleanMime,
+            inlineData: {
+              mimeType: cleanMime,
               data: cleanBase64,
             },
           },
@@ -234,7 +241,7 @@ Respond strictly in JSON matching this exact schema (explanations in clear, frie
     config: params.config,
     temperature: 0.2,
     timeoutMs: 30_000,
-    contents: [{ parts: [{ text: prompt }] }],
+    contents: [{ role: 'user', parts: [{ text: prompt }] }],
   });
 
   const evaluation = AiExamEvaluationSchema.parse(json);

@@ -478,13 +478,20 @@ describe('VPS Node Server API & Scheduler', () => {
       });
       expect(unconfiguredRes.status).toBe(503);
 
+      let capturedUrl = '';
+      let capturedRole = '';
       let capturedMime = '';
-      const mockFetch = vi.fn(async (_url: string | URL | Request, init?: RequestInit) => {
+      const mockFetch = vi.fn(async (url: string | URL | Request, init?: RequestInit) => {
+        capturedUrl = String(url);
         const parsed = JSON.parse(String(init?.body || '{}')) as {
-          contents?: Array<{ parts?: Array<{ inline_data?: { mime_type?: string } }> }>;
+          contents?: Array<{
+            role?: string;
+            parts?: Array<{ inlineData?: { mimeType?: string } }>;
+          }>;
         };
+        capturedRole = parsed.contents?.[0]?.role ?? '';
         capturedMime =
-          parsed.contents?.[0]?.parts?.[1]?.inline_data?.mime_type ?? '';
+          parsed.contents?.[0]?.parts?.[1]?.inlineData?.mimeType ?? '';
         return new Response(
           JSON.stringify({
             candidates: [
@@ -531,7 +538,44 @@ describe('VPS Node Server API & Scheduler', () => {
       };
       expect(sttData.transcript).toBe('Dzień dobry, nazywam się Anna.');
       expect(mockFetch).toHaveBeenCalledTimes(1);
+      expect(capturedUrl).toBe(
+        'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent'
+      );
+      expect(capturedRole).toBe('user');
       expect(capturedMime).toBe('audio/webm');
+
+      // AQ. key must automatically route to Vertex AI Express global endpoint
+      const vertexMockFetch = vi.fn(async (url: string | URL | Request) => {
+        expect(String(url)).toBe(
+          'https://aiplatform.googleapis.com/v1/publishers/google/models/gemini-3.8-flash:generateContent'
+        );
+        return new Response(
+          JSON.stringify({
+            candidates: [
+              {
+                content: {
+                  parts: [{ text: JSON.stringify({ transcript: 'Cześć!' }) }],
+                },
+              },
+            ],
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        );
+      });
+      const vertexAi = await startTestServer({
+        gemini: { apiKey: 'AQ.test-vertex-key', fetchFn: vertexMockFetch as typeof fetch },
+      });
+      const vertexRes = await fetch(`${vertexAi.baseUrl}/api/stt`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          audioBase64: 'UklGRiQAAABXQVZFZm10IBAAAAABAAEARKwAAIhYAQACABAAZGF0YQAAAAA=',
+          mimeType: 'audio/mp4',
+        }),
+      });
+      expect(vertexRes.status).toBe(200);
+      expect(((await vertexRes.json()) as { transcript: string }).transcript).toBe('Cześć!');
+      expect(vertexMockFetch).toHaveBeenCalledTimes(1);
     } finally {
       if (prevKey !== undefined) process.env.GEMINI_API_KEY = prevKey;
     }
