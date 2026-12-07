@@ -14,9 +14,19 @@ import {
   AlertTriangle,
   Eye,
   GraduationCap,
+  Loader2,
 } from 'lucide-react';
 import { getSpeakingTaskById } from '@/content/speaking-tasks';
+import {
+  AiExamEvaluation,
+  evaluateExamOnServer,
+  transcribeAudioOnServer,
+} from '@/lib/ai-client';
 import { playPolishAudio, stopPolishAudio } from '@/lib/audio';
+import {
+  getCachedServerCapabilities,
+  probeServerCapabilities,
+} from '@/lib/cloud-sync';
 import {
   DualSpeakingMode,
   isMediaRecorderSupported,
@@ -24,6 +34,7 @@ import {
   startDualSpeakingCapture,
 } from '@/lib/speech';
 import { evaluateSpeakingResponse } from '@/lib/exam-evaluator';
+import { AiEvaluationCard } from '@/components/AiEvaluationCard';
 import { SpeakingSceneIllustration } from '@/components/SpeakingSceneIllustration';
 import { useAppStore } from '@/store/useAppStore';
 
@@ -63,7 +74,20 @@ export function SpeakingExamRunner({ taskId }: SpeakingExamRunnerProps) {
   const [committedTranscript, setCommittedTranscript] = useState<string>('');
   const [interimTranscript, setInterimTranscript] = useState<string>('');
   const [audioBlobUrl, setAudioBlobUrl] = useState<string | null>(null);
+  const [audioBlob, setAudioBlob] = useState<Blob | null>(null);
   const [recordedDurationSec, setRecordedDurationSec] = useState<number>(0);
+
+  const [serverCaps, setServerCaps] = useState(() => {
+    const cached = getCachedServerCapabilities();
+    return {
+      stt: Boolean(cached?.stt),
+      aiEvaluate: Boolean(cached?.aiEvaluate),
+    };
+  });
+  const [isTranscribingAi, setIsTranscribingAi] = useState(false);
+  const [isEvaluatingAi, setIsEvaluatingAi] = useState(false);
+  const [aiEvaluation, setAiEvaluation] = useState<AiExamEvaluation | null>(null);
+  const [aiError, setAiError] = useState<string | null>(null);
 
   const [noticeRu, setNoticeRu] = useState<string | null>(null);
   const [errorRu, setErrorRu] = useState<string | null>(null);
@@ -74,6 +98,21 @@ export function SpeakingExamRunner({ taskId }: SpeakingExamRunnerProps) {
   const controllerRef = useRef<{ stop: () => void } | null>(null);
   const blobUrlRef = useRef<string | null>(null);
   const loggedCalquesRef = useRef<boolean>(false);
+  const latestTranscriptRef = useRef<string>('');
+  const speechModeRef = useRef<DualSpeakingMode>(speechMode);
+
+  useEffect(() => {
+    if (getCachedServerCapabilities() !== null) return;
+    let active = true;
+    void probeServerCapabilities().then((caps) => {
+      if (active) {
+        setServerCaps({ stt: caps.stt, aiEvaluate: caps.aiEvaluate });
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   useEffect(() => {
     blobUrlRef.current = audioBlobUrl;
@@ -150,6 +189,63 @@ export function SpeakingExamRunner({ taskId }: SpeakingExamRunnerProps) {
       URL.revokeObjectURL(audioBlobUrl);
       setAudioBlobUrl(null);
     }
+    setAudioBlob(null);
+  };
+
+  const handleTranscribeWithAi = async (blobToTranscribe: Blob) => {
+    setIsTranscribingAi(true);
+    setAiError(null);
+    try {
+      const res = await transcribeAudioOnServer(blobToTranscribe, task.promptPl);
+      if (!res.ok) {
+        setAiError(res.error);
+        return;
+      }
+      if (res.transcript) {
+        setCommittedTranscript(res.transcript);
+        setInterimTranscript('');
+        latestTranscriptRef.current = res.transcript;
+      } else {
+        setAiError('Речь не распознана на записи — попробуйте говорить громче и ближе к микрофону.');
+      }
+    } finally {
+      setIsTranscribingAi(false);
+    }
+  };
+
+  const handleEvaluateWithAi = async () => {
+    const transcriptToCheck = fullLiveTranscript.trim();
+    if (!transcriptToCheck) return;
+    setIsEvaluatingAi(true);
+    setAiError(null);
+    try {
+      const requirements = [
+        ...(task.bulletPointsPl ?? []),
+        ...(task.examinerQuestionsPl ?? []),
+      ];
+      const res = await evaluateExamOnServer({
+        kind: 'speaking',
+        level: task.level,
+        taskTitlePl: task.titlePl,
+        promptPl: task.promptPl,
+        promptRu: task.promptRu,
+        requirements,
+        checkpoints: task.checkpoints.map((c) => ({
+          id: c.id,
+          labelRu: c.labelRu,
+        })),
+        sampleAnswerPl: task.sampleAnswer.textPl,
+        userText: transcriptToCheck,
+        minWords: task.minWords,
+      });
+      if (!res.ok) {
+        setAiError(res.error);
+        return;
+      }
+      setAiEvaluation(res.evaluation);
+    } finally {
+      setIsEvaluatingAi(false);
+    }
   };
 
   const handleStartRecording = () => {
@@ -159,10 +255,13 @@ export function SpeakingExamRunner({ taskId }: SpeakingExamRunnerProps) {
     setNoticeRu(null);
     setCommittedTranscript('');
     setInterimTranscript('');
+    latestTranscriptRef.current = '';
     setElapsedSpeakSec(0);
     setRecordedDurationSec(0);
     setManualCheckedIds([]);
     setSavedScore(null);
+    setAiEvaluation(null);
+    setAiError(null);
     loggedCalquesRef.current = false;
 
     if (!recorderSupported) {
@@ -176,16 +275,28 @@ export function SpeakingExamRunner({ taskId }: SpeakingExamRunnerProps) {
 
     controllerRef.current = startDualSpeakingCapture({
       maxDurationMs: (task.speakTimeSec + 30) * 1000,
-      onSpeechModeChange: (mode) => setSpeechMode(mode),
+      onSpeechModeChange: (mode) => {
+        speechModeRef.current = mode;
+        setSpeechMode(mode);
+      },
       onVolumeLevel: (lvl) => setVolumeLevel(lvl),
       onTranscriptUpdate: (committed, interim) => {
+        latestTranscriptRef.current = `${committed} ${interim}`.trim();
         setCommittedTranscript(committed);
         setInterimTranscript(interim);
       },
-      onRecorded: ({ audioBlobUrl: url, durationSec }) => {
+      onRecorded: ({ audioBlobUrl: url, audioBlob: blob, durationSec }) => {
         setAudioBlobUrl(url);
+        setAudioBlob(blob);
         setRecordedDurationSec(durationSec);
         setStage('review');
+        if (
+          serverCaps.stt &&
+          (speechModeRef.current === 'recorder_only' ||
+            latestTranscriptRef.current.length < 5)
+        ) {
+          void handleTranscribeWithAi(blob);
+        }
       },
       onNotice: (msg) => setNoticeRu(msg),
       onError: (msg) => {
@@ -210,10 +321,13 @@ export function SpeakingExamRunner({ taskId }: SpeakingExamRunnerProps) {
     setPrepRemainingSec(task.prepTimeSec);
     setCommittedTranscript('');
     setInterimTranscript('');
+    latestTranscriptRef.current = '';
     setElapsedSpeakSec(0);
     setRecordedDurationSec(0);
     setManualCheckedIds([]);
     setSavedScore(null);
+    setAiEvaluation(null);
+    setAiError(null);
     setNoticeRu(null);
     setErrorRu(null);
     setStage('prep');
@@ -627,6 +741,64 @@ export function SpeakingExamRunner({ taskId }: SpeakingExamRunnerProps) {
                 Аудиодорожка не записана (возможно, запись была остановлена слишком быстро).
               </p>
             )}
+
+            {(audioBlob && serverCaps.stt) ||
+            (fullLiveTranscript.trim().length > 0 && serverCaps.aiEvaluate) ? (
+              <div className="flex flex-wrap items-center gap-2 pt-1">
+                {audioBlob && serverCaps.stt && (
+                  <button
+                    type="button"
+                    disabled={isTranscribingAi}
+                    onClick={() => void handleTranscribeWithAi(audioBlob)}
+                    className="inline-flex items-center gap-1.5 rounded-xl border border-indigo-200 bg-white px-3 py-1.5 text-xs font-bold text-indigo-800 hover:bg-indigo-50 disabled:opacity-50"
+                  >
+                    {isTranscribingAi ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                    ) : (
+                      <Mic className="h-3.5 w-3.5 text-indigo-600" aria-hidden="true" />
+                    )}
+                    {isTranscribingAi
+                      ? 'Расшифровываю запись...'
+                      : 'Расшифровать запись (AI STT)'}
+                  </button>
+                )}
+
+                {fullLiveTranscript.trim().length > 0 && serverCaps.aiEvaluate && (
+                  <button
+                    type="button"
+                    disabled={isEvaluatingAi}
+                    onClick={() => void handleEvaluateWithAi()}
+                    className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-3.5 py-1.5 text-xs font-bold text-white hover:bg-indigo-700 disabled:opacity-50"
+                  >
+                    {isEvaluatingAi ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                    ) : (
+                      <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+                    )}
+                    {isEvaluatingAi
+                      ? 'Экзаменатор анализирует...'
+                      : 'AI-разбор экзаменатора B1'}
+                  </button>
+                )}
+              </div>
+            ) : null}
+
+            {isTranscribingAi && (
+              <p role="status" className="text-xs font-medium text-indigo-800">
+                ⏳ Расшифровываю вашу аудиозапись на сервере...
+              </p>
+            )}
+
+            {aiError && (
+              <p
+                role="alert"
+                className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-medium text-rose-800"
+              >
+                {aiError}
+              </p>
+            )}
+
+            {aiEvaluation && <AiEvaluationCard evaluation={aiEvaluation} />}
 
             <p className="text-[11px] text-slate-500">
               ℹ️ Автопроверка оценивает структуру и лексику по транскрипту: браузер может сглаживать падежные окончания, поэтому обязательно прослушайте свою запись.

@@ -359,7 +359,7 @@ export function startPolishSpeechRecognition(options: {
 
 export function startVoiceRecording(options: {
   maxDurationMs?: number;
-  onRecorded: (audioBlobUrl: string) => void;
+  onRecorded: (audioBlobUrl: string, audioBlob: Blob) => void;
   onError: (messageRu: string) => void;
   onEnd?: () => void;
 }): { stop: () => void } {
@@ -395,7 +395,10 @@ export function startVoiceRecording(options: {
       }
       mediaStream = stream;
       const chunks: Blob[] = [];
-      const recorder = new MediaRecorder(stream);
+      const mimeType = pickSupportedAudioMimeType();
+      const recorder = mimeType
+        ? new MediaRecorder(stream, { mimeType })
+        : new MediaRecorder(stream);
       mediaRecorder = recorder;
 
       recorder.ondataavailable = (ev) => {
@@ -408,9 +411,9 @@ export function startVoiceRecording(options: {
         stopTracks();
         if (chunks.length > 0) {
           const blob = new Blob(chunks, {
-            type: recorder.mimeType || 'audio/webm',
+            type: recorder.mimeType || mimeType || 'audio/webm',
           });
-          options.onRecorded(URL.createObjectURL(blob));
+          options.onRecorded(URL.createObjectURL(blob), blob);
         }
         options.onEnd?.();
       };
@@ -479,7 +482,11 @@ export function startDualSpeakingCapture(options: {
   onSpeechModeChange?: (mode: DualSpeakingMode) => void;
   onVolumeLevel?: (level01: number) => void;
   onTranscriptUpdate?: (committedText: string, interimText: string) => void;
-  onRecorded: (payload: { audioBlobUrl: string; durationSec: number }) => void;
+  onRecorded: (payload: {
+    audioBlobUrl: string;
+    audioBlob: Blob;
+    durationSec: number;
+  }) => void;
   onNotice?: (messageRu: string) => void;
   onError: (messageRu: string) => void;
   onEnd?: () => void;
@@ -711,6 +718,7 @@ export function startDualSpeakingCapture(options: {
           });
           options.onRecorded({
             audioBlobUrl: URL.createObjectURL(blob),
+            audioBlob: blob,
             durationSec,
           });
         }

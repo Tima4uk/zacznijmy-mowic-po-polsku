@@ -16,13 +16,26 @@ import {
   synthesizeOrReadCachedMp3,
 } from './tts';
 import { SendPushFn, initOrLoadVapidConfig } from './push';
+import { AiEvaluateRequestSchema } from '../lib/ai-client';
+import {
+  GeminiClientConfig,
+  evaluatePolishExamWithGemini,
+  getGeminiApiKey,
+  transcribePolishAudioWithGemini,
+} from './gemini';
 import { createRequire } from 'node:module';
 import type { PushSubscription } from 'web-push';
 
 const require = createRequire(import.meta.url);
 const webPush = require('web-push') as typeof import('web-push');
 
-const MAX_BODY_BYTES = 5 * 1024 * 1024; // 5 MB
+const MAX_BODY_BYTES = 10 * 1024 * 1024; // 10 MB
+
+const SttBodySchema = z.object({
+  audioBase64: z.string().min(16),
+  mimeType: z.string().optional(),
+  hintPl: z.string().max(400).optional(),
+});
 
 const SubscribeBodySchema = z.object({
   subscription: z.object({
@@ -199,6 +212,7 @@ export function createPolskiHttpServer(options: {
   staticDir?: string;
   ttsGenerator?: TtsGeneratorFn;
   sendPush?: SendPushFn;
+  gemini?: GeminiClientConfig;
   rateLimitPerMinute?: number;
 }): PolskiServerHandle {
   const sqliteDb = openPolskiSqliteDb(options.dataDir);
@@ -240,10 +254,13 @@ export function createPolskiHttpServer(options: {
     try {
       // 1. Health & capabilities
       if (req.method === 'GET' && pathname === '/api/health') {
+        const hasGemini = Boolean(getGeminiApiKey(options.gemini?.apiKey));
         sendJson(res, 200, {
           ok: true,
           tts: true,
           webPush: true,
+          stt: hasGemini,
+          aiEvaluate: hasGemini,
           vapidPublicKey: vapid.publicKey,
           timestamp: Date.now(),
         });
@@ -446,6 +463,61 @@ export function createPolskiHttpServer(options: {
         return;
       }
 
+      // 5. AI Speech-to-Text (/api/stt) & B1 Exam Evaluation (/api/evaluate) via Gemini
+      if (req.method === 'POST' && pathname === '/api/stt') {
+        if (!checkRateLimit(getClientIp(req))) {
+          sendJson(res, 429, { error: 'Слишком много запросов. Повторите через минуту.' });
+          return;
+        }
+        if (!getGeminiApiKey(options.gemini?.apiKey)) {
+          sendJson(res, 503, {
+            error:
+              'Серверное распознавание речи не настроено (добавьте GEMINI_API_KEY в .env на VPS).',
+          });
+          return;
+        }
+        const rawBody = await readJsonBody(req);
+        const parsed = SttBodySchema.safeParse(rawBody);
+        if (!parsed.success) {
+          sendJson(res, 400, { error: 'Некорректные аудиоданные для распознавания.' });
+          return;
+        }
+        const result = await transcribePolishAudioWithGemini({
+          audioBase64: parsed.data.audioBase64,
+          mimeType: parsed.data.mimeType || 'audio/webm',
+          hintPl: parsed.data.hintPl,
+          config: options.gemini,
+        });
+        sendJson(res, 200, result);
+        return;
+      }
+
+      if (req.method === 'POST' && pathname === '/api/evaluate') {
+        if (!checkRateLimit(getClientIp(req))) {
+          sendJson(res, 429, { error: 'Слишком много запросов. Повторите через минуту.' });
+          return;
+        }
+        if (!getGeminiApiKey(options.gemini?.apiKey)) {
+          sendJson(res, 503, {
+            error:
+              'AI-проверка экзамена не настроена (добавьте GEMINI_API_KEY в .env на VPS).',
+          });
+          return;
+        }
+        const rawBody = await readJsonBody(req);
+        const parsed = AiEvaluateRequestSchema.safeParse(rawBody);
+        if (!parsed.success) {
+          sendJson(res, 400, { error: 'Некорректные данные для AI-проверки ответа.' });
+          return;
+        }
+        const result = await evaluatePolishExamWithGemini({
+          request: parsed.data,
+          config: options.gemini,
+        });
+        sendJson(res, 200, result);
+        return;
+      }
+
       if (pathname.startsWith('/api/')) {
         sendJson(res, 404, { error: 'API маршрут не найден' });
         return;
@@ -545,7 +617,7 @@ export function createPolskiHttpServer(options: {
         return;
       }
       if (err instanceof Error && err.message === 'PAYLOAD_TOO_LARGE') {
-        sendJson(res, 413, { error: 'Размер запроса превышает 5 МБ.' });
+        sendJson(res, 413, { error: 'Размер запроса превышает 10 МБ.' });
         return;
       }
       if (err instanceof Error && err.message === 'INVALID_JSON') {

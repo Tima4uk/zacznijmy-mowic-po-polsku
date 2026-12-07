@@ -1,9 +1,15 @@
 'use client';
 
 import React, { useEffect, useRef, useState } from 'react';
-import { Mic, MicOff, Square, Volume2 } from 'lucide-react';
+import { Loader2, Mic, MicOff, Sparkles, Square, Volume2 } from 'lucide-react';
+import { transcribeAudioOnServer } from '@/lib/ai-client';
 import { playPolishAudio, stopPolishAudio } from '@/lib/audio';
 import {
+  getCachedServerCapabilities,
+  probeServerCapabilities,
+} from '@/lib/cloud-sync';
+import {
+  evaluatePolishSpeech,
   isMediaRecorderSupported,
   isSpeechRecognitionSupported,
   pickBestSpeechEvaluation,
@@ -27,6 +33,9 @@ export function SpeechShadowingWidget({
 }: SpeechShadowingWidgetProps) {
   const [speechSupported] = useState(() => isSpeechRecognitionSupported());
   const [recorderSupported] = useState(() => isMediaRecorderSupported());
+  const [serverSttAvailable, setServerSttAvailable] = useState(
+    () => Boolean(getCachedServerCapabilities()?.stt)
+  );
 
   const [isListening, setIsListening] = useState(false);
   const [interimText, setInterimText] = useState('');
@@ -34,11 +43,25 @@ export function SpeechShadowingWidget({
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   const [isRecordingVoice, setIsRecordingVoice] = useState(false);
+  const [isAiRecordingMode, setIsAiRecordingMode] = useState(false);
+  const [isTranscribingAi, setIsTranscribingAi] = useState(false);
   const [recordedAudioUrl, setRecordedAudioUrl] = useState<string | null>(null);
+  const [recordedBlob, setRecordedBlob] = useState<Blob | null>(null);
 
   const recognitionHandleRef = useRef<{ stop: () => void } | null>(null);
   const recorderHandleRef = useRef<{ stop: () => void } | null>(null);
   const prevRecordedUrlRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (getCachedServerCapabilities() !== null) return;
+    let active = true;
+    void probeServerCapabilities().then((caps) => {
+      if (active) setServerSttAvailable(caps.stt);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   useEffect(() => {
     return () => {
@@ -50,6 +73,23 @@ export function SpeechShadowingWidget({
     };
   }, []);
 
+  const runAiTranscription = async (blob: Blob) => {
+    setIsTranscribingAi(true);
+    setErrorMsg(null);
+    try {
+      const res = await transcribeAudioOnServer(blob, targetPl);
+      if (!res.ok) {
+        setErrorMsg(res.error);
+        return;
+      }
+      const result = evaluatePolishSpeech(targetPl, res.transcript);
+      setEvaluation(result);
+      onEvaluated?.(result);
+    } finally {
+      setIsTranscribingAi(false);
+    }
+  };
+
   const handleToggleSpeech = () => {
     if (isListening) {
       recognitionHandleRef.current?.stop();
@@ -59,6 +99,7 @@ export function SpeechShadowingWidget({
 
     recorderHandleRef.current?.stop();
     setIsRecordingVoice(false);
+    setIsAiRecordingMode(false);
     stopPolishAudio();
     setErrorMsg(null);
     setInterimText('');
@@ -80,7 +121,7 @@ export function SpeechShadowingWidget({
     });
   };
 
-  const handleToggleVoiceRecord = () => {
+  const handleToggleVoiceRecord = (autoTranscribeWithAi: boolean) => {
     if (isRecordingVoice) {
       recorderHandleRef.current?.stop();
       setIsRecordingVoice(false);
@@ -91,20 +132,26 @@ export function SpeechShadowingWidget({
     setIsListening(false);
     stopPolishAudio();
     setErrorMsg(null);
+    setIsAiRecordingMode(autoTranscribeWithAi);
     setIsRecordingVoice(true);
 
     recorderHandleRef.current = startVoiceRecording({
       maxDurationMs: 15_000,
-      onRecorded: (url) => {
+      onRecorded: (url, blob) => {
         if (prevRecordedUrlRef.current) {
           URL.revokeObjectURL(prevRecordedUrlRef.current);
         }
         prevRecordedUrlRef.current = url;
         setRecordedAudioUrl(url);
+        setRecordedBlob(blob);
+        if (autoTranscribeWithAi) {
+          void runAiTranscription(blob);
+        }
       },
       onError: (msgRu) => setErrorMsg(msgRu),
       onEnd: () => {
         setIsRecordingVoice(false);
+        setIsAiRecordingMode(false);
         recorderHandleRef.current = null;
       },
     });
@@ -152,17 +199,47 @@ export function SpeechShadowingWidget({
           </button>
         )}
 
-        {recorderSupported && (
+        {!speechSupported && recorderSupported && serverSttAvailable && (
           <button
             type="button"
-            onClick={handleToggleVoiceRecord}
+            disabled={isTranscribingAi}
+            onClick={() => handleToggleVoiceRecord(true)}
+            className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-bold transition-all disabled:opacity-60 ${
+              isRecordingVoice && isAiRecordingMode
+                ? 'bg-red-600 text-white animate-pulse shadow-xs'
+                : 'bg-indigo-600 text-white hover:bg-indigo-700'
+            }`}
+          >
+            {isRecordingVoice && isAiRecordingMode ? (
+              <>
+                <Square className="h-3.5 w-3.5 fill-current" aria-hidden="true" />
+                Слушаю... (Стоп)
+              </>
+            ) : isTranscribingAi ? (
+              <>
+                <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                Проверяю речь...
+              </>
+            ) : (
+              <>
+                <Mic className="h-3.5 w-3.5" aria-hidden="true" />
+                Произнести вслух (AI • pl-PL)
+              </>
+            )}
+          </button>
+        )}
+
+        {recorderSupported && (speechSupported || !serverSttAvailable) && (
+          <button
+            type="button"
+            onClick={() => handleToggleVoiceRecord(false)}
             className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition-colors ${
-              isRecordingVoice
+              isRecordingVoice && !isAiRecordingMode
                 ? 'border-red-500 bg-red-600 text-white animate-pulse'
                 : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-100'
             }`}
           >
-            {isRecordingVoice ? (
+            {isRecordingVoice && !isAiRecordingMode ? (
               <>
                 <Square className="h-3 w-3 fill-current" aria-hidden="true" />
                 Стоп записи
@@ -189,6 +266,13 @@ export function SpeechShadowingWidget({
       {isListening && (
         <p role="status" className="text-xs font-medium text-indigo-900">
           {interimText ? `Слышу: «${interimText}»...` : 'Говорите по-польски в микрофон...'}
+        </p>
+      )}
+
+      {isTranscribingAi && (
+        <p role="status" className="text-xs font-medium text-indigo-900 inline-flex items-center gap-1.5">
+          <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+          Распознаю вашу польскую речь через сервер...
         </p>
       )}
 
@@ -247,10 +331,23 @@ export function SpeechShadowingWidget({
       )}
 
       {recordedAudioUrl && (
-        <div className="rounded-lg border border-slate-200 bg-white p-2.5 space-y-1.5">
-          <span className="block text-[11px] font-bold text-slate-600">
-            Ваша запись (сравните с эталоном 0.78x):
-          </span>
+        <div className="rounded-lg border border-slate-200 bg-white p-2.5 space-y-2">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="text-[11px] font-bold text-slate-600">
+              Ваша запись (сравните с эталоном 0.78x):
+            </span>
+            {speechSupported && serverSttAvailable && recordedBlob && (
+              <button
+                type="button"
+                disabled={isTranscribingAi}
+                onClick={() => void runAiTranscription(recordedBlob)}
+                className="inline-flex items-center gap-1 rounded-lg border border-indigo-200 bg-indigo-50 px-2.5 py-1 text-[11px] font-bold text-indigo-800 hover:bg-indigo-100 disabled:opacity-50"
+              >
+                <Sparkles className="h-3 w-3" aria-hidden="true" />
+                {isTranscribingAi ? 'Проверяю...' : 'Оценить запись через AI'}
+              </button>
+            )}
+          </div>
           <audio controls src={recordedAudioUrl} className="w-full h-9" />
         </div>
       )}

@@ -10,10 +10,17 @@ import {
   Eye,
   Sparkles,
   FileText,
+  Loader2,
 } from 'lucide-react';
 import { getWritingTaskById } from '@/content/writing-tasks';
+import { AiExamEvaluation, evaluateExamOnServer } from '@/lib/ai-client';
 import { evaluateWritingResponse } from '@/lib/exam-evaluator';
 import { playPolishAudio } from '@/lib/audio';
+import {
+  getCachedServerCapabilities,
+  probeServerCapabilities,
+} from '@/lib/cloud-sync';
+import { AiEvaluationCard } from '@/components/AiEvaluationCard';
 import { PolishDiacriticBar, insertTextAtCursor } from '@/components/PolishDiacriticBar';
 import { useAppStore } from '@/store/useAppStore';
 
@@ -37,8 +44,25 @@ export function WritingExamRunner({ taskId }: WritingExamRunnerProps) {
   const [hasChecked, setHasChecked] = useState<boolean>(false);
   const [showSample, setShowSample] = useState<boolean>(false);
   const [savedScore, setSavedScore] = useState<number | null>(null);
+  const [aiEvaluateAvailable, setAiEvaluateAvailable] = useState(
+    () => Boolean(getCachedServerCapabilities()?.aiEvaluate)
+  );
+  const [isEvaluatingAi, setIsEvaluatingAi] = useState(false);
+  const [aiEvaluation, setAiEvaluation] = useState<AiExamEvaluation | null>(null);
+  const [aiError, setAiError] = useState<string | null>(null);
 
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
+
+  React.useEffect(() => {
+    if (getCachedServerCapabilities() !== null) return;
+    let active = true;
+    void probeServerCapabilities().then((caps) => {
+      if (active) setAiEvaluateAvailable(caps.aiEvaluate);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const evaluation = useMemo(() => {
     if (!task) return null;
@@ -76,6 +100,37 @@ export function WritingExamRunner({ taskId }: WritingExamRunnerProps) {
     });
     await markItemCompleted(task.id, 'test', evaluation.scorePercent);
     setSavedScore(evaluation.scorePercent);
+  };
+
+  const handleEvaluateWithAi = async () => {
+    if (evaluation.wordCount === 0) return;
+    setIsEvaluatingAi(true);
+    setAiError(null);
+    try {
+      const res = await evaluateExamOnServer({
+        kind: 'writing',
+        level: task.level,
+        taskTitlePl: task.titlePl,
+        promptPl: task.promptPl,
+        promptRu: task.promptRu,
+        requirements: task.requirementsRu,
+        checkpoints: task.checkpoints.map((c) => ({
+          id: c.id,
+          labelRu: c.labelRu,
+        })),
+        sampleAnswerPl: task.sampleAnswer.textPl,
+        userText: text.trim(),
+        minWords: task.minWords,
+        maxWords: task.maxWords,
+      });
+      if (!res.ok) {
+        setAiError(res.error);
+        return;
+      }
+      setAiEvaluation(res.evaluation);
+    } finally {
+      setIsEvaluatingAi(false);
+    }
   };
 
   const wordStatusBadge =
@@ -187,6 +242,7 @@ export function WritingExamRunner({ taskId }: WritingExamRunnerProps) {
           onChange={(e) => {
             setText(e.target.value);
             setSavedScore(null);
+            setAiError(null);
           }}
           rows={8}
           placeholder="Напишите работу здесь... (польские буквы можно вставлять кнопками ниже или через Alt + буква)"
@@ -279,6 +335,17 @@ export function WritingExamRunner({ taskId }: WritingExamRunnerProps) {
           </div>
         )}
 
+        {aiError && (
+          <p
+            role="alert"
+            className="rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs font-medium text-rose-800"
+          >
+            {aiError}
+          </p>
+        )}
+
+        {aiEvaluation && <AiEvaluationCard evaluation={aiEvaluation} />}
+
         {/* Actions */}
         <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-slate-200">
           <div className="flex flex-wrap items-center gap-2">
@@ -301,14 +368,32 @@ export function WritingExamRunner({ taskId }: WritingExamRunnerProps) {
             </button>
           </div>
 
-          <button
-            type="button"
-            disabled={evaluation.wordCount === 0}
-            onClick={handleCheckAndSave}
-            className="rounded-xl bg-red-600 px-5 py-2.5 text-xs sm:text-sm font-extrabold text-white hover:bg-red-700 disabled:opacity-45 disabled:cursor-not-allowed transition-colors"
-          >
-            Проверить и сохранить результат
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            {aiEvaluateAvailable && (
+              <button
+                type="button"
+                disabled={evaluation.wordCount === 0 || isEvaluatingAi}
+                onClick={() => void handleEvaluateWithAi()}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-indigo-600 px-4 py-2.5 text-xs sm:text-sm font-extrabold text-white hover:bg-indigo-700 disabled:opacity-45 disabled:cursor-not-allowed transition-colors"
+              >
+                {isEvaluatingAi ? (
+                  <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                ) : (
+                  <Sparkles className="h-4 w-4" aria-hidden="true" />
+                )}
+                {isEvaluatingAi ? 'Проверяет AI...' : 'AI-разбор B1'}
+              </button>
+            )}
+
+            <button
+              type="button"
+              disabled={evaluation.wordCount === 0}
+              onClick={handleCheckAndSave}
+              className="rounded-xl bg-red-600 px-5 py-2.5 text-xs sm:text-sm font-extrabold text-white hover:bg-red-700 disabled:opacity-45 disabled:cursor-not-allowed transition-colors"
+            >
+              Проверить и сохранить результат
+            </button>
+          </div>
         </div>
 
         {savedScore !== null && (

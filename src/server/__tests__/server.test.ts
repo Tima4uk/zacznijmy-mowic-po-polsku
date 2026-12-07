@@ -89,6 +89,7 @@ describe('VPS Node Server API & Scheduler', () => {
   async function startTestServer(opts?: {
     ttsGenerator?: (t: string, v: string, out: string) => Promise<void>;
     sendPush?: (sub: unknown, payload: string) => Promise<unknown>;
+    gemini?: { apiKey?: string; model?: string; fetchFn?: typeof fetch };
   }) {
     const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'polski-vps-test-'));
     const staticDir = path.join(tmpDir, 'out');
@@ -100,6 +101,7 @@ describe('VPS Node Server API & Scheduler', () => {
       staticDir,
       ttsGenerator: opts?.ttsGenerator,
       sendPush: opts?.sendPush as never,
+      gemini: opts?.gemini,
     });
 
     await new Promise<void>((resolve) => {
@@ -453,5 +455,164 @@ describe('VPS Node Server API & Scheduler', () => {
     } finally {
       fs.rmSync(legacyTmp, { recursive: true, force: true });
     }
+  });
+
+  it('6. Reports Gemini STT capability and transcribes Polish audio via /api/stt', async () => {
+    const prevKey = process.env.GEMINI_API_KEY;
+    delete process.env.GEMINI_API_KEY;
+    try {
+      const noAi = await startTestServer();
+      const healthNoAi = (await (
+        await fetch(`${noAi.baseUrl}/api/health`)
+      ).json()) as { stt: boolean; aiEvaluate: boolean };
+      expect(healthNoAi.stt).toBe(false);
+      expect(healthNoAi.aiEvaluate).toBe(false);
+
+      const unconfiguredRes = await fetch(`${noAi.baseUrl}/api/stt`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          audioBase64: 'UklGRiQAAABXQVZFZm10IBAAAAABAAEARKwAAIhYAQACABAAZGF0YQAAAAA=',
+          mimeType: 'audio/webm;codecs=opus',
+        }),
+      });
+      expect(unconfiguredRes.status).toBe(503);
+
+      let capturedMime = '';
+      const mockFetch = vi.fn(async (_url: string | URL | Request, init?: RequestInit) => {
+        const parsed = JSON.parse(String(init?.body || '{}')) as {
+          contents?: Array<{ parts?: Array<{ inline_data?: { mime_type?: string } }> }>;
+        };
+        capturedMime =
+          parsed.contents?.[0]?.parts?.[1]?.inline_data?.mime_type ?? '';
+        return new Response(
+          JSON.stringify({
+            candidates: [
+              {
+                content: {
+                  parts: [
+                    {
+                      text: JSON.stringify({
+                        transcript: 'Dzień dobry, nazywam się Anna.',
+                      }),
+                    },
+                  ],
+                },
+              },
+            ],
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        );
+      });
+
+      const withAi = await startTestServer({
+        gemini: { apiKey: 'test-gemini-key', fetchFn: mockFetch as typeof fetch },
+      });
+
+      const healthWithAi = (await (
+        await fetch(`${withAi.baseUrl}/api/health`)
+      ).json()) as { stt: boolean; aiEvaluate: boolean };
+      expect(healthWithAi.stt).toBe(true);
+      expect(healthWithAi.aiEvaluate).toBe(true);
+
+      const sttRes = await fetch(`${withAi.baseUrl}/api/stt`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          audioBase64: 'UklGRiQAAABXQVZFZm10IBAAAAABAAEARKwAAIhYAQACABAAZGF0YQAAAAA=',
+          mimeType: 'audio/webm;codecs=opus',
+          hintPl: 'Dzień dobry',
+        }),
+      });
+      expect(sttRes.status).toBe(200);
+      const sttData = (await sttRes.json()) as {
+        transcript: string;
+        model: string;
+      };
+      expect(sttData.transcript).toBe('Dzień dobry, nazywam się Anna.');
+      expect(mockFetch).toHaveBeenCalledTimes(1);
+      expect(capturedMime).toBe('audio/webm');
+    } finally {
+      if (prevKey !== undefined) process.env.GEMINI_API_KEY = prevKey;
+    }
+  });
+
+  it('7. Validates and returns structured B1 AI examiner feedback on /api/evaluate', async () => {
+    const mockEvaluation = {
+      overallScore: 82,
+      passed: true,
+      cefrEstimate: 'B1',
+      summaryRu: 'Хорошее письмо, все пункты задания раскрыты.',
+      strengthsRu: ['Вежливое обращение Szanowny Panie', 'Правильный порядок слов'],
+      corrections: [
+        {
+          original: 'nie mam czas',
+          corrected: 'nie mam czasu',
+          explanationRu: 'После отрицания nie нужен родительный падеж (Dopełniacz).',
+          category: 'grammar',
+        },
+      ],
+      improvedVersionPl: 'Szanowny Panie, niestety nie mam czasu w piątek.',
+      nextTipRu: 'Проверяйте окончания Dopełniacz после отрицаний.',
+    };
+
+    const mockFetch = vi.fn(async () => {
+      return new Response(
+        JSON.stringify({
+          candidates: [
+            {
+              content: {
+                parts: [{ text: JSON.stringify(mockEvaluation) }],
+              },
+            },
+          ],
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } }
+      );
+    });
+
+    const { baseUrl } = await startTestServer({
+      gemini: { apiKey: 'test-gemini-key', fetchFn: mockFetch as typeof fetch },
+    });
+
+    const badRes = await fetch(`${baseUrl}/api/evaluate`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        kind: 'writing',
+        level: 'B1',
+        taskTitlePl: 'Test',
+        promptPl: 'Prompt',
+        userText: '   ',
+      }),
+    });
+    expect(badRes.status).toBe(400);
+
+    const okRes = await fetch(`${baseUrl}/api/evaluate`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        kind: 'writing',
+        level: 'B1',
+        taskTitlePl: 'E-mail do właściciela mieszkania',
+        promptPl: 'Napisz e-mail z prośbą o naprawę pralki.',
+        promptRu: 'Напишите письмо с просьбой починить стиральную машину.',
+        requirements: ['Указать причину письма'],
+        checkpoints: [{ id: 'cp1', labelRu: 'Вежливое обращение' }],
+        userText: 'Szanowny Panie, niestety nie mam czas w piątek.',
+        minWords: 20,
+        maxWords: 80,
+      }),
+    });
+    expect(okRes.status).toBe(200);
+    const body = (await okRes.json()) as {
+      evaluation: typeof mockEvaluation;
+      model: string;
+    };
+    expect(body.evaluation.overallScore).toBe(82);
+    expect(body.evaluation.cefrEstimate).toBe('B1');
+    expect(body.evaluation.corrections).toHaveLength(1);
+    expect(body.evaluation.corrections[0].corrected).toBe('nie mam czasu');
+    expect(body.evaluation.improvedVersionPl).toContain('nie mam czasu');
   });
 });

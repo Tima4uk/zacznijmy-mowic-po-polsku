@@ -112,6 +112,26 @@ cp /opt/zacznijmy-mowic-po-polsku/data/polski.sqlite ~/polski-backup-$(date +%F)
    - Сервер сам проверяет расписание каждую минуту с учётом вашего часового пояса и присылает пуш о пропущенных днях и карточках SRS даже при закрытом браузере.
 3. **Нейроозвучка личных слов (`Edge-TTS`):**
    - Любое слово, добавленное в раздел **«Мои личные слова»**, автоматически озвучивается сервером голосом `pl-PL-ZofiaNeural` и кэшируется на SSD (в том числе для последующего офлайн-доступа в PWA).
+4. **AI-распознавание польской речи (`/api/stt`) и разбор экзамена B1 (`/api/evaluate`) через Gemini API:**
+   - Включает распознавание польской речи на iPhone, Firefox и в любых браузерах (для повторения фраз и тренажёра говорения `Mówienie B1`).
+   - Добавляет кнопку **«AI-разбор B1»** для писем и устных ответов: детальный разбор падежей, калек, орфографии, регистра *Pan/Pani* и улучшенный вариант ответа с озвучкой.
+
+### Как включить AI (`/api/stt` + `/api/evaluate`) на VPS
+
+1. Получите бесплатный API-ключ в [Google AI Studio](https://aistudio.google.com/apikey).
+2. Создайте файл `/opt/zacznijmy-mowic-po-polsku/.env` на сервере (ключ хранится только на VPS и никогда не попадает в браузер или Git):
+   ```bash
+   cat <<'EOF' | sudo -u ubuntu tee /opt/zacznijmy-mowic-po-polsku/.env >/dev/null
+   GEMINI_API_KEY=ВАШ_КЛЮЧ_ИЗ_AI_STUDIO
+   GEMINI_MODEL=gemini-2.5-flash
+   EOF
+   chmod 600 /opt/zacznijmy-mowic-po-polsku/.env
+   sudo systemctl restart polski-app
+   ```
+3. Проверьте, что всё включилось (`"stt":true,"aiEvaluate":true`):
+   ```bash
+   curl -s http://127.0.0.1:3010/api/health
+   ```
 
 ---
 

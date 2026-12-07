@@ -19,7 +19,15 @@ export interface ServerCapabilities {
   available: boolean;
   tts: boolean;
   webPush: boolean;
+  stt: boolean;
+  aiEvaluate: boolean;
   vapidPublicKey: string | null;
+}
+
+let cachedCapabilities: ServerCapabilities | null = null;
+
+export function getCachedServerCapabilities(): ServerCapabilities | null {
+  return cachedCapabilities;
 }
 
 const CLOUD_SYNC_STORAGE_KEY = 'polish_cloud_sync_v1';
@@ -87,8 +95,17 @@ export function generateSyncKey(): string {
 export async function probeServerCapabilities(
   serverUrl?: string
 ): Promise<ServerCapabilities> {
+  const emptyCaps: ServerCapabilities = {
+    available: false,
+    tts: false,
+    webPush: false,
+    stt: false,
+    aiEvaluate: false,
+    vapidPublicKey: null,
+  };
+
   if (typeof window === 'undefined') {
-    return { available: false, tts: false, webPush: false, vapidPublicKey: null };
+    return emptyCaps;
   }
 
   const effectiveUrl = serverUrl ?? loadCloudSyncConfig().serverUrl;
@@ -103,29 +120,40 @@ export async function probeServerCapabilities(
       signal: controller.signal,
     });
     if (!res.ok) {
-      if (!effectiveUrl.trim()) setServerTtsAvailable(false);
-      return { available: false, tts: false, webPush: false, vapidPublicKey: null };
+      if (!effectiveUrl.trim()) {
+        setServerTtsAvailable(false);
+        cachedCapabilities = emptyCaps;
+      }
+      return emptyCaps;
     }
     const data = (await res.json()) as {
       ok?: boolean;
       tts?: boolean;
       webPush?: boolean;
+      stt?: boolean;
+      aiEvaluate?: boolean;
       vapidPublicKey?: string | null;
     };
-    const tts = Boolean(data.tts);
-    if (!effectiveUrl.trim()) {
-      setServerTtsAvailable(tts);
-    }
-    return {
+    const caps: ServerCapabilities = {
       available: Boolean(data.ok),
-      tts,
+      tts: Boolean(data.tts),
       webPush: Boolean(data.webPush),
+      stt: Boolean(data.stt),
+      aiEvaluate: Boolean(data.aiEvaluate),
       vapidPublicKey:
         typeof data.vapidPublicKey === 'string' ? data.vapidPublicKey : null,
     };
+    if (!effectiveUrl.trim()) {
+      setServerTtsAvailable(caps.tts);
+      cachedCapabilities = caps;
+    }
+    return caps;
   } catch {
-    if (!effectiveUrl.trim()) setServerTtsAvailable(false);
-    return { available: false, tts: false, webPush: false, vapidPublicKey: null };
+    if (!effectiveUrl.trim()) {
+      setServerTtsAvailable(false);
+      cachedCapabilities = emptyCaps;
+    }
+    return emptyCaps;
   } finally {
     window.clearTimeout(timer);
   }
