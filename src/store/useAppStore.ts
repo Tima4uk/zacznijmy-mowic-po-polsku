@@ -56,6 +56,7 @@ export type ActiveView =
   | { mode: 'weak_spots' }
   | { mode: 'speaking_exam'; taskId: string }
   | { mode: 'writing_exam'; taskId: string }
+  | { mode: 'ai_roleplay'; scenarioId?: string }
   | { mode: 'srs_session'; drillMode?: VocabDrillMode; packId?: string };
 
 interface AppState {
@@ -94,8 +95,11 @@ interface AppState {
     pl: string;
     ru: string;
     pronunciationHint?: string;
+    governmentHint?: string;
     examplePl?: string;
     exampleRu?: string;
+    srsPromptSentence?: string;
+    srsAcceptedAnswers?: string[];
   }) => Promise<void>;
   deleteCustomWord: (wordId: string) => Promise<void>;
 
@@ -536,8 +540,14 @@ export const useAppStore = create<AppState>((set, get) => ({
       pl,
       ru,
       pronunciationHint: input.pronunciationHint?.trim() || undefined,
+      governmentHint: input.governmentHint?.trim() || undefined,
       examplePl: input.examplePl?.trim() || undefined,
       exampleRu: input.exampleRu?.trim() || undefined,
+      srsPromptSentence: input.srsPromptSentence?.trim() || undefined,
+      srsAcceptedAnswers:
+        input.srsAcceptedAnswers && input.srsAcceptedAnswers.length > 0
+          ? input.srsAcceptedAnswers.map((a) => a.trim()).filter(Boolean)
+          : undefined,
       createdAt: Date.now(),
     };
 

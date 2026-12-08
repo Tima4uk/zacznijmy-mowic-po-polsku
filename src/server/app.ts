@@ -16,11 +16,19 @@ import {
   synthesizeOrReadCachedMp3,
 } from './tts';
 import { SendPushFn, initOrLoadVapidConfig } from './push';
-import { AiEvaluateRequestSchema } from '../lib/ai-client';
+import {
+  AiEnrichWordRequestSchema,
+  AiEvaluateRequestSchema,
+  AiGenerateDrillRequestSchema,
+  AiRoleplayRequestSchema,
+} from '../lib/ai-client';
 import {
   GeminiClientConfig,
+  enrichPolishWordWithGemini,
   evaluatePolishExamWithGemini,
+  generatePolishDrillWithGemini,
   getGeminiApiKey,
+  runPolishRoleplayTurnWithGemini,
   transcribePolishAudioWithGemini,
 } from './gemini';
 import { createRequire } from 'node:module';
@@ -515,6 +523,74 @@ export function createPolskiHttpServer(options: {
           config: options.gemini,
         });
         sendJson(res, 200, result);
+        return;
+      }
+
+      if (
+        req.method === 'POST' &&
+        (pathname === '/api/ai/roleplay' ||
+          pathname === '/api/ai/enrich-word' ||
+          pathname === '/api/ai/generate-drill')
+      ) {
+        if (!checkRateLimit(getClientIp(req))) {
+          sendJson(res, 429, { error: 'Слишком много запросов. Повторите через минуту.' });
+          return;
+        }
+        if (!getGeminiApiKey(options.gemini?.apiKey)) {
+          sendJson(res, 503, {
+            error: 'AI-функции не настроены (добавьте GEMINI_API_KEY в .env на VPS).',
+          });
+          return;
+        }
+        const rawBody = await readJsonBody(req);
+
+        if (pathname === '/api/ai/roleplay') {
+          const parsed = AiRoleplayRequestSchema.safeParse(rawBody);
+          if (!parsed.success) {
+            sendJson(res, 400, { error: 'Некорректные данные для диалога.' });
+            return;
+          }
+          sendJson(
+            res,
+            200,
+            await runPolishRoleplayTurnWithGemini({
+              request: parsed.data,
+              config: options.gemini,
+            })
+          );
+          return;
+        }
+
+        if (pathname === '/api/ai/enrich-word') {
+          const parsed = AiEnrichWordRequestSchema.safeParse(rawBody);
+          if (!parsed.success) {
+            sendJson(res, 400, { error: 'Введите слово или фразу.' });
+            return;
+          }
+          sendJson(
+            res,
+            200,
+            await enrichPolishWordWithGemini({
+              request: parsed.data,
+              config: options.gemini,
+            })
+          );
+          return;
+        }
+
+        const parsed = AiGenerateDrillRequestSchema.safeParse(rawBody);
+        if (!parsed.success) {
+          sendJson(res, 400, { error: 'Некорректные параметры генерации тренировки.' });
+          return;
+        }
+        sendJson(
+          res,
+          200,
+          await generatePolishDrillWithGemini({
+            request: parsed.data,
+            config: options.gemini,
+          })
+        );
         return;
       }
 

@@ -1,11 +1,13 @@
 'use client';
 
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Brain,
   Headphones,
+  Loader2,
   PenTool,
   Plus,
+  Sparkles,
   Trash2,
   Volume2,
 } from 'lucide-react';
@@ -13,7 +15,15 @@ import { ALL_MODULES } from '@/content/modules';
 import { THEMATIC_VOCAB_PACKS, getAllPackWords } from '@/content/vocab-packs';
 import { CourseModule } from '@/types/curriculum';
 import { useAppStore } from '@/store/useAppStore';
+import {
+  AiEnrichWordResponse,
+  enrichWordOnServer,
+} from '@/lib/ai-client';
 import { playPolishAudio } from '@/lib/audio';
+import {
+  getCachedServerCapabilities,
+  probeServerCapabilities,
+} from '@/lib/cloud-sync';
 import { PolishDiacriticBar, insertTextAtCursor } from '../PolishDiacriticBar';
 
 const VOCAB_PAGE_SIZE = 40;
@@ -37,10 +47,28 @@ export function VocabStudioTab({
 
   const [newWordPl, setNewWordPl] = useState('');
   const [newWordRu, setNewWordRu] = useState('');
+  const [enrichedDraft, setEnrichedDraft] =
+    useState<AiEnrichWordResponse | null>(null);
+  const [isEnriching, setIsEnriching] = useState(false);
+  const [enrichError, setEnrichError] = useState<string | null>(null);
+  const [aiAvailable, setAiAvailable] = useState(
+    () => Boolean(getCachedServerCapabilities()?.aiEvaluate)
+  );
   const [vocabFilterSource, setVocabFilterSource] = useState<string>('all_course');
   const [vocabSearchQuery, setVocabSearchQuery] = useState<string>('');
   const [visibleCount, setVisibleCount] = useState<number>(VOCAB_PAGE_SIZE);
   const customWordPlRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (getCachedServerCapabilities() !== null) return;
+    let active = true;
+    void probeServerCapabilities().then((caps) => {
+      if (active) setAiAvailable(caps.aiEvaluate);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const displayedVocabItems = useMemo(() => {
     let base =
@@ -69,15 +97,42 @@ export function VocabStudioTab({
   const visibleVocabItems = displayedVocabItems.slice(0, visibleCount);
   const remainingCount = Math.max(0, displayedVocabItems.length - visibleCount);
 
+  async function handleEnrichWithAi() {
+    const seed = newWordPl.trim() || newWordRu.trim();
+    if (!seed || isEnriching) return;
+    setIsEnriching(true);
+    setEnrichError(null);
+    try {
+      const res = await enrichWordOnServer(seed);
+      if (!res.ok) {
+        setEnrichError(res.error);
+        return;
+      }
+      setNewWordPl(res.data.pl);
+      setNewWordRu(res.data.ru);
+      setEnrichedDraft(res.data);
+    } finally {
+      setIsEnriching(false);
+    }
+  }
+
   async function handleAddCustomWord(e: React.FormEvent) {
     e.preventDefault();
     if (!newWordPl.trim() || !newWordRu.trim()) return;
     await addCustomWord({
       pl: newWordPl,
       ru: newWordRu,
+      pronunciationHint: enrichedDraft?.pronunciationHint,
+      governmentHint: enrichedDraft?.governmentHint,
+      examplePl: enrichedDraft?.examplePl,
+      exampleRu: enrichedDraft?.exampleRu,
+      srsPromptSentence: enrichedDraft?.srsPromptSentence,
+      srsAcceptedAnswers: enrichedDraft?.srsAcceptedAnswers,
     });
     setNewWordPl('');
     setNewWordRu('');
+    setEnrichedDraft(null);
+    setEnrichError(null);
   }
 
   return (
@@ -236,7 +291,7 @@ export function VocabStudioTab({
               ⭐ Мои личные слова ({customWords.length})
             </h3>
             <p className="text-xs text-slate-500">
-              Услышали новое слово на работе, в магазине или в ужонде? Добавьте его сюда — оно сразу получит польскую озвучку (Web Speech API) и попадёт в тренажёр диктанта и правописания.
+              Услышали новое слово на работе, в магазине или в ужонде? Добавьте его сюда — оно получит польскую нейроозвучку (с откатом на Web Speech API), пример и попадёт в тренажёр диктанта, правописания и SRS.
             </p>
           </div>
           {customWords.length > 0 && (
@@ -332,14 +387,62 @@ export function VocabStudioTab({
               }
               buttonClassName="h-7 w-7 rounded-md border border-slate-200 bg-white text-xs font-bold text-slate-800 hover:bg-red-50 hover:border-red-300"
             />
-            <button
-              type="submit"
-              className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2 text-xs font-bold text-white hover:bg-emerald-700"
-            >
-              <Plus className="h-4 w-4" aria-hidden="true" />
-              Добавить в мой словарь
-            </button>
+            <div className="flex flex-wrap items-center gap-2">
+              {aiAvailable && (
+                <button
+                  type="button"
+                  disabled={(!newWordPl.trim() && !newWordRu.trim()) || isEnriching}
+                  onClick={() => void handleEnrichWithAi()}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-indigo-200 bg-indigo-50 px-3.5 py-2 text-xs font-bold text-indigo-800 hover:bg-indigo-100 disabled:opacity-45 transition-colors"
+                >
+                  {isEnriching ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
+                  ) : (
+                    <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
+                  )}
+                  {isEnriching ? 'AI заполняет...' : 'Заполнить через AI'}
+                </button>
+              )}
+
+              <button
+                type="submit"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-4 py-2 text-xs font-bold text-white hover:bg-emerald-700"
+              >
+                <Plus className="h-4 w-4" aria-hidden="true" />
+                Добавить в мой словарь
+              </button>
+            </div>
           </div>
+
+          {enrichError && (
+            <p className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-medium text-rose-800">
+              {enrichError}
+            </p>
+          )}
+
+          {enrichedDraft && (
+            <div className="rounded-xl border border-indigo-200 bg-white p-3.5 space-y-1.5 text-xs">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="font-extrabold text-indigo-800">
+                  ✨ Карточка заполнена через AI
+                </span>
+                <span className="text-[11px] font-medium text-slate-500">
+                  [{enrichedDraft.pronunciationHint}]
+                </span>
+              </div>
+              {enrichedDraft.governmentHint && (
+                <p className="text-indigo-900 font-medium">
+                  💡 {enrichedDraft.governmentHint}
+                </p>
+              )}
+              <p className="text-slate-900 font-semibold">
+                {enrichedDraft.examplePl}{' '}
+                <span className="font-normal text-slate-600">
+                  — {enrichedDraft.exampleRu}
+                </span>
+              </p>
+            </div>
+          )}
         </form>
 
         {customWords.length > 0 && (
@@ -347,13 +450,29 @@ export function VocabStudioTab({
             {customWords.map((cw) => (
               <div
                 key={cw.id}
-                className="flex items-center justify-between gap-3 rounded-xl border border-slate-200 bg-white p-3"
+                className="flex items-start justify-between gap-3 rounded-xl border border-slate-200 bg-white p-3"
               >
-                <div>
-                  <p className="text-sm font-extrabold text-slate-900">{cw.pl}</p>
+                <div className="min-w-0 space-y-0.5">
+                  <div className="flex flex-wrap items-baseline gap-1.5">
+                    <p className="text-sm font-extrabold text-slate-900">{cw.pl}</p>
+                    {cw.pronunciationHint && (
+                      <span className="text-[11px] text-slate-400">
+                        [{cw.pronunciationHint}]
+                      </span>
+                    )}
+                  </div>
                   <p className="text-xs font-medium text-emerald-800">{cw.ru}</p>
+                  {cw.governmentHint && (
+                    <p className="text-[11px] text-indigo-700">{cw.governmentHint}</p>
+                  )}
+                  {cw.examplePl && (
+                    <p className="text-[11px] text-slate-600 pt-0.5">
+                      {cw.examplePl}
+                      {cw.exampleRu ? ` — ${cw.exampleRu}` : ''}
+                    </p>
+                  )}
                 </div>
-                <div className="flex items-center gap-1.5">
+                <div className="flex items-center gap-1.5 shrink-0">
                   <button
                     type="button"
                     onClick={() => playPolishAudio(undefined, cw.pl, false)}

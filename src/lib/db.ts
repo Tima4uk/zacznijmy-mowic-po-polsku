@@ -38,8 +38,11 @@ export interface CustomWordRecord {
   pl: string;
   ru: string;
   pronunciationHint?: string;
+  governmentHint?: string;
   examplePl?: string;
   exampleRu?: string;
+  srsPromptSentence?: string;
+  srsAcceptedAnswers?: string[];
   createdAt: number;
 }
 

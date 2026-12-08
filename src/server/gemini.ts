@@ -1,8 +1,17 @@
 import {
+  AiEnrichWordRequest,
+  AiEnrichWordResponse,
+  AiEnrichWordResponseSchema,
   AiEvaluateRequest,
   AiExamEvaluation,
   AiExamEvaluationSchema,
+  AiGenerateDrillRequest,
+  AiRoleplayRequest,
+  AiRoleplayResponse,
+  AiRoleplayResponseSchema,
 } from '../lib/ai-client';
+import { ExerciseSchema } from '../lib/schema';
+import { Exercise } from '../types/curriculum';
 
 export interface GeminiClientConfig {
   apiKey?: string;
@@ -246,4 +255,300 @@ Respond strictly in JSON matching this exact schema (explanations in clear, frie
 
   const evaluation = AiExamEvaluationSchema.parse(json);
   return { evaluation, model };
+}
+
+export async function runPolishRoleplayTurnWithGemini(params: {
+  request: AiRoleplayRequest;
+  config?: GeminiClientConfig;
+}): Promise<{ result: AiRoleplayResponse; model: string }> {
+  const { request } = params;
+
+  const historyText =
+    request.history.length > 0
+      ? request.history
+          .slice(-12)
+          .map(
+            (m) => `${m.role === 'user' ? 'Learner' : 'Character'}: ${m.textPl}`
+          )
+          .join('\n')
+      : '(Start of conversation)';
+
+  const goalsList =
+    request.goalsRu.length > 0
+      ? request.goalsRu.map((g, idx) => `${idx}: ${g}`).join('\n')
+      : 'None';
+
+  const prompt = `You are roleplaying a Polish everyday-life conversation with a Russian/Belarusian learner (CEFR target level: ${request.level}).
+
+Scenario: ${request.scenarioTitlePl}
+Your persona: ${request.scenarioRoleRu}
+Conversation goals (indexed 0..${Math.max(0, request.goalsRu.length - 1)}):
+${goalsList}
+
+Recent dialogue history:
+${historyText}
+
+Learner's latest message (may be written or STT voice transcript):
+"""
+${request.userMessagePl}
+"""
+
+Instructions:
+1. Stay strictly in character and reply naturally in Polish in 1–3 sentences suitable for level ${request.level} (remember Pan/Pani vs ty depending on persona).
+2. Translate your Polish reply concisely into Russian in "replyRu".
+3. Coach the learner's latest message gently in "userFeedback":
+   - If the Polish message is natural and grammatically solid (minor punctuation doesn't count), set isNatural: true (you may still give a brief praise or optional smoother phrasing in noteRu).
+   - If there is a case/verb/calque/spelling issue (like missing być, "wy" instead of Pan/Pani, false friend), set isNatural: false, provide "correctedPl" and concise Russian "noteRu".
+4. Provide 2 helpful short Polish replies the learner could say next in "suggestedRepliesPl".
+5. Return "goalCompletedIndices" with 0-based indices of goals the learner has ALREADY fulfilled across the dialogue so far.
+
+Respond strictly in JSON matching:
+{
+  "replyPl": "...",
+  "replyRu": "...",
+  "userFeedback": {
+    "isNatural": <boolean>,
+    "correctedPl": "<optional string>",
+    "noteRu": "<optional brief Russian explanation>"
+  },
+  "suggestedRepliesPl": ["...", "..."],
+  "goalCompletedIndices": [<integers>]
+}`;
+
+  const { json, model } = await callGeminiGenerateJson({
+    config: params.config,
+    temperature: 0.35,
+    timeoutMs: 25_000,
+    contents: [{ role: 'user', parts: [{ text: prompt }] }],
+  });
+
+  const result = AiRoleplayResponseSchema.parse(json);
+  return { result, model };
+}
+
+export async function enrichPolishWordWithGemini(params: {
+  request: AiEnrichWordRequest;
+  config?: GeminiClientConfig;
+}): Promise<{ card: AiEnrichWordResponse; model: string }> {
+  const inputWord = params.request.word.trim();
+
+  const prompt = `You are a Polish-Russian lexicographer and teacher creating a rich flashcard for a Russian/Belarusian learner living in Poland.
+
+User input (could be Polish word/phrase OR Russian meaning):
+"${inputWord}"
+
+Instructions:
+1. If input is Russian, provide the best natural everyday Polish word/phrase in "pl" (correct Polish diacritics!). If input is Polish (even with missed diacritics or inflected form), normalize "pl" cleanly and translate to "ru".
+2. "pronunciationHint": practical Cyrillic transcription with stressed syllable marked (e.g. "за-щвяд-чэ́-не", stress always on penultimate syllable).
+3. "governmentHint": optional short Russian tip about cases/prepositions/false friends if relevant (e.g. "szukać + Dopełniacz (кого/чего)", "ложный друг: dywan = ковёр"). Omit or empty if trivial.
+4. "examplePl" + "exampleRu": one natural everyday Polish sentence using the word and its Russian translation.
+5. "srsPromptSentence": an active-morphology Polish sentence with EXACTLY one "{{0}}" gap where the learner must type the word (or its required case/verb form), plus brief Russian hint in parentheses if inflected. MUST contain literal "{{0}}".
+6. "srsAcceptedAnswers": array of 1–3 exact Polish words/phrases that validly fill "{{0}}".
+
+Respond strictly in JSON:
+{
+  "pl": "...",
+  "ru": "...",
+  "pronunciationHint": "...",
+  "governmentHint": "...",
+  "examplePl": "...",
+  "exampleRu": "...",
+  "srsPromptSentence": "... {{0}} ...",
+  "srsAcceptedAnswers": ["..."]
+}`;
+
+  const { json, model } = await callGeminiGenerateJson({
+    config: params.config,
+    temperature: 0.2,
+    timeoutMs: 20_000,
+    contents: [{ role: 'user', parts: [{ text: prompt }] }],
+  });
+
+  const rawObj = (json && typeof json === 'object' ? json : {}) as Record<
+    string,
+    unknown
+  >;
+  const pl =
+    typeof rawObj.pl === 'string' && rawObj.pl.trim()
+      ? rawObj.pl.trim()
+      : inputWord;
+  const ru =
+    typeof rawObj.ru === 'string' && rawObj.ru.trim()
+      ? rawObj.ru.trim()
+      : inputWord;
+  const examplePl =
+    typeof rawObj.examplePl === 'string' && rawObj.examplePl.trim()
+      ? rawObj.examplePl.trim()
+      : pl;
+  const exampleRu =
+    typeof rawObj.exampleRu === 'string' && rawObj.exampleRu.trim()
+      ? rawObj.exampleRu.trim()
+      : ru;
+  let srsPromptSentence =
+    typeof rawObj.srsPromptSentence === 'string' &&
+    rawObj.srsPromptSentence.includes('{{0}}')
+      ? rawObj.srsPromptSentence.trim()
+      : `Запишите по-польски: {{0}} (${ru})`;
+  if (!srsPromptSentence.includes('{{0}}')) {
+    srsPromptSentence = `Запишите по-польски: {{0}} (${ru})`;
+  }
+  const srsAcceptedAnswers = Array.isArray(rawObj.srsAcceptedAnswers)
+    ? rawObj.srsAcceptedAnswers
+        .filter((x): x is string => typeof x === 'string' && x.trim().length > 0)
+        .map((x) => x.trim())
+    : [];
+  if (srsAcceptedAnswers.length === 0) {
+    srsAcceptedAnswers.push(pl);
+  }
+
+  const card = AiEnrichWordResponseSchema.parse({
+    pl,
+    ru,
+    pronunciationHint:
+      typeof rawObj.pronunciationHint === 'string' &&
+      rawObj.pronunciationHint.trim()
+        ? rawObj.pronunciationHint.trim()
+        : pl,
+    governmentHint:
+      typeof rawObj.governmentHint === 'string' && rawObj.governmentHint.trim()
+        ? rawObj.governmentHint.trim()
+        : undefined,
+    examplePl,
+    exampleRu,
+    srsPromptSentence,
+    srsAcceptedAnswers,
+  });
+
+  return { card, model };
+}
+
+function sanitizeGeneratedExercises(rawList: unknown[]): Exercise[] {
+  const out: Exercise[] = [];
+  const baseStamp = Date.now();
+
+  rawList.forEach((item, idx) => {
+    if (!item || typeof item !== 'object') return;
+    const raw = { ...(item as Record<string, unknown>) };
+    raw.id = `ai-drill-${baseStamp}-${idx + 1}`;
+
+    if (
+      raw.difficulty !== 1 &&
+      raw.difficulty !== 2 &&
+      raw.difficulty !== 3
+    ) {
+      raw.difficulty = 2;
+    }
+
+    if (
+      raw.type === 'multiple_choice' &&
+      Array.isArray(raw.options) &&
+      raw.options.length >= 2
+    ) {
+      raw.options = raw.options.map((opt, j) => {
+        const o = (opt && typeof opt === 'object' ? opt : {}) as Record<
+          string,
+          unknown
+        >;
+        return {
+          id:
+            typeof o.id === 'string' && o.id.trim()
+              ? o.id.trim()
+              : `opt-${j + 1}`,
+          text: String(o.text ?? ''),
+          isCorrect: Boolean(o.isCorrect),
+          feedbackRu: String(o.feedbackRu ?? 'Проверьте это правило.'),
+        };
+      });
+      const opts = raw.options as Array<{ isCorrect: boolean }>;
+      if (!opts.some((o) => o.isCorrect)) {
+        opts[0].isCorrect = true;
+      }
+    }
+
+    if (raw.type === 'word_bank' && Array.isArray(raw.targetSentences)) {
+      const target = String(raw.targetSentences[0] ?? '').trim();
+      if (target) {
+        const targetWords = target.split(/\s+/).filter(Boolean);
+        const existingTokens = Array.isArray(raw.tokens)
+          ? raw.tokens.map((t) => String(t).trim()).filter(Boolean)
+          : [];
+        const pool = [...existingTokens];
+        const needed = [...targetWords];
+        for (const w of needed) {
+          const foundIdx = pool.indexOf(w);
+          if (foundIdx === -1) {
+            existingTokens.push(w);
+          } else {
+            pool.splice(foundIdx, 1);
+          }
+        }
+        raw.tokens = existingTokens;
+      }
+    }
+
+    const parsed = ExerciseSchema.safeParse(raw);
+    if (parsed.success) {
+      out.push(parsed.data as Exercise);
+    }
+  });
+
+  return out;
+}
+
+export async function generatePolishDrillWithGemini(params: {
+  request: AiGenerateDrillRequest;
+  config?: GeminiClientConfig;
+}): Promise<{ exercises: Exercise[]; model: string }> {
+  const { request } = params;
+
+  const prompt = `You are a Polish language teacher generating ${request.count} personalized practice exercises at level ${request.level} for a Russian/Belarusian learner to fix their real mistakes.
+
+Learner's weak grammar topics: ${request.weakGrammarTags.join('; ') || 'General Polish grammar & cases'}
+Caught interference tags: ${request.interferenceTags.join(', ') || 'None yet'}
+Recent wrong inputs by learner: ${request.sampleErrors.join(' | ') || 'None yet'}
+Vocabulary to recycle (SRS due words): ${request.dueVocabPl.join(', ') || 'Everyday Polish A1–B1 vocabulary'}
+
+Generate ${request.count} varied exercises mixing ONLY these 4 "type" values:
+- "multiple_choice" (2-3 options, exactly 1 has isCorrect: true)
+- "cloze_input" (sentenceTemplate MUST have {{0}} and matching blanks array)
+- "word_bank" (targetSentences array of 1 sentence; tokens array MUST include every exact space-separated word of targetSentences[0] WITH attached punctuation, plus 1-2 distractor tokens)
+- "free_translation" (promptRu translates Russian -> Polish, acceptedAnswers array, optional hintTokens)
+
+Valid "skill" values: "grammar" | "writing" | "vocabulary" | "reading"
+Valid "difficulty" values: 1, 2, or 3
+Write promptRu, explanationRu, and feedbackRu in clear, supportive Russian. Polish sentences MUST have exact Polish diacritics.
+
+Respond strictly in JSON:
+{
+  "exercises": [
+    {
+      "id": "ex-1",
+      "type": "cloze_input",
+      "skill": "grammar",
+      "difficulty": 2,
+      "promptRu": "...",
+      "grammarTag": "...",
+      "explanationRu": "...",
+      "sentenceTemplate": "... {{0}} ...",
+      "blanks": [{ "acceptedAnswers": ["..."], "baseWordHint": "..." }]
+    }
+  ]
+}`;
+
+  const { json, model } = await callGeminiGenerateJson({
+    config: params.config,
+    temperature: 0.4,
+    timeoutMs: 30_000,
+    contents: [{ role: 'user', parts: [{ text: prompt }] }],
+  });
+
+  const rawList = Array.isArray((json as { exercises?: unknown }).exercises)
+    ? ((json as { exercises: unknown[] }).exercises)
+    : [];
+  const exercises = sanitizeGeneratedExercises(rawList);
+  if (exercises.length === 0) {
+    throw new Error('Gemini не вернул ни одного валидного упражнения.');
+  }
+
+  return { exercises, model };
 }

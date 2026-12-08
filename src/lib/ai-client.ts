@@ -1,5 +1,7 @@
 import { z } from 'zod';
 import { resolveApiBase } from '@/lib/cloud-sync';
+import { ExerciseSchema } from '@/lib/schema';
+import { Exercise } from '@/types/curriculum';
 
 export const AiCorrectionSchema = z.object({
   original: z.string(),
@@ -156,6 +158,214 @@ export async function evaluateExamOnServer(
         err instanceof Error
           ? `Не удалось связаться с сервером AI-проверки: ${err.message}`
           : 'Не удалось связаться с сервером AI-проверки.',
+    };
+  }
+}
+
+// ============================================================================
+// 1. Живой AI-собеседник (/api/ai/roleplay)
+// ============================================================================
+
+export const RoleplayHistoryItemSchema = z.object({
+  role: z.enum(['user', 'assistant']),
+  textPl: z.string().min(1).max(1500),
+});
+
+export const AiRoleplayRequestSchema = z.object({
+  scenarioTitlePl: z.string().min(1).max(200),
+  scenarioRoleRu: z.string().min(1).max(300),
+  level: z.enum(['A1', 'A2', 'B1']),
+  goalsRu: z.array(z.string().max(300)).max(10).default([]),
+  history: z.array(RoleplayHistoryItemSchema).max(24).default([]),
+  userMessagePl: z.string().trim().min(1).max(1200),
+});
+
+export type AiRoleplayRequest = z.infer<typeof AiRoleplayRequestSchema>;
+
+export const AiRoleplayResponseSchema = z.object({
+  replyPl: z.string().min(1),
+  replyRu: z.string().min(1),
+  userFeedback: z.object({
+    isNatural: z.boolean(),
+    correctedPl: z.string().optional(),
+    noteRu: z.string().optional(),
+  }),
+  suggestedRepliesPl: z.array(z.string()).default([]),
+  goalCompletedIndices: z.array(z.number().int().nonnegative()).default([]),
+});
+
+export type AiRoleplayResponse = z.infer<typeof AiRoleplayResponseSchema>;
+
+export async function sendRoleplayTurnOnServer(
+  request: AiRoleplayRequest
+): Promise<
+  { ok: true; data: AiRoleplayResponse } | { ok: false; error: string }
+> {
+  try {
+    const apiBase = resolveApiBase();
+    const res = await fetch(`${apiBase}/api/ai/roleplay`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(request),
+    });
+    const body = (await res.json().catch(() => ({}))) as {
+      result?: unknown;
+      error?: unknown;
+    };
+    if (!res.ok) {
+      return {
+        ok: false,
+        error:
+          typeof body.error === 'string'
+            ? body.error
+            : `Ошибка AI-собеседника (${res.status}).`,
+      };
+    }
+    const parsed = AiRoleplayResponseSchema.safeParse(body.result);
+    if (!parsed.success) {
+      return {
+        ok: false,
+        error: 'Сервер вернул некорректный формат ответа собеседника.',
+      };
+    }
+    return { ok: true, data: parsed.data };
+  } catch (err) {
+    return {
+      ok: false,
+      error:
+        err instanceof Error
+          ? `Не удалось связаться с сервером: ${err.message}`
+          : 'Не удалось связаться с сервером AI-собеседника.',
+    };
+  }
+}
+
+// ============================================================================
+// 2. Умное добавление в личный словарь (/api/ai/enrich-word)
+// ============================================================================
+
+export const AiEnrichWordRequestSchema = z.object({
+  word: z.string().trim().min(1).max(200),
+});
+
+export type AiEnrichWordRequest = z.infer<typeof AiEnrichWordRequestSchema>;
+
+export const AiEnrichWordResponseSchema = z.object({
+  pl: z.string().min(1),
+  ru: z.string().min(1),
+  pronunciationHint: z.string().min(1),
+  governmentHint: z.string().optional(),
+  examplePl: z.string().min(1),
+  exampleRu: z.string().min(1),
+  srsPromptSentence: z.string().includes('{{0}}'),
+  srsAcceptedAnswers: z.array(z.string().min(1)).min(1),
+});
+
+export type AiEnrichWordResponse = z.infer<typeof AiEnrichWordResponseSchema>;
+
+export async function enrichWordOnServer(
+  word: string
+): Promise<
+  { ok: true; data: AiEnrichWordResponse } | { ok: false; error: string }
+> {
+  try {
+    const apiBase = resolveApiBase();
+    const res = await fetch(`${apiBase}/api/ai/enrich-word`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ word }),
+    });
+    const body = (await res.json().catch(() => ({}))) as {
+      card?: unknown;
+      error?: unknown;
+    };
+    if (!res.ok) {
+      return {
+        ok: false,
+        error:
+          typeof body.error === 'string'
+            ? body.error
+            : `Ошибка AI-словаря (${res.status}).`,
+      };
+    }
+    const parsed = AiEnrichWordResponseSchema.safeParse(body.card);
+    if (!parsed.success) {
+      return {
+        ok: false,
+        error: 'Сервер вернул некорректную структуру словарной карточки.',
+      };
+    }
+    return { ok: true, data: parsed.data };
+  } catch (err) {
+    return {
+      ok: false,
+      error:
+        err instanceof Error
+          ? `Не удалось связаться с сервером: ${err.message}`
+          : 'Не удалось связаться с сервером AI-словаря.',
+    };
+  }
+}
+
+// ============================================================================
+// 3. Персональные AI-тренировки по ошибкам (/api/ai/generate-drill)
+// ============================================================================
+
+export const AiGenerateDrillRequestSchema = z.object({
+  level: z.enum(['A0', 'A1', 'A2', 'B1']),
+  weakGrammarTags: z.array(z.string().max(120)).max(15).default([]),
+  interferenceTags: z.array(z.string().max(80)).max(10).default([]),
+  sampleErrors: z.array(z.string().max(200)).max(12).default([]),
+  dueVocabPl: z.array(z.string().max(120)).max(15).default([]),
+  count: z.number().int().min(3).max(6).default(5),
+});
+
+export type AiGenerateDrillRequest = z.infer<typeof AiGenerateDrillRequestSchema>;
+
+export const AiGenerateDrillResponseSchema = z.object({
+  exercises: z.array(ExerciseSchema).min(1),
+});
+
+export async function generateAiDrillOnServer(
+  request: AiGenerateDrillRequest
+): Promise<
+  { ok: true; exercises: Exercise[] } | { ok: false; error: string }
+> {
+  try {
+    const apiBase = resolveApiBase();
+    const res = await fetch(`${apiBase}/api/ai/generate-drill`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(request),
+    });
+    const body = (await res.json().catch(() => ({}))) as {
+      exercises?: unknown;
+      error?: unknown;
+    };
+    if (!res.ok) {
+      return {
+        ok: false,
+        error:
+          typeof body.error === 'string'
+            ? body.error
+            : `Ошибка генерации AI-тренировки (${res.status}).`,
+      };
+    }
+    const parsed = AiGenerateDrillResponseSchema.safeParse(body);
+    if (!parsed.success) {
+      return {
+        ok: false,
+        error: 'Сервер вернул некорректный набор упражнений.',
+      };
+    }
+    return { ok: true, exercises: parsed.data.exercises as Exercise[] };
+  } catch (err) {
+    return {
+      ok: false,
+      error:
+        err instanceof Error
+          ? `Не удалось связаться с сервером: ${err.message}`
+          : 'Не удалось связаться с сервером AI-тренировки.',
     };
   }
 }

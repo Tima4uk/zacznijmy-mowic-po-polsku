@@ -34,6 +34,16 @@ import { PolishDiacriticBar, insertTextAtCursor } from './PolishDiacriticBar';
 import { SpeechShadowingWidget } from './SpeechShadowingWidget';
 
 function customWordToVocabItem(cw: CustomWordRecord): VocabItem {
+  const accepted =
+    cw.srsAcceptedAnswers && cw.srsAcceptedAnswers.length > 0
+      ? cw.srsAcceptedAnswers
+      : extractSpellingTargets(cw.pl);
+
+  const promptSentence =
+    cw.srsPromptSentence && cw.srsPromptSentence.includes('{{0}}')
+      ? cw.srsPromptSentence
+      : `Запишите по-польски: {{0}} (${cw.ru})`;
+
   return {
     id: cw.id,
     pl: cw.pl,
@@ -41,14 +51,15 @@ function customWordToVocabItem(cw: CustomWordRecord): VocabItem {
     pronunciationHint: cw.pronunciationHint || cw.pl,
     audioUrl: '',
     partOfSpeech: 'phrase',
+    governmentHint: cw.governmentHint,
     examples: [
       {
         pl: cw.examplePl || cw.pl,
         ru: cw.exampleRu || cw.ru,
       },
     ],
-    srsPromptSentence: `Запишите по-польски: {{0}} (${cw.ru})`,
-    srsAcceptedAnswers: extractSpellingTargets(cw.pl),
+    srsPromptSentence: promptSentence,
+    srsAcceptedAnswers: accepted,
     srsBaseHint: cw.ru,
   };
 }

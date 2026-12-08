@@ -46,7 +46,8 @@ function resolveAudioUrl(audioUrl: string): string {
 
 function resolveEffectiveAudioUrl(
   audioUrl?: string,
-  fallbackTextPl?: string
+  fallbackTextPl?: string,
+  voice?: 'female' | 'male'
 ): string | undefined {
   if (audioUrl) return audioUrl;
   const trimmed = fallbackTextPl?.trim();
@@ -56,7 +57,8 @@ function resolveEffectiveAudioUrl(
     trimmed.length > 0 &&
     trimmed.length <= 300
   ) {
-    return `/api/tts?text=${encodeURIComponent(trimmed)}`;
+    const voiceParam = voice ? `&voice=${voice}` : '';
+    return `/api/tts?text=${encodeURIComponent(trimmed)}${voiceParam}`;
   }
   return undefined;
 }
@@ -68,13 +70,18 @@ function resolveEffectiveAudioUrl(
 export function playPolishAudio(
   audioUrl?: string,
   fallbackTextPl?: string,
-  slow = false
+  slow = false,
+  voice?: 'female' | 'male'
 ): void {
   if (typeof window === 'undefined') return;
 
   stopPolishAudio();
 
-  const effectiveAudioUrl = resolveEffectiveAudioUrl(audioUrl, fallbackTextPl);
+  const effectiveAudioUrl = resolveEffectiveAudioUrl(
+    audioUrl,
+    fallbackTextPl,
+    voice
+  );
 
   if (effectiveAudioUrl) {
     const audio = new Audio(resolveAudioUrl(effectiveAudioUrl));
@@ -106,9 +113,14 @@ export function playPolishAudio(
 export function playPolishAudioAsync(
   audioUrl?: string,
   fallbackTextPl?: string,
-  slow = false
+  slow = false,
+  voice?: 'female' | 'male'
 ): Promise<void> {
-  const effectiveAudioUrl = resolveEffectiveAudioUrl(audioUrl, fallbackTextPl);
+  const effectiveAudioUrl = resolveEffectiveAudioUrl(
+    audioUrl,
+    fallbackTextPl,
+    voice
+  );
   if (typeof window === 'undefined' || (!effectiveAudioUrl && !fallbackTextPl)) {
     return Promise.resolve();
   }

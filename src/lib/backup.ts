@@ -57,8 +57,11 @@ const CustomWordBackupSchema = z.object({
   pl: z.string().min(1),
   ru: z.string().min(1),
   pronunciationHint: z.string().optional(),
+  governmentHint: z.string().optional(),
   examplePl: z.string().optional(),
   exampleRu: z.string().optional(),
+  srsPromptSentence: z.string().optional(),
+  srsAcceptedAnswers: z.array(z.string()).optional(),
   createdAt: z.number().nonnegative(),
 });
 

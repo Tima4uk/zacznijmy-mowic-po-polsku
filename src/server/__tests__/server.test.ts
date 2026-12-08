@@ -659,4 +659,163 @@ describe('VPS Node Server API & Scheduler', () => {
     expect(body.evaluation.corrections[0].corrected).toBe('nie mam czasu');
     expect(body.evaluation.improvedVersionPl).toContain('nie mam czasu');
   });
+
+  it('8. Handles live Polish roleplay turn on POST /api/ai/roleplay', async () => {
+    const mockRoleplay = {
+      replyPl: 'Rozumiem, a czy ma Pan już potwierdzenie zameldowania?',
+      replyRu: 'Понимаю, а у вас уже есть подтверждение прописки?',
+      userFeedback: {
+        isNatural: false,
+        correctedPl: 'Chciałbym złożyć wniosek o kartę pobytu.',
+        noteRu: 'После słowa wniosek нужен предлог o + Biernik (o kartę pobytu).',
+      },
+      suggestedRepliesPl: [
+        'Tak, proszę bardzo, oto moje zameldowanie.',
+        'Niestety jeszcze nie, przyniosę je w przyszłym tygodniu.',
+      ],
+      goalCompletedIndices: [0, 1],
+    };
+
+    const mockFetch = vi.fn(async () => {
+      return new Response(
+        JSON.stringify({
+          candidates: [
+            {
+              content: { parts: [{ text: JSON.stringify(mockRoleplay) }] },
+            },
+          ],
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } }
+      );
+    });
+
+    const { baseUrl } = await startTestServer({
+      gemini: { apiKey: 'test-gemini-key', fetchFn: mockFetch as typeof fetch },
+    });
+
+    const res = await fetch(`${baseUrl}/api/ai/roleplay`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        scenarioTitlePl: 'Urząd Wojewódzki • Karta pobytu',
+        scenarioRoleRu: 'Инспектор по делам иностранцев',
+        level: 'A1',
+        goalsRu: ['Поздороваться', 'Назвать цель визита'],
+        history: [],
+        userMessagePl: 'Dzień dobry Pani, chcę złożyć wniosek na kartę pobytu.',
+      }),
+    });
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as { result: typeof mockRoleplay };
+    expect(body.result.replyPl).toContain('zameldowania');
+    expect(body.result.userFeedback.isNatural).toBe(false);
+    expect(body.result.goalCompletedIndices).toEqual([0, 1]);
+    expect(body.result.suggestedRepliesPl).toHaveLength(2);
+  });
+
+  it('9. Enriches custom Polish word card on POST /api/ai/enrich-word', async () => {
+    const mockCard = {
+      pl: 'zaświadczenie',
+      ru: 'справка (официальный документ)',
+      pronunciationHint: 'за-щвяд-чэ́-не',
+      governmentHint: 'zaświadczenie z pracy / o dochodach',
+      examplePl: 'Muszę przynieść zaświadczenie z pracy do urzędu.',
+      exampleRu: 'Мне нужно принести справку с работы в ужонд.',
+      srsPromptSentence: 'Poproszę o {{0}} (справка) z pracy dla urzędu.',
+      srsAcceptedAnswers: ['zaświadczenie'],
+    };
+
+    const mockFetch = vi.fn(async () => {
+      return new Response(
+        JSON.stringify({
+          candidates: [
+            {
+              content: { parts: [{ text: JSON.stringify(mockCard) }] },
+            },
+          ],
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } }
+      );
+    });
+
+    const { baseUrl } = await startTestServer({
+      gemini: { apiKey: 'test-gemini-key', fetchFn: mockFetch as typeof fetch },
+    });
+
+    const res = await fetch(`${baseUrl}/api/ai/enrich-word`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ word: 'справка' }),
+    });
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as { card: typeof mockCard };
+    expect(body.card.pl).toBe('zaświadczenie');
+    expect(body.card.srsPromptSentence).toContain('{{0}}');
+    expect(body.card.srsAcceptedAnswers).toContain('zaświadczenie');
+  });
+
+  it('10. Generates and sanitizes personalized weak-spot drills on POST /api/ai/generate-drill', async () => {
+    const mockRawExercises = {
+      exercises: [
+        {
+          type: 'multiple_choice',
+          skill: 'grammar',
+          difficulty: 2,
+          promptRu: 'Выберите правильное отрицание:',
+          grammarTag: 'Dopełniacz po nie',
+          explanationRu: 'После nie нужен родительный падеж.',
+          options: [
+            { text: 'Nie mam czasu.', isCorrect: true, feedbackRu: 'Верно!' },
+            { text: 'Nie mam czas.', isCorrect: false, feedbackRu: 'Ошибка падежа.' },
+          ],
+        },
+        {
+          type: 'word_bank',
+          skill: 'grammar',
+          difficulty: 2,
+          promptRu: 'Соберите фразу:',
+          grammarTag: 'Narzędnik zawodów',
+          explanationRu: 'После jestem ставится Творительный падеж.',
+          targetSentences: ['Jestem programistą we Wrocławiu.'],
+          // Omit 'we' intentionally to verify server sanitizer repairs missing tokens!
+          tokens: ['Jestem', 'programistą', 'Wrocławiu.', 'programista'],
+        },
+      ],
+    };
+
+    const mockFetch = vi.fn(async () => {
+      return new Response(
+        JSON.stringify({
+          candidates: [
+            {
+              content: { parts: [{ text: JSON.stringify(mockRawExercises) }] },
+            },
+          ],
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } }
+      );
+    });
+
+    const { baseUrl } = await startTestServer({
+      gemini: { apiKey: 'test-gemini-key', fetchFn: mockFetch as typeof fetch },
+    });
+
+    const res = await fetch(`${baseUrl}/api/ai/generate-drill`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        level: 'A1',
+        weakGrammarTags: ['Dopełniacz po nie'],
+        interferenceTags: ['ERR_GENITIVE_NEGATION'],
+        sampleErrors: ['nie mam czas'],
+        dueVocabPl: ['zaświadczenie'],
+        count: 5,
+      }),
+    });
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as { exercises: Array<Record<string, unknown>> };
+    expect(body.exercises).toHaveLength(2);
+    expect(String(body.exercises[0].id)).toMatch(/^ai-drill-/);
+    expect(body.exercises[1].tokens).toContain('we');
+  });
 });

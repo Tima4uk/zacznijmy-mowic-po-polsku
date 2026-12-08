@@ -7,7 +7,9 @@ import {
   CheckCircle2,
   Clock,
   GraduationCap,
+  MessageSquare,
 } from 'lucide-react';
+import { ROLEPLAY_SCENARIOS } from '@/content/roleplay-scenarios';
 import { SPEAKING_TASKS } from '@/content/speaking-tasks';
 import { WRITING_TASKS } from '@/content/writing-tasks';
 import { useAppStore } from '@/store/useAppStore';
@@ -42,6 +44,51 @@ export function ExamB1Tab() {
           <strong>Zadanie 1–3</strong> (с живым чек-листом, записью голоса и сравнением с эталоном) и короткие письменные формы{' '}
           <strong>Pisanie</strong> (e-mail, объявление, приглашение). Все выявленные устные и письменные кальки автоматически попадают в «Радар калек».
         </p>
+      </section>
+
+      {/* Section 0: Живой AI-собеседник */}
+      <section className="space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <MessageSquare className="h-5 w-5 text-indigo-600" aria-hidden="true" />
+            <h3 className="text-base font-extrabold text-slate-900">
+              Живой AI-собеседник (Повседневная Польша)
+            </h3>
+          </div>
+          <span className="rounded-md bg-indigo-50 px-2 py-0.5 text-[11px] font-bold text-indigo-800 border border-indigo-200">
+            Голос + Нейроозвучка + Разбор калек
+          </span>
+        </div>
+
+        <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
+          {ROLEPLAY_SCENARIOS.map((sc) => (
+            <article
+              key={sc.id}
+              className="editorial-card rounded-2xl border p-4 flex flex-col justify-between gap-3 hover:border-indigo-300 transition-colors"
+            >
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xl">{sc.iconEmoji}</span>
+                  <span className="rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-bold text-slate-700">
+                    {sc.defaultLevel}
+                  </span>
+                </div>
+                <h4 className="text-sm font-bold text-slate-900">{sc.titlePl}</h4>
+                <p className="text-xs text-slate-600">{sc.titleRu}</p>
+              </div>
+
+              <button
+                type="button"
+                onClick={() =>
+                  setView({ mode: 'ai_roleplay', scenarioId: sc.id })
+                }
+                className="w-full rounded-xl bg-indigo-600 px-3 py-2 text-xs font-bold text-white hover:bg-indigo-700 transition-colors"
+              >
+                Открыть диалог →
+              </button>
+            </article>
+          ))}
+        </div>
       </section>
 
       {/* Section 1: Mówienie B1 */}

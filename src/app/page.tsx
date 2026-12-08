@@ -17,11 +17,16 @@ import {
   ArrowRight,
   ChevronDown,
   GraduationCap,
+  MessageSquare,
 } from 'lucide-react';
 import { ALL_MODULES, getModuleById } from '@/content/modules';
 import { getAllPackWords } from '@/content/vocab-packs';
 import { isActiveLexiconMastered, isCardReviewed } from '@/lib/srs';
 import { computeSkillRadar, selectWeakSpotExercises } from '@/lib/adaptive';
+import {
+  getCachedServerCapabilities,
+  probeServerCapabilities,
+} from '@/lib/cloud-sync';
 import { getTodayIsoDate } from '@/lib/notifications';
 import { markProfilePickedThisSession } from '@/lib/profile-preferences';
 import { useAppStore } from '@/store/useAppStore';
@@ -71,6 +76,10 @@ const WritingExamRunner = dynamic(
   () => import('@/components/WritingExamRunner').then((m) => m.WritingExamRunner),
   { ssr: false, loading: () => <ViewLoadingFallback /> }
 );
+const AiRoleplayRunner = dynamic(
+  () => import('@/components/AiRoleplayRunner').then((m) => m.AiRoleplayRunner),
+  { ssr: false, loading: () => <ViewLoadingFallback /> }
+);
 const GrammarDialog = dynamic(
   () => import('@/components/GrammarDialog').then((m) => m.GrammarDialog),
   { ssr: false }
@@ -114,10 +123,27 @@ export default function HomePage() {
   const [isGrammarOpen, setIsGrammarOpen] = useState(false);
   const [isNotificationsOpen, setIsNotificationsOpen] = useState(false);
   const [activeTab, setActiveTab] = useState<'lessons' | 'exam' | 'vocab' | 'roadmap'>('lessons');
+  const [aiAvailable, setAiAvailable] = useState(
+    () => Boolean(getCachedServerCapabilities()?.aiEvaluate)
+  );
 
   useEffect(() => {
     hydrateFromDb();
   }, [hydrateFromDb]);
+
+  useEffect(() => {
+    if (getCachedServerCapabilities()?.aiEvaluate) {
+      setAiAvailable(true);
+      return;
+    }
+    let active = true;
+    void probeServerCapabilities().then((caps) => {
+      if (active) setAiAvailable(caps.aiEvaluate);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   useEffect(() => {
     if (typeof window === 'undefined' || !('serviceWorker' in navigator)) return;
@@ -317,6 +343,13 @@ export default function HomePage() {
           <WritingExamRunner key={activeView.taskId} taskId={activeView.taskId} />
         )}
 
+        {activeView.mode === 'ai_roleplay' && (
+          <AiRoleplayRunner
+            key={activeView.scenarioId ?? 'default'}
+            initialScenarioId={activeView.scenarioId}
+          />
+        )}
+
         {activeView.mode === 'srs_session' && <SrsTrainer />}
 
         {activeView.mode === 'dashboard' && (
@@ -440,6 +473,15 @@ export default function HomePage() {
                       <Brain className="h-3.5 w-3.5 text-slate-700" aria-hidden="true" />
                       SRS модуля ({activeModule.vocabulary.length})
                     </button>
+
+                    <button
+                      type="button"
+                      onClick={() => setView({ mode: 'ai_roleplay' })}
+                      className="inline-flex items-center justify-center gap-1 rounded-lg border border-indigo-200 bg-indigo-50 px-2.5 py-1.5 text-xs font-bold text-indigo-800 hover:bg-indigo-100 transition-colors"
+                    >
+                      <MessageSquare className="h-3.5 w-3.5 text-indigo-600" aria-hidden="true" />
+                      AI-собеседник
+                    </button>
                   </div>
                 </div>
               </div>
@@ -541,14 +583,16 @@ export default function HomePage() {
                     </div>
                   </details>
 
-                  {weakSpotCount > 0 && (
+                  {(weakSpotCount > 0 || aiAvailable) && (
                     <button
                       type="button"
                       onClick={() => setView({ mode: 'weak_spots' })}
                       className="inline-flex items-center gap-1.5 rounded-lg bg-rose-600 px-3 py-1.5 text-xs font-bold text-white shadow-2xs hover:bg-rose-700 transition-colors shrink-0"
                     >
                       <Target className="h-3.5 w-3.5" aria-hidden="true" />
-                      Работа над ошибками ({weakSpotCount})
+                      {weakSpotCount > 0
+                        ? `Работа над ошибками (${weakSpotCount})`
+                        : 'AI-тренировка ошибок'}
                     </button>
                   )}
                 </div>
