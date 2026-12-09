@@ -28,6 +28,7 @@ import {
 import {
   generateSyncKey,
   loadCloudSyncConfig,
+  probeServerCapabilities,
   saveCloudSyncConfig,
   syncNowWithServer,
 } from '@/lib/cloud-sync';
@@ -272,6 +273,7 @@ export function ProfileModal() {
       if (res.ok) {
         setLastSyncedAt(res.syncedAt ?? Date.now());
         await hydrateFromDb();
+        void probeServerCapabilities();
         setSyncFeedback({
           type: 'success',
           text: '✅ Прогресс синхронизирован с сервером VPS.',
@@ -678,6 +680,9 @@ export function ProfileModal() {
                         syncKey: syncKey.trim(),
                         serverUrl: val.trim(),
                       });
+                    }}
+                    onBlur={() => {
+                      void probeServerCapabilities();
                     }}
                     placeholder="По умолчанию: текущий сервер (оставьте пустым на VPS)"
                     aria-label="URL сервера синхронизации"

@@ -25,6 +25,7 @@ import { validatePolishAnswer, extractSpellingTargets } from '@/lib/validator';
 import {
   SrsRating,
   filterDueVocabItems,
+  isLeechCard,
   sortVocabBySrsPriority,
 } from '@/lib/srs';
 import { deterministicShuffle } from '@/lib/shuffle';
@@ -119,6 +120,11 @@ export function SrsTrainer() {
     [allAvailableVocab, srsCards]
   );
 
+  const leechCount = useMemo(
+    () => allAvailableVocab.filter((v) => isLeechCard(srsCards[v.id])).length,
+    [allAvailableVocab, srsCards]
+  );
+
   // Формируем список карточек на основе выбранного источника, SRS-приоритета/перемешивания и лимита порции
   const vocabList: VocabItem[] = useMemo(() => {
     const snapshot = srsCardsRef.current;
@@ -126,6 +132,8 @@ export function SrsTrainer() {
 
     if (sourceDeck === 'due_srs') {
       rawList = filterDueVocabItems(allAvailableVocab, snapshot);
+    } else if (sourceDeck === 'leech_srs') {
+      rawList = allAvailableVocab.filter((v) => isLeechCard(snapshot[v.id]));
     } else if (sourceDeck === 'active_module') {
       rawList = activeModule.vocabulary;
     } else if (sourceDeck === 'all_modules') {
@@ -195,6 +203,7 @@ export function SrsTrainer() {
   const currentVocab = sessionQueue[cardIndex];
   const cardState = currentVocab ? srsCards[currentVocab.id] : undefined;
   const stage = cardState?.stage ?? 'recognition';
+  const isLeech = isLeechCard(cardState);
   const isRetryCard = currentVocab ? Boolean(requeuedIds[currentVocab.id]) : false;
   const wasCurrentFailedEarlier = currentVocab
     ? Boolean(failedInSessionIds[currentVocab.id])
@@ -354,6 +363,54 @@ export function SrsTrainer() {
     });
   };
 
+  const renderLeechBadge = () =>
+    isLeech ? (
+      <span className="inline-flex items-center gap-1 rounded-md bg-rose-100 px-2 py-1 text-xs font-bold text-rose-900 border border-rose-300">
+        🩸 Сложное слово ({cardState?.lapses ?? 3} ош.)
+      </span>
+    ) : null;
+
+  const renderLeechPreTip = () =>
+    isLeech && !checkResult ? (
+      <div className="rounded-xl border border-rose-200 bg-rose-50/70 px-3.5 py-2.5 text-xs text-rose-950 space-y-1">
+        <span className="font-bold block">
+          💡 Слово часто забывалось ({cardState?.lapses ?? 3} ош.) — проговорите вслух и проверьте падеж/окончание перед вводом.
+        </span>
+        {currentVocab?.falseFriendWarning && (
+          <span className="block text-amber-900 font-medium">
+            ⚠️ {currentVocab.falseFriendWarning}
+          </span>
+        )}
+      </div>
+    ) : null;
+
+  const renderLeechBreakdown = () =>
+    isLeech && currentVocab ? (
+      <div className="rounded-xl border border-rose-200 bg-rose-50/80 p-3 text-xs text-rose-950 space-y-1 text-left">
+        <span className="font-extrabold uppercase tracking-wider text-rose-800 block">
+          🩸 Разбор сложного слова ({cardState?.lapses ?? 3} ошибок в SRS)
+        </span>
+        <p className="text-slate-700">
+          Произношение: <span className="font-mono">[{currentVocab.pronunciationHint}]</span>
+        </p>
+        {currentVocab.governmentHint && (
+          <p className="font-semibold text-indigo-900">
+            📌 Управление/форма: {currentVocab.governmentHint}
+          </p>
+        )}
+        {currentVocab.falseFriendWarning && (
+          <p className="font-semibold text-amber-900">
+            ⚠️ Ловушка: {currentVocab.falseFriendWarning}
+          </p>
+        )}
+        {currentVocab.examples[0] && (
+          <p className="text-slate-800">
+            Пример: «<strong>{currentVocab.examples[0].pl}</strong>» — {currentVocab.examples[0].ru}
+          </p>
+        )}
+      </div>
+    ) : null;
+
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -465,6 +522,11 @@ export function SrsTrainer() {
               <option value="due_srs">
                 ⏰ К повторению по SRS сейчас ({dueCount})
               </option>
+              {leechCount > 0 && (
+                <option value="leech_srs">
+                  🩸 Сложные слова (≥3 ошибок) ({leechCount})
+                </option>
+              )}
               <option value="active_module">
                 Текущий Модуль {activeModule.releaseNumber} ({activeModule.vocabulary.length} слов)
               </option>
@@ -580,6 +642,7 @@ export function SrsTrainer() {
                       🔁 Повтор ошибки
                     </span>
                   )}
+                  {renderLeechBadge()}
                 </div>
                 <button
                   type="button"
@@ -631,6 +694,7 @@ export function SrsTrainer() {
               </div>
 
               <div className="space-y-3">
+                {renderLeechPreTip()}
                 <label className="block text-xs font-bold uppercase tracking-wider text-slate-600">
                   Диктор произнесёт заглавное слово и пример с ним — запишите само заглавное слово (или всю услышанную фразу):
                 </label>
@@ -687,6 +751,7 @@ export function SrsTrainer() {
                   <p className="text-xs text-slate-700">
                     Транскрипция: <span className="font-mono">[{currentVocab.pronunciationHint}]</span> • Пример: «{currentVocab.examples[0]?.pl}» ({currentVocab.examples[0]?.ru})
                   </p>
+                  {renderLeechBreakdown()}
                   {showSpeakingPad && (
                     <SpeechShadowingWidget
                       key={currentVocab.id}
@@ -768,6 +833,7 @@ export function SrsTrainer() {
                       🔁 Повтор ошибки
                     </span>
                   )}
+                  {renderLeechBadge()}
                 </div>
                 <button
                   type="button"
@@ -799,6 +865,7 @@ export function SrsTrainer() {
               </div>
 
               <div className="space-y-3">
+                {renderLeechPreTip()}
                 <label className="block text-xs font-bold uppercase tracking-wider text-slate-600">
                   Напишите это слово по-польски:
                 </label>
@@ -871,6 +938,7 @@ export function SrsTrainer() {
                   <p className="text-xs text-slate-700">
                     Пример: «{currentVocab.examples[0]?.pl}» — {currentVocab.examples[0]?.ru}
                   </p>
+                  {renderLeechBreakdown()}
                   {showSpeakingPad && (
                     <SpeechShadowingWidget
                       key={currentVocab.id}
@@ -954,6 +1022,7 @@ export function SrsTrainer() {
                       🔁 Повтор ошибки
                     </span>
                   )}
+                  {renderLeechBadge()}
                 </div>
                 <span className="text-xs text-slate-500">
                   Интервал SRS: {cardState?.intervalDays ?? 0} дн.
@@ -1041,6 +1110,8 @@ export function SrsTrainer() {
                           {currentVocab.examples[0]?.ru}
                         </p>
                       </div>
+
+                      {renderLeechBreakdown()}
 
                       <div className="grid grid-cols-3 gap-2.5 pt-2">
                         <button
@@ -1155,6 +1226,7 @@ export function SrsTrainer() {
                           compact
                         />
                       )}
+                      {renderLeechBreakdown()}
                     </div>
                   )}
 

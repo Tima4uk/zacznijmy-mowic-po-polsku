@@ -2,7 +2,9 @@
 
 import React, { useEffect, useId, useRef, useState } from 'react';
 import { X, ShieldAlert, CheckCircle2, Sparkles, HelpCircle, Hash, BookOpen, Layers, Users } from 'lucide-react';
-import { getModuleById } from '@/content/modules';
+import { getLoadedModuleById, loadModuleById } from '@/content/modules/loader';
+import { getModuleSummaryById } from '@/content/modules/manifest';
+import { CourseModule } from '@/types/curriculum';
 import { useAppStore } from '@/store/useAppStore';
 
 interface GrammarDialogProps {
@@ -17,7 +19,25 @@ interface GrammarDialogProps {
  */
 export function GrammarDialog({ isOpen, onClose }: GrammarDialogProps) {
   const { selectedModuleId } = useAppStore();
-  const activeModule = getModuleById(selectedModuleId);
+  const moduleSummary = getModuleSummaryById(selectedModuleId);
+  const [activeModule, setActiveModule] = useState<CourseModule | null>(
+    () => getLoadedModuleById(selectedModuleId) ?? null
+  );
+
+  useEffect(() => {
+    let active = true;
+    const cached = getLoadedModuleById(selectedModuleId);
+    if (cached) {
+      setActiveModule(cached);
+      return;
+    }
+    void loadModuleById(selectedModuleId).then((mod) => {
+      if (active) setActiveModule(mod);
+    });
+    return () => {
+      active = false;
+    };
+  }, [selectedModuleId]);
   const dialogRef = useRef<HTMLDialogElement>(null);
   const titleId = useId();
   const [cheatTab, setCheatTab] = useState<
@@ -101,7 +121,7 @@ export function GrammarDialog({ isOpen, onClose }: GrammarDialogProps) {
             }`}
           >
             <BookOpen className="h-3.5 w-3.5" aria-hidden="true" />
-            Глаголы и ловушки Модуля {activeModule.releaseNumber}
+            Глаголы и ловушки Модуля {moduleSummary.releaseNumber}
           </button>
 
           <button
@@ -438,10 +458,12 @@ export function GrammarDialog({ isOpen, onClose }: GrammarDialogProps) {
 
             <section className="space-y-3">
               <h3 className="text-sm font-semibold tracking-wider text-slate-500 uppercase">
-                Клиника типичных ошибок Модуля {activeModule.releaseNumber} (Pułapki Językowe)
+                Клиника типичных ошибок Модуля {moduleSummary.releaseNumber} (Pułapki Językowe)
               </h3>
               <div className="space-y-3">
-                {activeModule.errorClinic.map((item, idx) => (
+                {!activeModule ? (
+                  <p className="text-xs text-slate-500">Загрузка примеров модуля...</p>
+                ) : activeModule.errorClinic.map((item, idx) => (
                   <article
                     key={`${item.tag}-${idx}`}
                     className="rounded-xl border border-slate-200 bg-slate-50 p-4 space-y-2"

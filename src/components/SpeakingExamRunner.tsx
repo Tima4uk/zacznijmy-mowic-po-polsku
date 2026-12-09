@@ -22,6 +22,7 @@ import {
   evaluateExamOnServer,
   transcribeAudioOnServer,
 } from '@/lib/ai-client';
+import { mapAiCorrectionToInterferenceTag } from '@/lib/ai-learning-bridge';
 import { playPolishAudio, stopPolishAudio } from '@/lib/audio';
 import {
   getCachedServerCapabilities,
@@ -243,6 +244,12 @@ export function SpeakingExamRunner({ taskId }: SpeakingExamRunnerProps) {
         return;
       }
       setAiEvaluation(res.evaluation);
+      for (const correction of res.evaluation.corrections) {
+        const tag = mapAiCorrectionToInterferenceTag(correction);
+        if (tag) {
+          await logInterferenceError(tag, task.id, correction.original);
+        }
+      }
     } finally {
       setIsEvaluatingAi(false);
     }

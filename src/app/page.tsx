@@ -19,26 +19,45 @@ import {
   GraduationCap,
   MessageSquare,
 } from 'lucide-react';
-import { ALL_MODULES, getModuleById } from '@/content/modules';
-import { getAllPackWords } from '@/content/vocab-packs';
+import {
+  MODULE_SUMMARIES,
+  TOTAL_MODULE_WORDS,
+  getModuleSummaryById,
+} from '@/content/modules/manifest';
+import { TOTAL_VOCAB_PACK_WORDS } from '@/content/vocab-packs-meta';
 import { isActiveLexiconMastered, isCardReviewed } from '@/lib/srs';
-import { computeSkillRadar, selectWeakSpotExercises } from '@/lib/adaptive';
+import { computeSkillRadar, countWeakSpotCandidates } from '@/lib/adaptive-meta';
 import {
   getCachedServerCapabilities,
   probeServerCapabilities,
+  registerCloudSyncLifecycleHooks,
 } from '@/lib/cloud-sync';
 import { getTodayIsoDate } from '@/lib/notifications';
 import { markProfilePickedThisSession } from '@/lib/profile-preferences';
 import { useAppStore } from '@/store/useAppStore';
+import { CloudSyncBadge } from '@/components/CloudSyncBadge';
 import { InstallPrompt } from '@/components/InstallPrompt';
 import { NotificationCenter } from '@/components/NotificationCenter';
 import { MissedProgressBanner } from '@/components/MissedProgressBanner';
 import { ThemeToggle } from '@/components/ThemeToggle';
 import { ProgressRing } from '@/components/ProgressRing';
 import { LessonsTab } from '@/components/dashboard/LessonsTab';
-import { VocabStudioTab } from '@/components/dashboard/VocabStudioTab';
-import { RoadmapTab } from '@/components/dashboard/RoadmapTab';
-import { ExamB1Tab } from '@/components/dashboard/ExamB1Tab';
+
+const VocabStudioTab = dynamic(
+  () =>
+    import('@/components/dashboard/VocabStudioTab').then(
+      (m) => m.VocabStudioTab
+    ),
+  { ssr: false, loading: () => <ViewLoadingFallback /> }
+);
+const RoadmapTab = dynamic(
+  () => import('@/components/dashboard/RoadmapTab').then((m) => m.RoadmapTab),
+  { ssr: false, loading: () => <ViewLoadingFallback /> }
+);
+const ExamB1Tab = dynamic(
+  () => import('@/components/dashboard/ExamB1Tab').then((m) => m.ExamB1Tab),
+  { ssr: false, loading: () => <ViewLoadingFallback /> }
+);
 
 function ViewLoadingFallback() {
   return (
@@ -146,6 +165,12 @@ export default function HomePage() {
   }, []);
 
   useEffect(() => {
+    return registerCloudSyncLifecycleHooks(() =>
+      useAppStore.getState().refreshActiveProfileInPlace()
+    );
+  }, []);
+
+  useEffect(() => {
     if (typeof window === 'undefined' || !('serviceWorker' in navigator)) return;
     const onSwMessage = (event: MessageEvent) => {
       const data = event.data as { type?: string; profileId?: string } | null;
@@ -167,18 +192,15 @@ export default function HomePage() {
 
   const weakSpotCount = useMemo(
     () =>
-      selectWeakSpotExercises({
+      countWeakSpotCandidates({
         exerciseStats,
         interferenceLogs,
-        limit: 50,
-      }).length,
+      }),
     [exerciseStats, interferenceLogs]
   );
 
-  const activeModule = getModuleById(selectedModuleId);
-  const totalBuiltInWords =
-    ALL_MODULES.reduce((acc, m) => acc + m.vocabulary.length, 0) +
-    getAllPackWords().length;
+  const activeModule = getModuleSummaryById(selectedModuleId);
+  const totalBuiltInWords = TOTAL_MODULE_WORDS + TOTAL_VOCAB_PACK_WORDS;
 
   const accuracyPercent =
     totalExercisesSolved > 0
@@ -192,7 +214,7 @@ export default function HomePage() {
     ).length;
   }, [srsCards]);
 
-  const moduleVocabIds = new Set(activeModule.vocabulary.map((v) => v.id));
+  const moduleVocabIds = new Set(activeModule.vocabIds);
   const moduleSrsCards = Object.values(srsCards).filter((c) =>
     moduleVocabIds.has(c.vocabId)
   );
@@ -223,7 +245,7 @@ export default function HomePage() {
     (l) => !completedItems[l.id]
   );
 
-  let primaryCtaLabel = `Тренировка SRS (${activeModule.vocabulary.length})`;
+  let primaryCtaLabel = `Тренировка SRS (${activeModule.vocabIds.length})`;
   let primaryCtaAction = () =>
     setView({ mode: 'srs_session', drillMode: 'context' });
   if (dueSrsCount > 0) {
@@ -283,6 +305,8 @@ export default function HomePage() {
                 {currentProfile?.name || 'Ученик'}
               </span>
             </button>
+
+            <CloudSyncBadge onClick={() => setProfileModalOpen(true)} />
 
             <div
               className="inline-flex items-center gap-1 rounded-xl border border-amber-200 bg-amber-50 px-2 sm:px-3 py-1.5 text-xs font-bold text-amber-900"
@@ -363,7 +387,7 @@ export default function HomePage() {
                 <Layers className="h-4 w-4 text-red-600" aria-hidden="true" />
                 Модуль:
               </span>
-              {ALL_MODULES.map((mod) => {
+              {MODULE_SUMMARIES.map((mod) => {
                 const isSelected = mod.id === activeModule.id;
                 const isModTestDone = Boolean(completedItems[mod.finalTest.id]);
                 return (
@@ -471,7 +495,7 @@ export default function HomePage() {
                       className="inline-flex items-center justify-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100 transition-colors"
                     >
                       <Brain className="h-3.5 w-3.5 text-slate-700" aria-hidden="true" />
-                      SRS модуля ({activeModule.vocabulary.length})
+                      SRS модуля ({activeModule.vocabIds.length})
                     </button>
 
                     <button
@@ -529,7 +553,7 @@ export default function HomePage() {
                     Активная морфология SRS
                   </span>
                   <span className="text-base sm:text-lg font-extrabold text-slate-900 block tabular-nums">
-                    {productionStageCount} / {activeModule.vocabulary.length} сл.
+                    {productionStageCount} / {activeModule.vocabIds.length} сл.
                   </span>
                   <span className="text-[11px] font-medium text-slate-500 truncate">
                     База: {totalBuiltInWords + customWords.length} • ≥14 дн.: {masteredCount}
@@ -663,7 +687,7 @@ export default function HomePage() {
 
             {activeTab === 'vocab' && (
               <VocabStudioTab
-                activeModule={activeModule}
+                activeModuleId={activeModule.id}
                 totalBuiltInWords={totalBuiltInWords}
               />
             )}

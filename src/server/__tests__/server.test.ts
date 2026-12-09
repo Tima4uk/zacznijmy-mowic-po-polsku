@@ -90,6 +90,14 @@ describe('VPS Node Server API & Scheduler', () => {
     ttsGenerator?: (t: string, v: string, out: string) => Promise<void>;
     sendPush?: (sub: unknown, payload: string) => Promise<unknown>;
     gemini?: { apiKey?: string; model?: string; fetchFn?: typeof fetch };
+    rateLimitPerMinute?: number;
+    aiRateLimitPerMinute?: number;
+    trustProxy?: boolean;
+    requireAiAuth?: boolean;
+    allowedSyncKeys?: string[];
+    corsOrigin?: string;
+    ttsMaxCacheFiles?: number;
+    ttsMaxCacheBytes?: number;
   }) {
     const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'polski-vps-test-'));
     const staticDir = path.join(tmpDir, 'out');
@@ -102,6 +110,14 @@ describe('VPS Node Server API & Scheduler', () => {
       ttsGenerator: opts?.ttsGenerator,
       sendPush: opts?.sendPush as never,
       gemini: opts?.gemini,
+      rateLimitPerMinute: opts?.rateLimitPerMinute,
+      aiRateLimitPerMinute: opts?.aiRateLimitPerMinute,
+      trustProxy: opts?.trustProxy,
+      requireAiAuth: opts?.requireAiAuth,
+      allowedSyncKeys: opts?.allowedSyncKeys,
+      corsOrigin: opts?.corsOrigin,
+      ttsMaxCacheFiles: opts?.ttsMaxCacheFiles,
+      ttsMaxCacheBytes: opts?.ttsMaxCacheBytes,
     });
 
     await new Promise<void>((resolve) => {
@@ -817,5 +833,150 @@ describe('VPS Node Server API & Scheduler', () => {
     expect(body.exercises).toHaveLength(2);
     expect(String(body.exercises[0].id)).toMatch(/^ai-drill-/);
     expect(body.exercises[1].tokens).toContain('we');
+  });
+
+  it('11. Prevents X-Forwarded-For spoofing, enforces separate AI rate limits and Bearer auth, and caps TTS cache', async () => {
+    const validKey = 'pl-family-secret-key-2026';
+    const otherKey = 'pl-stranger-key-9999';
+    const mockGeminiFetch = vi.fn(async () => {
+      return new Response(
+        JSON.stringify({
+          candidates: [
+            {
+              content: {
+                parts: [{ text: JSON.stringify({ transcript: 'Dzień dobry!' }) }],
+              },
+            },
+          ],
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } }
+      );
+    });
+
+    const ttsSpy = vi.fn(async (text: string, _voice: string, outPath: string) => {
+      await fs.promises.writeFile(outPath, Buffer.from(`MP3:${text}`));
+    });
+
+    const { baseUrl, tmpDir } = await startTestServer({
+      ttsGenerator: ttsSpy,
+      gemini: { apiKey: 'test-gemini-key', fetchFn: mockGeminiFetch as typeof fetch },
+      rateLimitPerMinute: 3,
+      aiRateLimitPerMinute: 1,
+      trustProxy: false,
+      requireAiAuth: true,
+      allowedSyncKeys: [validKey],
+      corsOrigin: 'https://polski.example.org, https://app.example.org',
+      ttsMaxCacheFiles: 2,
+    });
+
+    // CORS allowlist reflects matching Origin with Vary: Origin
+    const corsRes = await fetch(`${baseUrl}/api/health`, {
+      headers: { Origin: 'https://app.example.org' },
+    });
+    expect(corsRes.headers.get('access-control-allow-origin')).toBe(
+      'https://app.example.org'
+    );
+    expect(corsRes.headers.get('vary')).toBe('Origin');
+    const health = (await corsRes.json()) as { aiAuthRequired: boolean };
+    expect(health.aiAuthRequired).toBe(true);
+
+    // /api/sync rejects unlisted syncKey with 403
+    const forbiddenSync = await fetch(`${baseUrl}/api/sync`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${otherKey}`,
+      },
+      body: JSON.stringify({ payload: {} }),
+    });
+    expect(forbiddenSync.status).toBe(403);
+
+    // AI route rejects missing token (401) and wrong token (403) WITHOUT burning AI rate limit before auth?
+    // Note: rate limit runs first, so use trustProxy=false test separately for rate limits:
+    const sttNoAuth = await fetch(`${baseUrl}/api/stt`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        audioBase64: 'UklGRiQAAABXQVZFZm10IBAAAAABAAEARKwAAIhYAQACABAAZGF0YQAAAAA=',
+      }),
+    });
+    expect(sttNoAuth.status).toBe(401);
+
+    // Because aiRateLimitPerMinute = 1 already hit on that IP above, wait — let's verify 429 happens even with spoofed X-Forwarded-For!
+    const sttSpoofedIp = await fetch(`${baseUrl}/api/stt`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        'X-Forwarded-For': '203.0.113.77',
+        Authorization: `Bearer ${validKey}`,
+      },
+      body: JSON.stringify({
+        audioBase64: 'UklGRiQAAABXQVZFZm10IBAAAAABAAEARKwAAIhYAQACABAAZGF0YQAAAAA=',
+      }),
+    });
+    expect(sttSpoofedIp.status).toBe(429);
+
+    // General routes still work (separate general bucket = 2) and TTS cache miss checks rate limit before running generator
+    const tts1 = await fetch(`${baseUrl}/api/tts?text=jeden`);
+    expect(tts1.status).toBe(200);
+    const tts2 = await fetch(`${baseUrl}/api/tts?text=dwa`);
+    expect(tts2.status).toBe(200);
+    // 3rd cache miss on same IP (even with spoofed X-Forwarded-For) -> 429 without invoking ttsGenerator
+    const tts3 = await fetch(`${baseUrl}/api/tts?text=trzy`, {
+      headers: { 'X-Forwarded-For': '198.51.100.42' },
+    });
+    expect(tts3.status).toBe(429);
+    expect(ttsSpy).toHaveBeenCalledTimes(2);
+
+    // Cached TTS request still returns 200 even when general bucket is exhausted
+    const tts1Cached = await fetch(`${baseUrl}/api/tts?text=jeden`);
+    expect(tts1Cached.status).toBe(200);
+    expect(await tts1Cached.text()).toBe('MP3:jeden');
+
+    // Separate server with fresh AI bucket verifies 403 on wrong key, 200 on valid key, and LRU cache pruning
+    const { baseUrl: authUrl, tmpDir: authTmp } = await startTestServer({
+      ttsGenerator: ttsSpy,
+      gemini: { apiKey: 'test-gemini-key', fetchFn: mockGeminiFetch as typeof fetch },
+      rateLimitPerMinute: 10,
+      aiRateLimitPerMinute: 10,
+      requireAiAuth: true,
+      allowedSyncKeys: [validKey],
+      ttsMaxCacheFiles: 2,
+    });
+
+    const sttWrongKey = await fetch(`${authUrl}/api/stt`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${otherKey}`,
+      },
+      body: JSON.stringify({
+        audioBase64: 'UklGRiQAAABXQVZFZm10IBAAAAABAAEARKwAAIhYAQACABAAZGF0YQAAAAA=',
+      }),
+    });
+    expect(sttWrongKey.status).toBe(403);
+
+    const sttOk = await fetch(`${authUrl}/api/stt`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${validKey}`,
+      },
+      body: JSON.stringify({
+        audioBase64: 'UklGRiQAAABXQVZFZm10IBAAAAABAAEARKwAAIhYAQACABAAZGF0YQAAAAA=',
+      }),
+    });
+    expect(sttOk.status).toBe(200);
+
+    await fetch(`${authUrl}/api/tts?text=alpha`);
+    await new Promise((r) => setTimeout(r, 20));
+    await fetch(`${authUrl}/api/tts?text=beta`);
+    await new Promise((r) => setTimeout(r, 20));
+    await fetch(`${authUrl}/api/tts?text=gamma`);
+    const cachedMp3s = fs
+      .readdirSync(path.join(authTmp, 'data', 'tts-cache'))
+      .filter((f) => f.endsWith('.mp3'));
+    expect(cachedMp3s.length).toBeLessThanOrEqual(2);
+    void tmpDir;
   });
 });

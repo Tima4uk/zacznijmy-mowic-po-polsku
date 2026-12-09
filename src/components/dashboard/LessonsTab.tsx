@@ -9,23 +9,25 @@ import {
   AlertTriangle,
   Target,
 } from 'lucide-react';
-import { CourseModule } from '@/types/curriculum';
+import { ModuleSummary } from '@/content/modules/manifest';
 import { useAppStore } from '@/store/useAppStore';
-import { INTERFERENCE_TAG_META, estimateLessonMinutes, selectWeakSpotExercises } from '@/lib/adaptive';
+import {
+  INTERFERENCE_TAG_META,
+  countWeakSpotCandidates,
+} from '@/lib/adaptive-meta';
 
 interface LessonsTabProps {
-  activeModule: CourseModule;
+  activeModule: ModuleSummary;
 }
 
 export function LessonsTab({ activeModule }: LessonsTabProps) {
   const { completedItems, interferenceLogs, exerciseStats, setView } = useAppStore();
 
-  const weakSpotItems = useMemo(
+  const weakSpotCount = useMemo(
     () =>
-      selectWeakSpotExercises({
+      countWeakSpotCandidates({
         exerciseStats,
         interferenceLogs,
-        limit: 20,
       }),
     [exerciseStats, interferenceLogs]
   );
@@ -87,7 +89,7 @@ export function LessonsTab({ activeModule }: LessonsTabProps) {
                         Урок {lesson.number}
                       </span>
                       <span className="text-xs text-slate-500 tabular-nums">
-                        ~{estimateLessonMinutes(lesson)} мин • {lesson.exercises.length} упр.
+                        ~{lesson.estimatedMinutes} мин • {lesson.exerciseCount} упр.
                       </span>
                       {isActiveStep && (
                         <span className="rounded-md bg-red-50 px-2 py-0.5 text-[11px] font-bold text-red-700 border border-red-200">
@@ -206,7 +208,7 @@ export function LessonsTab({ activeModule }: LessonsTabProps) {
                 </div>
                 <h3 className="text-base sm:text-lg font-bold text-slate-900">
                   Контрольный срез Модуля {activeModule.releaseNumber} (
-                  {activeModule.finalTest.exercises.length} заданий)
+                  {activeModule.finalTest.exerciseCount} заданий)
                 </h3>
                 <p className="text-sm text-slate-700">
                   Проверяет ключевую грамматику, словарь, ложные друзья и самостоятельное построение фраз.
@@ -252,14 +254,14 @@ export function LessonsTab({ activeModule }: LessonsTabProps) {
             <AlertTriangle className="h-4 w-4 text-amber-600 shrink-0" aria-hidden="true" />
           </div>
 
-          {weakSpotItems.length > 0 && (
+          {weakSpotCount > 0 && (
             <button
               type="button"
               onClick={() => setView({ mode: 'weak_spots' })}
               className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-rose-600 px-3.5 py-2.5 text-xs font-bold text-white shadow-xs hover:bg-rose-700 transition-colors"
             >
               <Target className="h-4 w-4" aria-hidden="true" />
-              Работа над ошибками ({weakSpotItems.length})
+              Работа над ошибками ({weakSpotCount})
             </button>
           )}
 

@@ -1,0 +1,1 @@
+export const TOTAL_VOCAB_PACK_WORDS = 440;

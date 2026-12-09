@@ -5,6 +5,7 @@ import {
   SKILL_ORDER,
   findExerciseById,
   selectWeakSpotExercises,
+  countWeakSpotCandidates,
   computeSkillRadar,
   estimateLessonMinutes,
 } from '../adaptive';
@@ -222,5 +223,78 @@ describe('Адаптивный движок: работа над ошибкам�
         code: 'KeyA',
       })
     ).toBeNull();
+  });
+
+  it('7. Точно считает кандидатов для работы над ошибками без загрузки тяжёлых модулей', () => {
+    const exerciseStats: Record<string, ExerciseStatRecord> = {
+      'ex-a0-01-1-1': {
+        profileId: 'p1',
+        exerciseId: 'ex-a0-01-1-1',
+        moduleId: 'mod-a0-01',
+        skill: 'grammar',
+        grammarTag: 'być',
+        attempts: 2,
+        firstTryCorrect: 0,
+        wrongCount: 2,
+        lastAttemptAt: 2000,
+        lastWrongAt: 2000,
+        needsReview: true,
+      },
+      'ex-a0-01-2-1': {
+        profileId: 'p1',
+        exerciseId: 'ex-a0-01-2-1',
+        moduleId: 'mod-a0-01',
+        skill: 'grammar',
+        grammarTag: 'Pan/Pani',
+        attempts: 2,
+        firstTryCorrect: 1,
+        wrongCount: 1,
+        lastAttemptAt: 3000,
+        needsReview: false,
+      },
+      'spk-01': {
+        profileId: 'p1',
+        exerciseId: 'spk-01',
+        moduleId: 'exam-b1',
+        skill: 'speaking',
+        grammarTag: 'Mówienie B1',
+        attempts: 1,
+        firstTryCorrect: 0,
+        wrongCount: 1,
+        lastAttemptAt: 3500,
+        needsReview: true,
+      },
+    };
+
+    const interferenceLogs: InterferenceErrorLog[] = [
+      {
+        id: 1,
+        profileId: 'p1',
+        tag: 'ERR_VERB_GOV',
+        exerciseId: 'ex-a1-01-1-2',
+        userInput: 'pracowam',
+        timestamp: 4000,
+      },
+      {
+        id: 2,
+        profileId: 'p1',
+        tag: 'ERR_POLITE_PLURAL',
+        exerciseId: 'ex-a0-01-2-1',
+        userInput: 'wy jesteście',
+        timestamp: 2500,
+      },
+      {
+        id: 3,
+        profileId: 'p1',
+        tag: 'ERR_GENITIVE_NEGATION',
+        exerciseId: 'wrt-01',
+        userInput: 'nie mam czas',
+        timestamp: 4500,
+      },
+    ];
+
+    expect(
+      countWeakSpotCandidates({ exerciseStats, interferenceLogs })
+    ).toBe(2);
   });
 });

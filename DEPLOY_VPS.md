@@ -135,6 +135,17 @@ cp /opt/zacznijmy-mowic-po-polsku/data/polski.sqlite ~/polski-backup-$(date +%F)
    curl -s http://127.0.0.1:3010/api/health
    ```
 
+### Дополнительные настройки безопасности и кэша в `.env` (опционально)
+
+Все параметры ниже можно добавить в `/opt/zacznijmy-mowic-po-polsku/.env` и перезапустить сервис (`sudo systemctl restart polski-app`):
+
+- `TRUST_PROXY=1` — учитывать `X-Forwarded-For` от Caddy/Nginx при подсчёте лимитов запросов по IP (без этого флага заголовок игнорируется для защиты от спуфинга).
+- `REQUIRE_AI_AUTH=1` — требовать `Authorization: Bearer <syncKey>` на всех AI-маршрутах (`/api/stt`, `/api/evaluate`, `/api/ai/*`).
+- `ALLOWED_SYNC_KEYS=pl-...,pl-...` — белый список кодов синхронизации (если задан, неразрешённые ключи получают `403`, а AI-авторизация включается автоматически).
+- `AI_RATE_LIMIT_PER_MIN=15` — отдельный лимит AI-запросов в минуту на один IP (по умолчанию `15`).
+- `CORS_ORIGIN=https://zacznijmy-mowic-po-polsku.duckdns.org` — список разрешённых origin через запятую (по умолчанию `*`).
+- `TTS_CACHE_MAX_FILES=500` и `TTS_CACHE_MAX_MB=50` — лимит LRU-кэша MP3 для `/api/tts` на диске VPS.
+
 ---
 
 ## Автодеплой из GitHub Actions (по желанию)

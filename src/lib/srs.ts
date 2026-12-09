@@ -115,6 +115,12 @@ export function isActiveLexiconMastered(card: SrsCardState): boolean {
   return card.stage === 'production' && card.intervalDays >= 14;
 }
 
+export const LEECH_LAPSE_THRESHOLD = 3;
+
+export function isLeechCard(card?: SrsCardState): boolean {
+  return Boolean(card && card.lapses >= LEECH_LAPSE_THRESHOLD);
+}
+
 /**
  * Возвращает true, если ученик уже хотя бы раз сталкивался с карточкой:
  * либо успешно повторял (repetitions > 0), либо ошибался (lapses > 0), либо есть lastReviewedAt.

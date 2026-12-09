@@ -2,8 +2,12 @@ import fs from 'fs';
 import path from 'path';
 import { describe, it, expect } from 'vitest';
 import { ALL_MODULES } from '@/content/modules';
+import { MODULE_SUMMARIES, TOTAL_MODULE_WORDS } from '@/content/modules/manifest';
+import { loadModuleById } from '@/content/modules/loader';
 import { COURSE_ROADMAP } from '@/content/roadmap';
-import { THEMATIC_VOCAB_PACKS } from '@/content/vocab-packs';
+import { THEMATIC_VOCAB_PACKS, getAllPackWords } from '@/content/vocab-packs';
+import { TOTAL_VOCAB_PACK_WORDS } from '@/content/vocab-packs-meta';
+import { estimateLessonMinutes } from '@/lib/adaptive-meta';
 import { CourseModuleSchema, VocabItemSchema } from '@/lib/schema';
 import {
   validatePolishAnswer,
@@ -451,6 +455,50 @@ describe('Глобальная целостность всех модулей и
           `Модуль "${item.moduleId}" помечен available в COURSE_ROADMAP, но отсутствует в ALL_MODULES`
         ).toBe(true);
       }
+    }
+  });
+
+  it('синхронизирует MODULE_SUMMARIES, TOTAL_VOCAB_PACK_WORDS и асинхронный loadModuleById с полными модулями', async () => {
+    expect(TOTAL_VOCAB_PACK_WORDS).toBe(getAllPackWords().length);
+    expect(MODULE_SUMMARIES).toHaveLength(ALL_MODULES.length);
+    expect(TOTAL_MODULE_WORDS).toBe(
+      ALL_MODULES.reduce((acc, m) => acc + m.vocabulary.length, 0)
+    );
+
+    for (let i = 0; i < ALL_MODULES.length; i++) {
+      const full = ALL_MODULES[i];
+      const summary = MODULE_SUMMARIES[i];
+
+      expect(summary.id).toBe(full.id);
+      expect(summary.releaseNumber).toBe(full.releaseNumber);
+      expect(summary.level).toBe(full.level);
+      expect(summary.titlePl).toBe(full.titlePl);
+      expect(summary.titleRu).toBe(full.titleRu);
+      expect(summary.subtitleRu).toBe(full.subtitleRu);
+      expect(summary.learningGoalsRu).toEqual(full.learningGoalsRu);
+      expect(summary.vocabIds).toEqual(full.vocabulary.map((v) => v.id));
+      expect(summary.quest.id).toBe(full.quest.id);
+      expect(summary.quest.title).toBe(full.quest.title);
+      expect(summary.quest.descriptionRu).toBe(full.quest.descriptionRu);
+      expect(summary.finalTest).toEqual({
+        id: full.finalTest.id,
+        passingScorePercent: full.finalTest.passingScorePercent,
+        exerciseCount: full.finalTest.exercises.length,
+      });
+
+      expect(summary.lessons).toEqual(
+        full.lessons.map((l) => ({
+          id: l.id,
+          number: l.number,
+          titlePl: l.titlePl,
+          titleRu: l.titleRu,
+          estimatedMinutes: estimateLessonMinutes(l),
+          exerciseCount: l.exercises.length,
+        }))
+      );
+
+      const loaded = await loadModuleById(full.id);
+      expect(loaded).toBe(full);
     }
   });
 });

@@ -10,6 +10,7 @@ import {
   Loader2,
   MessageSquare,
   Mic,
+  Plus,
   RotateCcw,
   Send,
   Sparkles,
@@ -27,6 +28,7 @@ import {
   sendRoleplayTurnOnServer,
   transcribeAudioOnServer,
 } from '@/lib/ai-client';
+import { buildCustomWordFromAiCorrection } from '@/lib/ai-learning-bridge';
 import { playPolishAudio, stopPolishAudio } from '@/lib/audio';
 import {
   getCachedServerCapabilities,
@@ -65,7 +67,8 @@ function buildInitialTurns(scenario: RoleplayScenario): RoleplayTurn[] {
 }
 
 export function AiRoleplayRunner({ initialScenarioId }: AiRoleplayRunnerProps) {
-  const { setView, recordAttempt } = useAppStore();
+  const { setView, recordAttempt, customWords, addCustomWord } = useAppStore();
+  const [savedTurnIds, setSavedTurnIds] = useState<Record<string, boolean>>({});
 
   const [scenario, setScenario] = useState<RoleplayScenario>(() =>
     getRoleplayScenarioById(initialScenarioId)
@@ -546,35 +549,92 @@ export function AiRoleplayRunner({ initialScenarioId }: AiRoleplayRunnerProps) {
                     )}
                   </div>
 
-                  {!isNpc && turn.feedback && (
-                    <div
-                      className={`max-w-[90%] sm:max-w-[82%] rounded-xl border px-3 py-2 text-xs space-y-1 ${
-                        turn.feedback.isNatural
-                          ? 'border-emerald-200 bg-emerald-50 text-emerald-900'
-                          : 'border-amber-200 bg-amber-50 text-amber-950'
-                      }`}
-                    >
-                      {turn.feedback.isNatural ? (
-                        <span className="font-bold block">
-                          ✓ Естественно и понятно
-                        </span>
-                      ) : (
-                        turn.feedback.correctedPl && (
-                          <span className="block">
-                            <strong className="font-bold">Лучше сказать:</strong>{' '}
-                            <span className="font-semibold text-emerald-900">
-                              {turn.feedback.correctedPl}
-                            </span>
+                  {!isNpc && turn.feedback && (() => {
+                    const correctedPl = turn.feedback.correctedPl?.trim();
+                    const alreadySaved =
+                      Boolean(savedTurnIds[turn.id]) ||
+                      Boolean(
+                        correctedPl &&
+                          customWords.some(
+                            (w) =>
+                              w.pl.trim().toLowerCase() ===
+                              correctedPl.toLowerCase()
+                          )
+                      );
+                    return (
+                      <div
+                        className={`max-w-[90%] sm:max-w-[82%] rounded-xl border px-3 py-2 text-xs space-y-1.5 ${
+                          turn.feedback.isNatural
+                            ? 'border-emerald-200 bg-emerald-50 text-emerald-900'
+                            : 'border-amber-200 bg-amber-50 text-amber-950'
+                        }`}
+                      >
+                        {turn.feedback.isNatural ? (
+                          <span className="font-bold block">
+                            ✓ Естественно и понятно
                           </span>
-                        )
-                      )}
-                      {turn.feedback.noteRu && (
-                        <span className="block text-slate-700">
-                          {turn.feedback.noteRu}
-                        </span>
-                      )}
-                    </div>
-                  )}
+                        ) : (
+                          correctedPl && (
+                            <span className="block">
+                              <strong className="font-bold">Лучше сказать:</strong>{' '}
+                              <span className="font-semibold text-emerald-900">
+                                {correctedPl}
+                              </span>
+                            </span>
+                          )
+                        )}
+                        {turn.feedback.noteRu && (
+                          <span className="block text-slate-700">
+                            {turn.feedback.noteRu}
+                          </span>
+                        )}
+                        {!turn.feedback.isNatural && correctedPl && (
+                          <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                            <button
+                              type="button"
+                              onClick={() =>
+                                playPolishAudio(
+                                  undefined,
+                                  correctedPl,
+                                  false,
+                                  scenario.voice
+                                )
+                              }
+                              className="inline-flex items-center gap-1 rounded-lg border border-amber-300 bg-white px-2 py-1 text-[11px] font-bold text-slate-700 hover:bg-amber-100/60"
+                            >
+                              <Volume2 className="h-3 w-3 text-red-600" aria-hidden="true" />
+                              Озвучить
+                            </button>
+                            {alreadySaved ? (
+                              <span className="inline-flex items-center gap-1 rounded-lg border border-emerald-200 bg-emerald-50 px-2 py-1 text-[11px] font-bold text-emerald-800">
+                                ✓ В SRS
+                              </span>
+                            ) : (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setSavedTurnIds((prev) => ({
+                                    ...prev,
+                                    [turn.id]: true,
+                                  }));
+                                  void addCustomWord(
+                                    buildCustomWordFromAiCorrection({
+                                      original: turn.textPl,
+                                      corrected: correctedPl,
+                                      explanationRu: turn.feedback?.noteRu,
+                                    })
+                                  );
+                                }}
+                                className="inline-flex items-center gap-1 rounded-lg border border-indigo-200 bg-white px-2 py-1 text-[11px] font-bold text-indigo-800 hover:bg-indigo-50"
+                              >
+                                <Plus className="h-3 w-3" aria-hidden="true" />В мой SRS
+                              </button>
+                            )}
+                          </div>
+                        )}
+                      </div>
+                    );
+                  })()}
                 </div>
               );
             })}

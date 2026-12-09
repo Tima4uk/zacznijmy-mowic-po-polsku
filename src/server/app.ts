@@ -1,3 +1,4 @@
+import crypto from 'node:crypto';
 import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
@@ -12,6 +13,7 @@ import {
 } from './sqlite';
 import {
   TtsGeneratorFn,
+  TtsRateLimitError,
   TtsValidationError,
   synthesizeOrReadCachedMp3,
 } from './tts';
@@ -92,9 +94,29 @@ const MIME_TYPES: Record<string, string> = {
   '.txt': 'text/plain; charset=utf-8',
 };
 
-function setCorsHeaders(res: http.ServerResponse): void {
-  const origin = process.env.CORS_ORIGIN || '*';
-  res.setHeader('Access-Control-Allow-Origin', origin);
+function setCorsHeaders(
+  req: http.IncomingMessage,
+  res: http.ServerResponse,
+  corsOriginRaw: string
+): void {
+  const raw = (corsOriginRaw || '*').trim();
+  if (raw === '*') {
+    res.setHeader('Access-Control-Allow-Origin', '*');
+  } else {
+    const allowed = raw
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean);
+    const reqOrigin =
+      typeof req.headers.origin === 'string' ? req.headers.origin.trim() : '';
+    if (reqOrigin && allowed.includes(reqOrigin)) {
+      res.setHeader('Access-Control-Allow-Origin', reqOrigin);
+      res.setHeader('Vary', 'Origin');
+    } else if (allowed.length === 1) {
+      res.setHeader('Access-Control-Allow-Origin', allowed[0]);
+      res.setHeader('Vary', 'Origin');
+    }
+  }
   res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
   res.setHeader(
     'Access-Control-Allow-Headers',
@@ -200,12 +222,47 @@ async function serveFileWithRange(
   fs.createReadStream(filePath).pipe(res);
 }
 
-function getClientIp(req: http.IncomingMessage): string {
-  const forwarded = req.headers['x-forwarded-for'];
-  if (typeof forwarded === 'string' && forwarded.trim()) {
-    return forwarded.split(',')[0].trim();
+function getClientIp(req: http.IncomingMessage, trustProxy: boolean): string {
+  if (trustProxy) {
+    const forwarded = req.headers['x-forwarded-for'];
+    if (typeof forwarded === 'string' && forwarded.trim()) {
+      const parts = forwarded
+        .split(',')
+        .map((s) => s.trim())
+        .filter(Boolean);
+      if (parts.length > 0) {
+        return parts[parts.length - 1];
+      }
+    }
   }
   return req.socket.remoteAddress || 'unknown';
+}
+
+function createRateLimiter(maxPerMinute: number): (ip: string) => boolean {
+  const buckets = new Map<string, { count: number; resetAt: number }>();
+  let lastSweepAt = Date.now();
+
+  return (ip: string): boolean => {
+    const now = Date.now();
+    if (buckets.size > 200 && now - lastSweepAt > 60_000) {
+      lastSweepAt = now;
+      for (const [key, entry] of buckets.entries()) {
+        if (entry.resetAt <= now) {
+          buckets.delete(key);
+        }
+      }
+    }
+    const bucket = buckets.get(ip);
+    if (!bucket || now >= bucket.resetAt) {
+      buckets.set(ip, { count: 1, resetAt: now + 60_000 });
+      return true;
+    }
+    if (bucket.count >= maxPerMinute) {
+      return false;
+    }
+    bucket.count++;
+    return true;
+  };
 }
 
 export interface PolskiServerHandle {
@@ -222,30 +279,91 @@ export function createPolskiHttpServer(options: {
   sendPush?: SendPushFn;
   gemini?: GeminiClientConfig;
   rateLimitPerMinute?: number;
+  aiRateLimitPerMinute?: number;
+  trustProxy?: boolean;
+  requireAiAuth?: boolean;
+  allowedSyncKeys?: string[];
+  corsOrigin?: string;
+  ttsMaxCacheFiles?: number;
+  ttsMaxCacheBytes?: number;
 }): PolskiServerHandle {
   const sqliteDb = openPolskiSqliteDb(options.dataDir);
   const repo = createSqliteRepository(sqliteDb);
   const vapid = initOrLoadVapidConfig(repo);
   const staticRoot = options.staticDir ? path.resolve(options.staticDir) : null;
   const maxPerMinute = options.rateLimitPerMinute ?? 60;
-  const rateBuckets = new Map<string, { count: number; resetAt: number }>();
+  const aiMaxPerMinute =
+    options.aiRateLimitPerMinute ??
+    (Number(process.env.AI_RATE_LIMIT_PER_MIN || '15') || 15);
+  const trustProxy =
+    options.trustProxy ??
+    (process.env.TRUST_PROXY === '1' || process.env.TRUST_PROXY === 'true');
+  const corsOrigin = options.corsOrigin ?? process.env.CORS_ORIGIN ?? '*';
 
-  const checkRateLimit = (ip: string): boolean => {
-    const now = Date.now();
-    const bucket = rateBuckets.get(ip);
-    if (!bucket || now >= bucket.resetAt) {
-      rateBuckets.set(ip, { count: 1, resetAt: now + 60_000 });
-      return true;
-    }
-    if (bucket.count >= maxPerMinute) {
+  const checkGeneralRateLimit = createRateLimiter(maxPerMinute);
+  const checkAiRateLimit = createRateLimiter(aiMaxPerMinute);
+
+  const rawAllowedKeys =
+    options.allowedSyncKeys ??
+    (process.env.ALLOWED_SYNC_KEYS || '')
+      .split(',')
+      .map((s) => s.trim())
+      .filter(Boolean);
+  const allowedKeyHashes = rawAllowedKeys.map((k) =>
+    Buffer.from(hashSyncKey(k), 'hex')
+  );
+
+  const extractBearerToken = (req: http.IncomingMessage): string => {
+    const authHeader = req.headers.authorization || '';
+    return authHeader.startsWith('Bearer ') ? authHeader.slice(7).trim() : '';
+  };
+
+  const isSyncKeyAllowed = (token: string): boolean => {
+    if (allowedKeyHashes.length === 0) return true;
+    const candidate = Buffer.from(hashSyncKey(token), 'hex');
+    return allowedKeyHashes.some(
+      (allowed) =>
+        allowed.length === candidate.length &&
+        crypto.timingSafeEqual(allowed, candidate)
+    );
+  };
+
+  const aiAuthRequired =
+    options.requireAiAuth ??
+    (process.env.REQUIRE_AI_AUTH === '1' ||
+      process.env.REQUIRE_AI_AUTH === 'true' ||
+      allowedKeyHashes.length > 0);
+
+  const checkAiAccess = (
+    req: http.IncomingMessage,
+    res: http.ServerResponse,
+    clientIp: string
+  ): boolean => {
+    if (!checkAiRateLimit(clientIp)) {
+      sendJson(res, 429, {
+        error: 'Слишком много AI-запросов. Повторите через минуту.',
+      });
       return false;
     }
-    bucket.count++;
+    if (aiAuthRequired) {
+      const token = extractBearerToken(req);
+      if (token.length < 8) {
+        sendJson(res, 401, {
+          error: 'Требуется код синхронизации (Bearer) для доступа к AI-функциям.',
+        });
+        return false;
+      }
+      if (!isSyncKeyAllowed(token)) {
+        sendJson(res, 403, { error: 'Неверный код доступа к этому серверу.' });
+        return false;
+      }
+    }
     return true;
   };
 
   const server = http.createServer(async (req, res) => {
-    setCorsHeaders(res);
+    setCorsHeaders(req, res, corsOrigin);
+    const clientIp = getClientIp(req, trustProxy);
 
     if (req.method === 'OPTIONS') {
       res.writeHead(204);
@@ -269,6 +387,7 @@ export function createPolskiHttpServer(options: {
           webPush: true,
           stt: hasGemini,
           aiEvaluate: hasGemini,
+          aiAuthRequired,
           vapidPublicKey: vapid.publicKey,
           timestamp: Date.now(),
         });
@@ -277,19 +396,20 @@ export function createPolskiHttpServer(options: {
 
       // 2. Cloud Sync (Local-First Merge)
       if (req.method === 'POST' && pathname === '/api/sync') {
-        if (!checkRateLimit(getClientIp(req))) {
+        if (!checkGeneralRateLimit(clientIp)) {
           sendJson(res, 429, { error: 'Слишком много запросов. Повторите через минуту.' });
           return;
         }
 
-        const authHeader = req.headers.authorization || '';
-        const token = authHeader.startsWith('Bearer ')
-          ? authHeader.slice(7).trim()
-          : '';
+        const token = extractBearerToken(req);
         if (token.length < 8) {
           sendJson(res, 401, {
             error: 'Требуется код синхронизации (минимум 8 символов).',
           });
+          return;
+        }
+        if (!isSyncKeyAllowed(token)) {
+          sendJson(res, 403, { error: 'Неверный код доступа к этому серверу.' });
           return;
         }
 
@@ -329,17 +449,19 @@ export function createPolskiHttpServer(options: {
         const text = reqUrl.searchParams.get('text') || '';
         const voice = reqUrl.searchParams.get('voice') === 'male' ? 'male' : 'female';
 
-        const { filePath, cacheHit } = await synthesizeOrReadCachedMp3({
+        const { filePath } = await synthesizeOrReadCachedMp3({
           dataDir: options.dataDir,
           text,
           voice,
           generator: options.ttsGenerator,
+          maxCacheFiles: options.ttsMaxCacheFiles,
+          maxCacheBytes: options.ttsMaxCacheBytes,
+          onCacheMiss: () => {
+            if (!checkGeneralRateLimit(clientIp)) {
+              throw new TtsRateLimitError('Превышен лимит запросов синтеза речи.');
+            }
+          },
         });
-
-        if (!cacheHit && !checkRateLimit(getClientIp(req))) {
-          sendJson(res, 429, { error: 'Превышен лимит запросов синтеза речи.' });
-          return;
-        }
 
         await serveFileWithRange(
           req,
@@ -358,7 +480,7 @@ export function createPolskiHttpServer(options: {
       }
 
       if (req.method === 'POST' && pathname === '/api/push/subscribe') {
-        if (!checkRateLimit(getClientIp(req))) {
+        if (!checkGeneralRateLimit(clientIp)) {
           sendJson(res, 429, { error: 'Слишком много запросов.' });
           return;
         }
@@ -401,6 +523,10 @@ export function createPolskiHttpServer(options: {
       }
 
       if (req.method === 'POST' && pathname === '/api/push/unsubscribe') {
+        if (!checkGeneralRateLimit(clientIp)) {
+          sendJson(res, 429, { error: 'Слишком много запросов.' });
+          return;
+        }
         const body = (await readJsonBody(req)) as {
           endpoint?: unknown;
           profileId?: unknown;
@@ -422,7 +548,7 @@ export function createPolskiHttpServer(options: {
       }
 
       if (req.method === 'POST' && pathname === '/api/push/test') {
-        if (!checkRateLimit(getClientIp(req))) {
+        if (!checkGeneralRateLimit(clientIp)) {
           sendJson(res, 429, { error: 'Слишком много запросов.' });
           return;
         }
@@ -473,8 +599,7 @@ export function createPolskiHttpServer(options: {
 
       // 5. AI Speech-to-Text (/api/stt) & B1 Exam Evaluation (/api/evaluate) via Gemini
       if (req.method === 'POST' && pathname === '/api/stt') {
-        if (!checkRateLimit(getClientIp(req))) {
-          sendJson(res, 429, { error: 'Слишком много запросов. Повторите через минуту.' });
+        if (!checkAiAccess(req, res, clientIp)) {
           return;
         }
         if (!getGeminiApiKey(options.gemini?.apiKey)) {
@@ -501,8 +626,7 @@ export function createPolskiHttpServer(options: {
       }
 
       if (req.method === 'POST' && pathname === '/api/evaluate') {
-        if (!checkRateLimit(getClientIp(req))) {
-          sendJson(res, 429, { error: 'Слишком много запросов. Повторите через минуту.' });
+        if (!checkAiAccess(req, res, clientIp)) {
           return;
         }
         if (!getGeminiApiKey(options.gemini?.apiKey)) {
@@ -532,8 +656,7 @@ export function createPolskiHttpServer(options: {
           pathname === '/api/ai/enrich-word' ||
           pathname === '/api/ai/generate-drill')
       ) {
-        if (!checkRateLimit(getClientIp(req))) {
-          sendJson(res, 429, { error: 'Слишком много запросов. Повторите через минуту.' });
+        if (!checkAiAccess(req, res, clientIp)) {
           return;
         }
         if (!getGeminiApiKey(options.gemini?.apiKey)) {
@@ -688,6 +811,10 @@ export function createPolskiHttpServer(options: {
         }
       }
     } catch (err) {
+      if (err instanceof TtsRateLimitError) {
+        sendJson(res, 429, { error: err.message });
+        return;
+      }
       if (err instanceof TtsValidationError) {
         sendJson(res, 400, { error: err.message });
         return;

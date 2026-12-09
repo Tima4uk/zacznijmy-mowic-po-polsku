@@ -293,4 +293,129 @@ describe('mergeSyncPayloads', () => {
     expect(merged.profiles.map((p) => p.id)).toEqual(['prof-1']);
     expect(merged.customWords).toHaveLength(0);
   });
+
+  it('reconciles offline solved exercise counts across two devices without loss and drops ai-drill-* stats', () => {
+    const phone = makeBasePayload({
+      exportedAt: '2026-12-01T12:00:00.000Z',
+      profiles: [
+        {
+          id: 'prof-1',
+          name: 'Тимур',
+          avatar: '🦉',
+          color: 'indigo',
+          createdAt: 1000,
+          streakDays: 3,
+          lastActiveDate: '2026-12-01',
+          totalExercisesSolved: 2,
+          correctFirstTryCount: 2,
+        },
+      ],
+      exerciseStats: [
+        {
+          profileId: 'prof-1',
+          exerciseId: 'ex-a1',
+          moduleId: 'mod-a1-01',
+          skill: 'grammar',
+          grammarTag: 'Narzędnik',
+          attempts: 1,
+          firstTryCorrect: 1,
+          wrongCount: 0,
+          lastAttemptAt: 10_000,
+          needsReview: false,
+        },
+        {
+          profileId: 'prof-1',
+          exerciseId: 'ex-a2',
+          moduleId: 'mod-a1-01',
+          skill: 'reading',
+          grammarTag: 'Czytanie',
+          attempts: 1,
+          firstTryCorrect: 1,
+          wrongCount: 0,
+          lastAttemptAt: 11_000,
+          needsReview: false,
+        },
+        {
+          profileId: 'prof-1',
+          exerciseId: 'ai-drill-1700000000-0',
+          moduleId: 'ai-drill',
+          skill: 'grammar',
+          grammarTag: 'AI',
+          attempts: 1,
+          firstTryCorrect: 0,
+          wrongCount: 1,
+          lastAttemptAt: 12_000,
+          lastWrongAt: 12_000,
+          needsReview: true,
+        },
+      ],
+    });
+
+    const tablet = makeBasePayload({
+      exportedAt: '2026-12-01T12:05:00.000Z',
+      profiles: [
+        {
+          id: 'prof-1',
+          name: 'Тимур',
+          avatar: '🦉',
+          color: 'indigo',
+          createdAt: 1000,
+          streakDays: 3,
+          lastActiveDate: '2026-12-01',
+          totalExercisesSolved: 2,
+          correctFirstTryCount: 1,
+        },
+      ],
+      exerciseStats: [
+        {
+          profileId: 'prof-1',
+          exerciseId: 'ex-b1',
+          moduleId: 'mod-a1-02',
+          skill: 'grammar',
+          grammarTag: 'Biernik',
+          attempts: 1,
+          firstTryCorrect: 1,
+          wrongCount: 0,
+          lastAttemptAt: 13_000,
+          needsReview: false,
+        },
+        {
+          profileId: 'prof-1',
+          exerciseId: 'ex-b2',
+          moduleId: 'mod-a1-02',
+          skill: 'writing',
+          grammarTag: 'Pisanie',
+          attempts: 1,
+          firstTryCorrect: 0,
+          wrongCount: 1,
+          lastAttemptAt: 14_000,
+          lastWrongAt: 14_000,
+          needsReview: true,
+        },
+      ],
+    });
+
+    const merged = mergeSyncPayloads(
+      phone,
+      tablet,
+      new Date(2026, 11, 1, 12, 10)
+    );
+    expect(merged.exerciseStats.map((s) => s.exerciseId).sort()).toEqual([
+      'ex-a1',
+      'ex-a2',
+      'ex-b1',
+      'ex-b2',
+    ]);
+    expect(merged.profiles[0].totalExercisesSolved).toBe(4);
+    expect(merged.profiles[0].correctFirstTryCount).toBe(3);
+
+    // Idempotent re-merge
+    const reMerged = mergeSyncPayloads(
+      merged,
+      tablet,
+      new Date(2026, 11, 1, 12, 11)
+    );
+    expect(reMerged.profiles[0].totalExercisesSolved).toBe(4);
+    expect(reMerged.profiles[0].correctFirstTryCount).toBe(3);
+  });
 });

@@ -324,6 +324,7 @@ export function WeakSpotRunner() {
           <ExerciseCard
             key={`${currentItem.exercise.id}-${currentAttemptNum}`}
             exercise={currentItem.exercise}
+            moduleId={currentItem.moduleId}
             strictDiacritics={strictDiacritics}
             onComplete={handleExerciseComplete}
           />

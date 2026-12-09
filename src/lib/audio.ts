@@ -3,13 +3,31 @@
 let currentAudio: HTMLAudioElement | null = null;
 let currentCancelResolver: (() => void) | null = null;
 let serverTtsAvailable = false;
+let serverTtsBaseUrl = '';
 
-export function setServerTtsAvailable(available: boolean): void {
+export function setServerTtsAvailable(available: boolean, apiBase?: string): void {
   serverTtsAvailable = available;
+  if (apiBase !== undefined) {
+    serverTtsBaseUrl = apiBase.trim().replace(/\/+$/, '');
+  } else if (!available) {
+    serverTtsBaseUrl = '';
+  }
 }
 
 export function isServerTtsAvailable(): boolean {
   return serverTtsAvailable;
+}
+
+export function resolveServerTtsUrl(
+  textPl: string,
+  voice?: 'female' | 'male'
+): string | undefined {
+  const trimmed = textPl.trim();
+  if (!serverTtsAvailable || !trimmed || trimmed.length > 300) {
+    return undefined;
+  }
+  const voiceParam = voice ? `&voice=${voice}` : '';
+  return `${serverTtsBaseUrl}/api/tts?text=${encodeURIComponent(trimmed)}${voiceParam}`;
 }
 
 /**
@@ -50,17 +68,8 @@ function resolveEffectiveAudioUrl(
   voice?: 'female' | 'male'
 ): string | undefined {
   if (audioUrl) return audioUrl;
-  const trimmed = fallbackTextPl?.trim();
-  if (
-    serverTtsAvailable &&
-    trimmed &&
-    trimmed.length > 0 &&
-    trimmed.length <= 300
-  ) {
-    const voiceParam = voice ? `&voice=${voice}` : '';
-    return `/api/tts?text=${encodeURIComponent(trimmed)}${voiceParam}`;
-  }
-  return undefined;
+  if (!fallbackTextPl) return undefined;
+  return resolveServerTtsUrl(fallbackTextPl, voice);
 }
 
 /**

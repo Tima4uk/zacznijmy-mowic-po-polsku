@@ -10,7 +10,6 @@ import {
   DEFAULT_PROFILE_ID,
 } from '@/lib/db';
 import { createInitialSrsCard, scheduleNextReview, SrsCardState, SrsRating } from '@/lib/srs';
-import { findExerciseById } from '@/lib/adaptive';
 import {
   recordDeletedCustomWordTombstone,
   recordDeletedProfileTombstone,
@@ -34,8 +33,7 @@ import {
   computeStreakOnExercise,
   pruneDailyHistory,
 } from '@/lib/notifications';
-import { ALL_MODULES } from '@/content/modules';
-import { getAllPackWords } from '@/content/vocab-packs';
+import { MODULE_SUMMARIES } from '@/content/modules/manifest';
 import { InterferenceTag, SkillType } from '@/types/curriculum';
 import { UserProfile, NewProfileInput } from '@/types/profile';
 
@@ -123,12 +121,16 @@ interface AppState {
 const STORAGE_ACTIVE_PROFILE_KEY = 'active_polish_profile_id';
 const STORAGE_SELECTED_MODULE_PREFIX = 'selected_polish_module_';
 
+function isEphemeralAiDrillId(exerciseId?: string): boolean {
+  return Boolean(exerciseId && exerciseId.startsWith('ai-drill-'));
+}
+
 function getSavedModuleId(profileId: string): string {
-  const defaultId = ALL_MODULES[0]?.id ?? 'mod-a0-01';
+  const defaultId = MODULE_SUMMARIES[0]?.id ?? 'mod-a0-01';
   if (typeof window === 'undefined') return defaultId;
   try {
     const saved = localStorage.getItem(`${STORAGE_SELECTED_MODULE_PREFIX}${profileId}`);
-    if (saved && ALL_MODULES.some((m) => m.id === saved)) {
+    if (saved && MODULE_SUMMARIES.some((m) => m.id === saved)) {
       return saved;
     }
   } catch {
@@ -147,7 +149,7 @@ function saveSelectedModuleId(profileId: string, moduleId: string): void {
 }
 
 function resolveModuleIdForItem(itemId: string, fallbackModuleId: string): string {
-  for (const mod of ALL_MODULES) {
+  for (const mod of MODULE_SUMMARIES) {
     if (
       mod.quest.id === itemId ||
       mod.finalTest.id === itemId ||
@@ -205,29 +207,11 @@ async function loadProfileSnapshotFromDb(targetInput: UserProfile) {
       srsMap[card.vocabId] = card;
     }
     for (const stat of statsList) {
+      if (isEphemeralAiDrillId(stat.exerciseId)) continue;
       statsMap[stat.exerciseId] = stat;
     }
     logs = logsList;
     customWordsList = userWords;
-
-    // Инициализируем карточки SRS в памяти (в IndexedDB сохраняются лениво при первом повторении)
-    for (const mod of ALL_MODULES) {
-      for (const vocab of mod.vocabulary) {
-        if (!srsMap[vocab.id]) {
-          srsMap[vocab.id] = createInitialSrsCard(vocab.id, mod.id, target.id);
-        }
-      }
-    }
-    for (const packWord of getAllPackWords()) {
-      if (!srsMap[packWord.id]) {
-        srsMap[packWord.id] = createInitialSrsCard(packWord.id, 'vocab-packs', target.id);
-      }
-    }
-    for (const cw of customWordsList) {
-      if (!srsMap[cw.id]) {
-        srsMap[cw.id] = createInitialSrsCard(cw.id, 'custom-words', target.id);
-      }
-    }
   }
 
   return {
@@ -672,13 +656,12 @@ export const useAppStore = create<AppState>((set, get) => ({
 
     let nextExerciseStats = exerciseStats;
     let nextStatRecord: ExerciseStatRecord | null = null;
-    if (meta?.exerciseId) {
+    if (meta?.exerciseId && !isEphemeralAiDrillId(meta.exerciseId)) {
       const existingStat = exerciseStats[meta.exerciseId];
       const now = Date.now();
       const resolvedModId =
         meta.moduleId ??
         existingStat?.moduleId ??
-        findExerciseById(meta.exerciseId)?.moduleId ??
         selectedModuleId;
 
       nextStatRecord = {
@@ -744,10 +727,14 @@ export const useAppStore = create<AppState>((set, get) => ({
 
   reviewSrsCard: async (vocabId, rating) => {
     const { srsCards, currentProfile } = get();
+    const inferredModuleId = vocabId.startsWith('cw-')
+      ? 'custom-words'
+      : MODULE_SUMMARIES.find((m) => m.vocabIds.includes(vocabId))?.id ??
+        'vocab-packs';
     const current =
       srsCards[vocabId] ??
       (currentProfile
-        ? createInitialSrsCard(vocabId, 'mod-a0-01', currentProfile.id)
+        ? createInitialSrsCard(vocabId, inferredModuleId, currentProfile.id)
         : undefined);
     if (!current) return;
 

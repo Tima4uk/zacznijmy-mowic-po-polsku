@@ -1,20 +1,60 @@
 'use client';
 
-import React, { useState } from 'react';
-import { ArrowLeft, MapPin, Volume2, Award } from 'lucide-react';
-import { getModuleById } from '@/content/modules';
+import React, { useEffect, useState } from 'react';
+import { ArrowLeft, MapPin, Volume2, Award, MessageSquare } from 'lucide-react';
+import { getLoadedModuleById, loadModuleById } from '@/content/modules/loader';
+import { getRoleplayScenarioById } from '@/content/roleplay-scenarios';
+import { CourseModule } from '@/types/curriculum';
 import { ExerciseCard } from './ExerciseCard';
 import { playPolishAudio } from '@/lib/audio';
 import { useAppStore } from '@/store/useAppStore';
 
+const MODULE_ROLEPLAY_MAP: Record<string, string> = {
+  'mod-a0-01': 'rp-urzad',
+  'mod-a1-01': 'rp-free',
+  'mod-a1-02': 'rp-apteka',
+  'mod-a1-03': 'rp-urzad',
+  'mod-a1-04': 'rp-najem',
+  'mod-a1-05': 'rp-praca',
+};
+
 export function QuestRunner() {
   const { selectedModuleId, setView, markItemCompleted } = useAppStore();
-  const activeModule = getModuleById(selectedModuleId);
-  const quest = activeModule.quest;
+  const [activeModule, setActiveModule] = useState<CourseModule | null>(
+    () => getLoadedModuleById(selectedModuleId) ?? null
+  );
+
+  useEffect(() => {
+    let active = true;
+    const cached = getLoadedModuleById(selectedModuleId);
+    if (cached) {
+      setActiveModule(cached);
+      return;
+    }
+    void loadModuleById(selectedModuleId).then((mod) => {
+      if (active) setActiveModule(mod);
+    });
+    return () => {
+      active = false;
+    };
+  }, [selectedModuleId]);
 
   const [stepIdx, setStepIdx] = useState(0);
   const [firstTryCount, setFirstTryCount] = useState(0);
   const [isDone, setIsDone] = useState(false);
+
+  if (!activeModule) {
+    return (
+      <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center text-sm font-semibold text-slate-500 shadow-2xs">
+        Загрузка миссии...
+      </div>
+    );
+  }
+
+  const quest = activeModule.quest;
+  const linkedScenario = getRoleplayScenarioById(
+    MODULE_ROLEPLAY_MAP[activeModule.id]
+  );
 
   const step = quest.steps[stepIdx];
 
@@ -91,6 +131,7 @@ export function QuestRunner() {
           <ExerciseCard
             key={step.exercise.id}
             exercise={step.exercise}
+            moduleId={activeModule.id}
             onComplete={handleStepComplete}
           />
         </div>
@@ -109,13 +150,26 @@ export function QuestRunner() {
             Точность с первой попытки:{' '}
             {Math.round((firstTryCount / Math.max(1, quest.steps.length)) * 100)}%
           </p>
-          <button
-            type="button"
-            onClick={() => setView({ mode: 'dashboard' })}
-            className="rounded-xl bg-slate-900 px-5 py-2.5 text-sm font-bold text-white hover:bg-slate-800"
-          >
-            Вернуться к модулю
-          </button>
+          <div className="flex flex-wrap justify-center gap-3 pt-1">
+            <button
+              type="button"
+              onClick={() =>
+                setView({ mode: 'ai_roleplay', scenarioId: linkedScenario.id })
+              }
+              className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-bold text-white hover:bg-indigo-700"
+            >
+              <MessageSquare className="h-4 w-4" aria-hidden="true" />
+              Закрепить в живом AI-диалоге ({linkedScenario.iconEmoji}{' '}
+              {linkedScenario.titlePl.split('•')[0].trim()}) →
+            </button>
+            <button
+              type="button"
+              onClick={() => setView({ mode: 'dashboard' })}
+              className="rounded-xl bg-slate-900 px-5 py-2.5 text-sm font-bold text-white hover:bg-slate-800"
+            >
+              Вернуться к модулю
+            </button>
+          </div>
         </div>
       )}
     </div>

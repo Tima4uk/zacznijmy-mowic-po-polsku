@@ -2,11 +2,13 @@
 const PAGES_CACHE = 'po-polsku-pages-v7';
 const STATIC_CACHE = 'po-polsku-static-v7';
 const AUDIO_CACHE = 'po-polsku-audio-v4';
+const TTS_CACHE = 'po-polsku-tts-v1';
 const META_CACHE = 'po-polsku-meta-v1';
-const CURRENT_CACHES = [PAGES_CACHE, STATIC_CACHE, AUDIO_CACHE, META_CACHE];
+const CURRENT_CACHES = [PAGES_CACHE, STATIC_CACHE, AUDIO_CACHE, TTS_CACHE, META_CACHE];
 
 // Хешированные чанки /_next/static/ накапливаются с каждым деплоем — храним только последние N
 const MAX_STATIC_ENTRIES = 150;
+const MAX_TTS_ENTRIES = 150;
 
 const PRECACHE_URLS = [
   './',
@@ -77,6 +79,20 @@ async function cacheFirstAudio(request) {
   const response = await fetch(request.url);
   if (response.ok) {
     cache.put(request.url, response.clone());
+  }
+  return response;
+}
+
+// Динамическая серверная озвучка (/api/tts) хранится отдельно с LRU-лимитом, не вытесняя уроки.
+async function cacheFirstTts(request) {
+  const cache = await caches.open(TTS_CACHE);
+  const cached = await cache.match(request.url);
+  if (cached) return cached;
+
+  const response = await fetch(request.url);
+  if (response.ok) {
+    await cache.put(request.url, response.clone());
+    trimCache(TTS_CACHE, MAX_TTS_ENTRIES);
   }
   return response;
 }
@@ -350,7 +366,7 @@ self.addEventListener('fetch', (event) => {
   if (url.origin !== self.location.origin) return;
 
   if (url.pathname === '/api/tts' || url.pathname.endsWith('/api/tts')) {
-    event.respondWith(cacheFirstAudio(request));
+    event.respondWith(cacheFirstTts(request));
     return;
   }
   if (url.pathname.startsWith('/api/') || url.pathname.includes('/api/')) {

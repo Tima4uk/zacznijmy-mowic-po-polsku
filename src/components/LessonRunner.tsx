@@ -1,18 +1,20 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   ArrowLeft,
   BookOpen,
   CheckCircle2,
   Award,
   Sparkles,
+  RotateCcw,
 } from 'lucide-react';
-import { getModuleById } from '@/content/modules';
+import { getLoadedModuleById, loadModuleById } from '@/content/modules/loader';
+import { CourseModule, Exercise } from '@/types/curriculum';
 import { ExerciseCard } from './ExerciseCard';
 import { DialoguePlayer } from './DialoguePlayer';
 import { useAppStore } from '@/store/useAppStore';
-import { estimateLessonMinutes } from '@/lib/adaptive';
+import { estimateLessonMinutes } from '@/lib/adaptive-meta';
 
 interface LessonRunnerProps {
   lessonId: string;
@@ -21,25 +23,100 @@ interface LessonRunnerProps {
 
 export function LessonRunner({ lessonId, onOpenGrammar }: LessonRunnerProps) {
   const { selectedModuleId, setView, markItemCompleted } = useAppStore();
-  const activeModule = getModuleById(selectedModuleId);
-  const lesson = activeModule.lessons.find((l) => l.id === lessonId) ?? activeModule.lessons[0];
+  const [activeModule, setActiveModule] = useState<CourseModule | null>(
+    () => getLoadedModuleById(selectedModuleId) ?? null
+  );
 
-  const [phase, setPhase] = useState<'theory' | 'exercises' | 'completed'>('theory');
+  useEffect(() => {
+    let active = true;
+    const cached = getLoadedModuleById(selectedModuleId);
+    if (cached) {
+      setActiveModule(cached);
+      return;
+    }
+    void loadModuleById(selectedModuleId).then((mod) => {
+      if (active) setActiveModule(mod);
+    });
+    return () => {
+      active = false;
+    };
+  }, [selectedModuleId]);
+
+  const [phase, setPhase] = useState<
+    'theory' | 'exercises' | 'retry_mistakes' | 'completed'
+  >('theory');
   const [currentExIndex, setCurrentExIndex] = useState(0);
   const [firstTryCorrectCount, setFirstTryCorrectCount] = useState(0);
+  const [mistakeQueue, setMistakeQueue] = useState<Exercise[]>([]);
+  const [initialMistakesCount, setInitialMistakesCount] = useState(0);
+  const [retryIdx, setRetryIdx] = useState(0);
+  const [retryNonce, setRetryNonce] = useState(0);
+  const [retryFailCounts, setRetryFailCounts] = useState<Record<string, number>>(
+    {}
+  );
 
+  if (!activeModule) {
+    return (
+      <div className="rounded-2xl border border-slate-200 bg-white p-8 text-center text-sm font-semibold text-slate-500 shadow-2xs">
+        Загрузка урока...
+      </div>
+    );
+  }
+
+  const lesson =
+    activeModule.lessons.find((l) => l.id === lessonId) ??
+    activeModule.lessons[0];
   const currentExercise = lesson.exercises[currentExIndex];
+  const retryExercise = mistakeQueue[retryIdx];
+
+  const finishLessonWithHonestScore = async (correctCount: number) => {
+    const scorePercent = Math.round(
+      (correctCount / Math.max(1, lesson.exercises.length)) * 100
+    );
+    await markItemCompleted(lesson.id, 'lesson', scorePercent);
+    setPhase('completed');
+  };
 
   const handleExerciseComplete = async (wasCorrectFirstTry: boolean) => {
     const nextCorrect = firstTryCorrectCount + (wasCorrectFirstTry ? 1 : 0);
     setFirstTryCorrectCount(nextCorrect);
 
+    const nextMistakes = wasCorrectFirstTry
+      ? mistakeQueue
+      : [...mistakeQueue, currentExercise];
+    if (!wasCorrectFirstTry) {
+      setMistakeQueue(nextMistakes);
+    }
+
     if (currentExIndex + 1 < lesson.exercises.length) {
       setCurrentExIndex(currentExIndex + 1);
+    } else if (nextMistakes.length > 0) {
+      setInitialMistakesCount(nextMistakes.length);
+      setRetryIdx(0);
+      setRetryNonce(0);
+      setPhase('retry_mistakes');
     } else {
-      const scorePercent = Math.round((nextCorrect / lesson.exercises.length) * 100);
-      await markItemCompleted(lesson.id, 'lesson', scorePercent);
-      setPhase('completed');
+      await finishLessonWithHonestScore(nextCorrect);
+    }
+  };
+
+  const handleRetryComplete = async (wasCorrectFirstTry: boolean) => {
+    if (!retryExercise) return;
+    let nextQueue = mistakeQueue;
+    if (!wasCorrectFirstTry && (retryFailCounts[retryExercise.id] ?? 0) < 1) {
+      setRetryFailCounts((prev) => ({
+        ...prev,
+        [retryExercise.id]: (prev[retryExercise.id] ?? 0) + 1,
+      }));
+      nextQueue = [...mistakeQueue, retryExercise];
+      setMistakeQueue(nextQueue);
+    }
+
+    if (retryIdx + 1 < nextQueue.length) {
+      setRetryIdx(retryIdx + 1);
+      setRetryNonce((n) => n + 1);
+    } else {
+      await finishLessonWithHonestScore(firstTryCorrectCount);
     }
   };
 
@@ -190,7 +267,44 @@ export function LessonRunner({ lessonId, onOpenGrammar }: LessonRunnerProps) {
           <ExerciseCard
             key={currentExercise.id}
             exercise={currentExercise}
+            moduleId={activeModule.id}
             onComplete={handleExerciseComplete}
+          />
+        </div>
+      )}
+
+      {phase === 'retry_mistakes' && retryExercise && (
+        <div className="space-y-4">
+          <div className="rounded-2xl border border-amber-300 bg-amber-50/80 p-4 flex flex-wrap items-center justify-between gap-3">
+            <div className="space-y-1">
+              <div className="inline-flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-amber-900">
+                <RotateCcw className="h-4 w-4" aria-hidden="true" />
+                Круг закрепления ошибок ({retryIdx + 1} из {mistakeQueue.length})
+              </div>
+              <p className="text-xs text-amber-950">
+                Решите задания, в которых была ошибка, чисто с первой попытки — так правило закрепится в памяти (итоговый % первой попытки сохраняется честно).
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => void finishLessonWithHonestScore(firstTryCorrectCount)}
+              className="rounded-xl border border-amber-300 bg-white px-3 py-1.5 text-xs font-bold text-amber-900 hover:bg-amber-100 shrink-0"
+            >
+              Пропустить повтор
+            </button>
+          </div>
+
+          <progress
+            value={retryIdx + 1}
+            max={mistakeQueue.length}
+            className="h-2 w-full overflow-hidden rounded-full bg-slate-200 accent-amber-600"
+          />
+
+          <ExerciseCard
+            key={`retry-${retryExercise.id}-${retryNonce}`}
+            exercise={retryExercise}
+            moduleId={activeModule.id}
+            onComplete={handleRetryComplete}
           />
         </div>
       )}
@@ -201,6 +315,11 @@ export function LessonRunner({ lessonId, onOpenGrammar }: LessonRunnerProps) {
           <h2 className="text-2xl font-bold text-slate-900">
             Урок {lesson.number} успешно пройден!
           </h2>
+          {initialMistakesCount > 0 && (
+            <p className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-300 bg-white px-3 py-1.5 text-xs font-bold text-emerald-800">
+              ✅ Закреплено ошибок в финальном круге: {initialMistakesCount}
+            </p>
+          )}
           <p className="text-sm text-slate-700 max-w-md mx-auto">
             Точность с первой попытки:{' '}
             <strong>

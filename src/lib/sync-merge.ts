@@ -214,7 +214,7 @@ export function mergeSyncPayloads(
     srsMap.set(key, takeIncoming ? { ...card } : existing);
   }
 
-  // 5. Merge exerciseStats
+  // 5. Merge exerciseStats (skip ephemeral ai-drill-* IDs)
   const statsMap = new Map<
     string,
     NonNullable<AppBackupPayload['exerciseStats']>[number]
@@ -224,6 +224,7 @@ export function mergeSyncPayloads(
     ...(local.exerciseStats ?? []),
   ]) {
     if (!survivingProfileIds.has(stat.profileId)) continue;
+    if (stat.exerciseId.startsWith('ai-drill-')) continue;
     const key = `${stat.profileId}::${stat.exerciseId}`;
     const existing = statsMap.get(key);
     if (!existing) {
@@ -235,6 +236,34 @@ export function mergeSyncPayloads(
         ? stat.lastAttemptAt > existing.lastAttemptAt
         : stat.attempts >= existing.attempts;
     statsMap.set(key, takeIncoming ? { ...stat } : existing);
+  }
+
+  // Reconcile offline multi-device exercise totals against merged exerciseStats
+  const statsTotalsByProfile = new Map<
+    string,
+    { attempts: number; firstTryCorrect: number }
+  >();
+  for (const stat of statsMap.values()) {
+    const prev = statsTotalsByProfile.get(stat.profileId) ?? {
+      attempts: 0,
+      firstTryCorrect: 0,
+    };
+    prev.attempts += stat.attempts;
+    prev.firstTryCorrect += stat.firstTryCorrect;
+    statsTotalsByProfile.set(stat.profileId, prev);
+  }
+  for (const profile of mergedProfiles) {
+    const totals = statsTotalsByProfile.get(profile.id);
+    if (totals) {
+      profile.totalExercisesSolved = Math.max(
+        profile.totalExercisesSolved,
+        totals.attempts
+      );
+      profile.correctFirstTryCount = Math.min(
+        profile.totalExercisesSolved,
+        Math.max(profile.correctFirstTryCount, totals.firstTryCorrect)
+      );
+    }
   }
 
   // 6. Merge interferenceLogs (keep up to 50 latest per profile)

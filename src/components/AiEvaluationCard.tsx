@@ -1,15 +1,18 @@
 'use client';
 
-import React from 'react';
+import React, { useState } from 'react';
 import {
   CheckCircle2,
   Lightbulb,
+  Plus,
   Sparkles,
   Volume2,
   AlertCircle,
 } from 'lucide-react';
 import { AiCorrection, AiExamEvaluation } from '@/lib/ai-client';
+import { buildCustomWordFromAiCorrection } from '@/lib/ai-learning-bridge';
 import { playPolishAudio } from '@/lib/audio';
+import { useAppStore } from '@/store/useAppStore';
 
 const CATEGORY_META: Record<
   AiCorrection['category'],
@@ -42,6 +45,9 @@ export function AiEvaluationCard({
 }: {
   evaluation: AiExamEvaluation;
 }) {
+  const { customWords, addCustomWord } = useAppStore();
+  const [savedIndices, setSavedIndices] = useState<Record<number, boolean>>({});
+
   return (
     <div className="rounded-2xl border-2 border-indigo-200 bg-indigo-50/40 p-4 sm:p-5 space-y-4 text-xs sm:text-sm">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -100,24 +106,65 @@ export function AiEvaluationCard({
           <div className="space-y-2">
             {evaluation.corrections.map((c, idx) => {
               const meta = CATEGORY_META[c.category] ?? CATEGORY_META.grammar;
+              const alreadySaved =
+                Boolean(savedIndices[idx]) ||
+                customWords.some(
+                  (w) =>
+                    w.pl.trim().toLowerCase() ===
+                    c.corrected.trim().toLowerCase()
+                );
+              const isCalqueOrRegister =
+                c.category === 'calque' || c.category === 'register';
+
               return (
                 <div
                   key={idx}
                   className="rounded-xl border border-slate-200 bg-white p-3 space-y-1.5 text-xs"
                 >
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span
-                      className={`rounded-md border px-2 py-0.5 text-[11px] font-bold ${meta.className}`}
-                    >
-                      {meta.label}
-                    </span>
-                    <span className="line-through text-rose-700 font-medium">
-                      {c.original}
-                    </span>
-                    <span className="text-slate-400">→</span>
-                    <span className="font-bold text-emerald-800">
-                      {c.corrected}
-                    </span>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span
+                        className={`rounded-md border px-2 py-0.5 text-[11px] font-bold ${meta.className}`}
+                      >
+                        {meta.label}
+                      </span>
+                      {isCalqueOrRegister && (
+                        <span className="rounded-md border border-rose-200 bg-rose-50/70 px-1.5 py-0.5 text-[10px] font-bold text-rose-700">
+                          Радар калек
+                        </span>
+                      )}
+                      <span className="line-through text-rose-700 font-medium">
+                        {c.original}
+                      </span>
+                      <span className="text-slate-400">→</span>
+                      <span className="font-bold text-emerald-800">
+                        {c.corrected}
+                      </span>
+                    </div>
+
+                    {alreadySaved ? (
+                      <span className="inline-flex items-center gap-1 rounded-lg border border-emerald-200 bg-emerald-50 px-2 py-1 text-[11px] font-bold text-emerald-800 shrink-0">
+                        ✓ В SRS
+                      </span>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSavedIndices((prev) => ({ ...prev, [idx]: true }));
+                          void addCustomWord(
+                            buildCustomWordFromAiCorrection({
+                              original: c.original,
+                              corrected: c.corrected,
+                              explanationRu: c.explanationRu,
+                              contextSentencePl: evaluation.improvedVersionPl,
+                            })
+                          );
+                        }}
+                        className="inline-flex items-center gap-1 rounded-lg border border-indigo-200 bg-indigo-50 px-2 py-1 text-[11px] font-bold text-indigo-800 hover:bg-indigo-100 shrink-0"
+                      >
+                        <Plus className="h-3 w-3" aria-hidden="true" />В мой SRS
+                      </button>
+                    )}
                   </div>
                   <p className="text-slate-700 leading-relaxed">
                     {c.explanationRu}

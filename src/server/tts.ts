@@ -13,6 +13,7 @@ export type TtsGeneratorFn = (
 ) => Promise<void>;
 
 export class TtsValidationError extends Error {}
+export class TtsRateLimitError extends Error {}
 
 const VOICE_MAP: Record<'female' | 'male', string> = {
   female: 'pl-PL-ZofiaNeural',
@@ -20,6 +21,55 @@ const VOICE_MAP: Record<'female' | 'male', string> = {
 };
 
 const inFlightSyntheses = new Map<string, Promise<string>>();
+
+function parsePositiveEnvInt(raw: string | undefined, fallback: number): number {
+  const num = Number(raw);
+  return Number.isFinite(num) && num > 0 ? Math.floor(num) : fallback;
+}
+
+async function pruneTtsCache(
+  cacheDir: string,
+  maxFiles: number,
+  maxBytes: number
+): Promise<void> {
+  try {
+    const entries = await fs.promises.readdir(cacheDir);
+    const mp3Names = entries.filter((name) => name.endsWith('.mp3'));
+    const stats = await Promise.all(
+      mp3Names.map(async (name) => {
+        const filePath = path.join(cacheDir, name);
+        try {
+          const st = await fs.promises.stat(filePath);
+          if (!st.isFile()) return null;
+          return { filePath, size: st.size, mtimeMs: st.mtimeMs };
+        } catch {
+          return null;
+        }
+      })
+    );
+
+    const files = stats.filter(
+      (x): x is { filePath: string; size: number; mtimeMs: number } => x !== null
+    );
+    let totalBytes = files.reduce((sum, f) => sum + f.size, 0);
+    let remainingCount = files.length;
+    if (remainingCount <= maxFiles && totalBytes <= maxBytes) {
+      return;
+    }
+
+    files.sort((a, b) => a.mtimeMs - b.mtimeMs);
+    for (const file of files) {
+      if (remainingCount <= maxFiles && totalBytes <= maxBytes) {
+        break;
+      }
+      await fs.promises.unlink(file.filePath).catch(() => {});
+      remainingCount -= 1;
+      totalBytes -= file.size;
+    }
+  } catch {
+    // Ignore cache pruning errors
+  }
+}
 
 export function sanitizeTtsText(rawText: string): string {
   const cleaned = rawText
@@ -60,10 +110,20 @@ export async function synthesizeOrReadCachedMp3(params: {
   text: string;
   voice?: 'female' | 'male';
   generator?: TtsGeneratorFn;
+  onCacheMiss?: () => void;
+  maxCacheFiles?: number;
+  maxCacheBytes?: number;
 }): Promise<{ filePath: string; cacheHit: boolean }> {
   const cleanText = sanitizeTtsText(params.text);
   const voiceKey = params.voice === 'male' ? 'male' : 'female';
   const voiceName = VOICE_MAP[voiceKey];
+
+  const maxCacheFiles =
+    params.maxCacheFiles ??
+    parsePositiveEnvInt(process.env.TTS_CACHE_MAX_FILES, 500);
+  const maxCacheBytes =
+    params.maxCacheBytes ??
+    parsePositiveEnvInt(process.env.TTS_CACHE_MAX_MB, 50) * 1024 * 1024;
 
   const cacheDir = path.join(params.dataDir, 'tts-cache');
   await fs.promises.mkdir(cacheDir, { recursive: true });
@@ -79,6 +139,8 @@ export async function synthesizeOrReadCachedMp3(params: {
   try {
     const stat = await fs.promises.stat(cacheFile);
     if (stat.isFile() && stat.size > 0) {
+      const now = new Date();
+      void fs.promises.utimes(cacheFile, now, now).catch(() => {});
       return { filePath: cacheFile, cacheHit: true };
     }
   } catch {
@@ -91,6 +153,8 @@ export async function synthesizeOrReadCachedMp3(params: {
     return { filePath, cacheHit: true };
   }
 
+  params.onCacheMiss?.();
+
   const generator = params.generator ?? defaultEdgeTtsGenerator;
   const synthesisPromise = (async () => {
     const tmpFile = `${cacheFile}.${process.pid}.${Date.now()}.tmp`;
@@ -101,6 +165,7 @@ export async function synthesizeOrReadCachedMp3(params: {
         throw new Error('TTS generator produced an empty file');
       }
       await fs.promises.rename(tmpFile, cacheFile);
+      await pruneTtsCache(cacheDir, maxCacheFiles, maxCacheBytes);
       return cacheFile;
     } catch (err) {
       await fs.promises.unlink(tmpFile).catch(() => {});

@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { getWritingTaskById } from '@/content/writing-tasks';
 import { AiExamEvaluation, evaluateExamOnServer } from '@/lib/ai-client';
+import { mapAiCorrectionToInterferenceTag } from '@/lib/ai-learning-bridge';
 import { evaluateWritingResponse } from '@/lib/exam-evaluator';
 import { playPolishAudio } from '@/lib/audio';
 import {
@@ -128,6 +129,12 @@ export function WritingExamRunner({ taskId }: WritingExamRunnerProps) {
         return;
       }
       setAiEvaluation(res.evaluation);
+      for (const correction of res.evaluation.corrections) {
+        const tag = mapAiCorrectionToInterferenceTag(correction);
+        if (tag) {
+          await logInterferenceError(tag, task.id, correction.original);
+        }
+      }
     } finally {
       setIsEvaluatingAi(false);
     }

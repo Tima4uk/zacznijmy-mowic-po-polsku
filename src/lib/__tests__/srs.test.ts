@@ -4,6 +4,8 @@ import {
   scheduleNextReview,
   isActiveLexiconMastered,
   isCardReviewed,
+  isLeechCard,
+  LEECH_LAPSE_THRESHOLD,
   sortVocabBySrsPriority,
   filterDueVocabItems,
 } from '../srs';
@@ -89,5 +91,15 @@ describe('SRS Scheduler', () => {
     expect(filterDueVocabItems([{ id: 'voc-again' }], { 'voc-again': failed }, after12h)).toEqual([
       { id: 'voc-again' },
     ]);
+  });
+
+  it('detects leech cards when lapses reach LEECH_LAPSE_THRESHOLD', () => {
+    expect(LEECH_LAPSE_THRESHOLD).toBe(3);
+    expect(isLeechCard(undefined)).toBe(false);
+
+    const card = createInitialSrsCard('voc-hard', 'mod-a1-03', 'p1', 1000);
+    expect(isLeechCard({ ...card, lapses: 2 })).toBe(false);
+    expect(isLeechCard({ ...card, lapses: 3 })).toBe(true);
+    expect(isLeechCard({ ...card, lapses: 5 })).toBe(true);
   });
 });

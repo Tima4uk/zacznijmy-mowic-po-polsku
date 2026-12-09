@@ -11,9 +11,8 @@ import {
   Trash2,
   Volume2,
 } from 'lucide-react';
-import { ALL_MODULES } from '@/content/modules';
+import { ALL_MODULES, getModuleById } from '@/content/modules';
 import { THEMATIC_VOCAB_PACKS, getAllPackWords } from '@/content/vocab-packs';
-import { CourseModule } from '@/types/curriculum';
 import { useAppStore } from '@/store/useAppStore';
 import {
   AiEnrichWordResponse,
@@ -29,14 +28,15 @@ import { PolishDiacriticBar, insertTextAtCursor } from '../PolishDiacriticBar';
 const VOCAB_PAGE_SIZE = 40;
 
 interface VocabStudioTabProps {
-  activeModule: CourseModule;
+  activeModuleId: string;
   totalBuiltInWords: number;
 }
 
 export function VocabStudioTab({
-  activeModule,
+  activeModuleId,
   totalBuiltInWords,
 }: VocabStudioTabProps) {
+  const activeModule = getModuleById(activeModuleId);
   const {
     srsCards,
     customWords,

@@ -36,12 +36,14 @@ const PAIR_BADGE_COLORS = [
 
 interface ExerciseCardProps {
   exercise: Exercise;
+  moduleId?: string;
   strictDiacritics?: boolean;
   onComplete: (wasCorrectFirstTry: boolean) => void;
 }
 
 export function ExerciseCard({
   exercise,
+  moduleId,
   strictDiacritics = false,
   onComplete,
 }: ExerciseCardProps) {
@@ -437,6 +439,7 @@ export function ExerciseCard({
       setWasFirstTrySuccess(isCorrect);
       await recordAttempt(isCorrect, {
         exerciseId: exercise.id,
+        moduleId,
         skill: exercise.skill,
         grammarTag: exercise.grammarTag,
       });

@@ -1,7 +1,18 @@
 import { z } from 'zod';
-import { resolveApiBase } from '@/lib/cloud-sync';
+import { loadCloudSyncConfig, resolveApiBase } from '@/lib/cloud-sync';
 import { ExerciseSchema } from '@/lib/schema';
 import { Exercise } from '@/types/curriculum';
+
+function buildAiRequestHeaders(): Record<string, string> {
+  const headers: Record<string, string> = {
+    'Content-Type': 'application/json',
+  };
+  const syncKey = loadCloudSyncConfig().syncKey.trim();
+  if (syncKey.length >= 8) {
+    headers.Authorization = `Bearer ${syncKey}`;
+  }
+  return headers;
+}
 
 export const AiCorrectionSchema = z.object({
   original: z.string(),
@@ -76,7 +87,7 @@ export async function transcribeAudioOnServer(
     const apiBase = resolveApiBase();
     const res = await fetch(`${apiBase}/api/stt`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: buildAiRequestHeaders(),
       body: JSON.stringify({
         audioBase64,
         mimeType: blob.type || 'audio/webm',
@@ -123,7 +134,7 @@ export async function evaluateExamOnServer(
     const apiBase = resolveApiBase();
     const res = await fetch(`${apiBase}/api/evaluate`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: buildAiRequestHeaders(),
       body: JSON.stringify(request),
     });
 
@@ -205,7 +216,7 @@ export async function sendRoleplayTurnOnServer(
     const apiBase = resolveApiBase();
     const res = await fetch(`${apiBase}/api/ai/roleplay`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: buildAiRequestHeaders(),
       body: JSON.stringify(request),
     });
     const body = (await res.json().catch(() => ({}))) as {
@@ -272,7 +283,7 @@ export async function enrichWordOnServer(
     const apiBase = resolveApiBase();
     const res = await fetch(`${apiBase}/api/ai/enrich-word`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: buildAiRequestHeaders(),
       body: JSON.stringify({ word }),
     });
     const body = (await res.json().catch(() => ({}))) as {
@@ -335,7 +346,7 @@ export async function generateAiDrillOnServer(
     const apiBase = resolveApiBase();
     const res = await fetch(`${apiBase}/api/ai/generate-drill`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: buildAiRequestHeaders(),
       body: JSON.stringify(request),
     });
     const body = (await res.json().catch(() => ({}))) as {
