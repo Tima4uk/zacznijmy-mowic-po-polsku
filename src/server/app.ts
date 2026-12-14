@@ -29,7 +29,8 @@ import {
   enrichPolishWordWithGemini,
   evaluatePolishExamWithGemini,
   generatePolishDrillWithGemini,
-  getGeminiApiKey,
+  isAiConfigured,
+  resolvePrimaryAiProvider,
   runPolishRoleplayTurnWithGemini,
   transcribePolishAudioWithGemini,
 } from './gemini';
@@ -380,13 +381,14 @@ export function createPolskiHttpServer(options: {
     try {
       // 1. Health & capabilities
       if (req.method === 'GET' && pathname === '/api/health') {
-        const hasGemini = Boolean(getGeminiApiKey(options.gemini?.apiKey));
+        const hasAi = isAiConfigured(options.gemini);
         sendJson(res, 200, {
           ok: true,
           tts: true,
           webPush: true,
-          stt: hasGemini,
-          aiEvaluate: hasGemini,
+          stt: hasAi,
+          aiEvaluate: hasAi,
+          aiProvider: resolvePrimaryAiProvider(options.gemini),
           aiAuthRequired,
           vapidPublicKey: vapid.publicKey,
           timestamp: Date.now(),
@@ -597,15 +599,15 @@ export function createPolskiHttpServer(options: {
         return;
       }
 
-      // 5. AI Speech-to-Text (/api/stt) & B1 Exam Evaluation (/api/evaluate) via Gemini
+      // 5. AI Speech-to-Text (/api/stt) & B1 Exam Evaluation (/api/evaluate) via Groq / Gemini
       if (req.method === 'POST' && pathname === '/api/stt') {
         if (!checkAiAccess(req, res, clientIp)) {
           return;
         }
-        if (!getGeminiApiKey(options.gemini?.apiKey)) {
+        if (!isAiConfigured(options.gemini)) {
           sendJson(res, 503, {
             error:
-              'Серверное распознавание речи не настроено (добавьте GEMINI_API_KEY в .env на VPS).',
+              'Серверное распознавание речи не настроено (добавьте GROQ_API_KEY или GEMINI_API_KEY в .env на VPS).',
           });
           return;
         }
@@ -629,10 +631,10 @@ export function createPolskiHttpServer(options: {
         if (!checkAiAccess(req, res, clientIp)) {
           return;
         }
-        if (!getGeminiApiKey(options.gemini?.apiKey)) {
+        if (!isAiConfigured(options.gemini)) {
           sendJson(res, 503, {
             error:
-              'AI-проверка экзамена не настроена (добавьте GEMINI_API_KEY в .env на VPS).',
+              'AI-проверка экзамена не настроена (добавьте GROQ_API_KEY или GEMINI_API_KEY в .env на VPS).',
           });
           return;
         }
@@ -659,9 +661,10 @@ export function createPolskiHttpServer(options: {
         if (!checkAiAccess(req, res, clientIp)) {
           return;
         }
-        if (!getGeminiApiKey(options.gemini?.apiKey)) {
+        if (!isAiConfigured(options.gemini)) {
           sendJson(res, 503, {
-            error: 'AI-функции не настроены (добавьте GEMINI_API_KEY в .env на VPS).',
+            error:
+              'AI-функции не настроены (добавьте GROQ_API_KEY или GEMINI_API_KEY в .env на VPS).',
           });
           return;
         }

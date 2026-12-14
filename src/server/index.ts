@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { createPolskiHttpServer } from './app';
-import { getGeminiApiKey, getGeminiModel } from './gemini';
+import { describeActiveAiProviders } from './gemini';
 import { runPushScheduleTick } from './push';
 
 function loadDotEnvFile(): void {
@@ -50,17 +50,12 @@ const pushTimer = setInterval(() => {
 }, 60_000);
 
 handle.server.listen(port, host, () => {
-  const aiEnabled = Boolean(getGeminiApiKey());
   console.log(
     `🦉 Zaczynam mówić po polsku VPS server listening on http://${host}:${port}`
   );
   console.log(`   SQLite + TTS cache dir: ${dataDir}`);
   console.log(`   Static frontend dir:    ${staticDir}`);
-  console.log(
-    `   AI (Gemini STT + B1 Evaluate): ${
-      aiEnabled ? `enabled (${getGeminiModel()})` : 'disabled (no GEMINI_API_KEY)'
-    }`
-  );
+  console.log(`   AI (STT + B1 Evaluate): ${describeActiveAiProviders()}`);
 });
 
 async function shutdown(signal: string) {

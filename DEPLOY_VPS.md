@@ -112,25 +112,32 @@ cp /opt/zacznijmy-mowic-po-polsku/data/polski.sqlite ~/polski-backup-$(date +%F)
    - Сервер сам проверяет расписание каждую минуту с учётом вашего часового пояса и присылает пуш о пропущенных днях и карточках SRS даже при закрытом браузере.
 3. **Нейроозвучка личных слов (`Edge-TTS`):**
    - Любое слово, добавленное в раздел **«Мои личные слова»**, автоматически озвучивается сервером голосом `pl-PL-ZofiaNeural` и кэшируется на SSD (в том числе для последующего офлайн-доступа в PWA).
-4. **AI-распознавание польской речи (`/api/stt`) и разбор экзамена B1 (`/api/evaluate`) через Gemini API:**
-   - Включает распознавание польской речи на iPhone, Firefox и в любых браузерах (для повторения фраз и тренажёра говорения `Mówienie B1`).
-   - Добавляет кнопку **«AI-разбор B1»** для писем и устных ответов: детальный разбор падежей, калек, орфографии, регистра *Pan/Pani* и улучшенный вариант ответа с озвучкой.
+4. **AI-распознавание польской речи (`/api/stt`), разбор B1 (`/api/evaluate`) и живой диалог (`/api/ai/*`):**
+   - Поддерживаются **Groq Cloud** (бесплатный тариф без карты: `whisper-large-v3-turbo` для речи + `openai/gpt-oss-120b` для JSON) и **Google Gemini** (`AIza...` или `AQ...`).
+   - Пока в `.env` нет ни одного ключа, AI-кнопки в интерфейсе полностью скрыты. Как только вы добавите ключ и перезапустите `polski-app`, все AI-функции появятся в приложении автоматически без пересборки фронтенда.
 
 ### Как включить AI (`/api/stt` + `/api/evaluate`) на VPS
 
-Поддерживаются как стандартные ключи **Google AI Studio** (`AIza...`), так и ключи **Vertex AI Express Mode** (`AQ....`) — эндпоинт определяется автоматически.
-
-1. Получите API-ключ в [Google AI Studio](https://aistudio.google.com/apikey) или Google Cloud Vertex AI Express Mode.
-2. Создайте файл `/opt/zacznijmy-mowic-po-polsku/.env` на сервере (ключ хранится только на VPS и никогда не попадает в браузер или Git):
+#### Вариант 1 (рекомендуемый бесплатный): Groq Cloud без банковской карты
+1. Зарегистрируйтесь на [console.groq.com](https://console.groq.com) и создайте ключ (`gsk_...`).
+2. Добавьте его в `/opt/zacznijmy-mowic-po-polsku/.env` на сервере (ключ хранится только на VPS и никогда не попадает в браузер или Git):
    ```bash
    cat <<'EOF' | sudo -u ubuntu tee /opt/zacznijmy-mowic-po-polsku/.env >/dev/null
-   GEMINI_API_KEY=ВАШ_КЛЮЧ_API
-   GEMINI_MODEL=gemini-3.8-flash
+   GROQ_API_KEY=gsk_ВАШ_КЛЮЧ
+   GROQ_MODEL=openai/gpt-oss-120b
+   GROQ_STT_MODEL=whisper-large-v3-turbo
    EOF
    chmod 600 /opt/zacznijmy-mowic-po-polsku/.env
    sudo systemctl restart polski-app
    ```
-3. Проверьте, что всё включилось (`"stt":true,"aiEvaluate":true`):
+
+#### Вариант 2: Google Gemini (или оба ключа сразу с авто-фоллбэком)
+Поддерживаются как стандартные ключи **Google AI Studio** (`AIza...`), так и ключи **Vertex AI Express Mode** (`AQ....`) — эндпоинт определяется автоматически. Если указать оба ключа (`GROQ_API_KEY` и `GEMINI_API_KEY`), сервер по умолчанию пойдёт в Groq и автоматически переключится на Gemini при лимите `429` (можно управлять через `AI_PROVIDER=auto|groq|gemini`):
+   ```bash
+   GEMINI_API_KEY=ВАШ_КЛЮЧ_GEMINI
+   GEMINI_MODEL=gemini-3.8-flash
+   ```
+3. Проверьте, что всё включилось (`"stt":true,"aiEvaluate":true,"aiProvider":"groq"`):
    ```bash
    curl -s http://127.0.0.1:3010/api/health
    ```

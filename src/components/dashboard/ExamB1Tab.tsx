@@ -1,6 +1,6 @@
 'use client';
 
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Mic,
   FileText,
@@ -12,6 +12,11 @@ import {
 import { ROLEPLAY_SCENARIOS } from '@/content/roleplay-scenarios';
 import { SPEAKING_TASKS } from '@/content/speaking-tasks';
 import { WRITING_TASKS } from '@/content/writing-tasks';
+import {
+  getCachedServerCapabilities,
+  probeServerCapabilities,
+} from '@/lib/cloud-sync';
+import { AI_FEATURES_ENABLED } from '@/lib/feature-flags';
 import { useAppStore } from '@/store/useAppStore';
 
 const SPEAKING_BADGE: Record<'dialogue' | 'picture' | 'monologue', string> = {
@@ -28,6 +33,27 @@ const WRITING_BADGE: Record<'email' | 'ogloszenie' | 'zaproszenie', string> = {
 
 export function ExamB1Tab() {
   const { completedItems, setView } = useAppStore();
+  const [aiAvailable, setAiAvailable] = useState(
+    () =>
+      AI_FEATURES_ENABLED &&
+      Boolean(getCachedServerCapabilities()?.aiEvaluate)
+  );
+
+  useEffect(() => {
+    if (!AI_FEATURES_ENABLED) return;
+    const cached = getCachedServerCapabilities();
+    if (cached !== null) {
+      setAiAvailable(cached.aiEvaluate);
+      return;
+    }
+    let active = true;
+    void probeServerCapabilities().then((caps) => {
+      if (active) setAiAvailable(caps.aiEvaluate);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   return (
     <div className="space-y-8">
@@ -47,49 +73,51 @@ export function ExamB1Tab() {
       </section>
 
       {/* Section 0: Живой AI-собеседник */}
-      <section className="space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
-            <MessageSquare className="h-5 w-5 text-indigo-600" aria-hidden="true" />
-            <h3 className="text-base font-extrabold text-slate-900">
-              Живой AI-собеседник (Повседневная Польша)
-            </h3>
+      {aiAvailable && (
+        <section className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <MessageSquare className="h-5 w-5 text-indigo-600" aria-hidden="true" />
+              <h3 className="text-base font-extrabold text-slate-900">
+                Живой AI-собеседник (Повседневная Польша)
+              </h3>
+            </div>
+            <span className="rounded-md bg-indigo-50 px-2 py-0.5 text-[11px] font-bold text-indigo-800 border border-indigo-200">
+              Голос + Нейроозвучка + Разбор калек
+            </span>
           </div>
-          <span className="rounded-md bg-indigo-50 px-2 py-0.5 text-[11px] font-bold text-indigo-800 border border-indigo-200">
-            Голос + Нейроозвучка + Разбор калек
-          </span>
-        </div>
 
-        <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
-          {ROLEPLAY_SCENARIOS.map((sc) => (
-            <article
-              key={sc.id}
-              className="editorial-card rounded-2xl border p-4 flex flex-col justify-between gap-3 hover:border-indigo-300 transition-colors"
-            >
-              <div className="space-y-1.5">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-xl">{sc.iconEmoji}</span>
-                  <span className="rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-bold text-slate-700">
-                    {sc.defaultLevel}
-                  </span>
-                </div>
-                <h4 className="text-sm font-bold text-slate-900">{sc.titlePl}</h4>
-                <p className="text-xs text-slate-600">{sc.titleRu}</p>
-              </div>
-
-              <button
-                type="button"
-                onClick={() =>
-                  setView({ mode: 'ai_roleplay', scenarioId: sc.id })
-                }
-                className="w-full rounded-xl bg-indigo-600 px-3 py-2 text-xs font-bold text-white hover:bg-indigo-700 transition-colors"
+          <div className="grid gap-3 md:grid-cols-2 lg:grid-cols-3">
+            {ROLEPLAY_SCENARIOS.map((sc) => (
+              <article
+                key={sc.id}
+                className="editorial-card rounded-2xl border p-4 flex flex-col justify-between gap-3 hover:border-indigo-300 transition-colors"
               >
-                Открыть диалог →
-              </button>
-            </article>
-          ))}
-        </div>
-      </section>
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xl">{sc.iconEmoji}</span>
+                    <span className="rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-bold text-slate-700">
+                      {sc.defaultLevel}
+                    </span>
+                  </div>
+                  <h4 className="text-sm font-bold text-slate-900">{sc.titlePl}</h4>
+                  <p className="text-xs text-slate-600">{sc.titleRu}</p>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() =>
+                    setView({ mode: 'ai_roleplay', scenarioId: sc.id })
+                  }
+                  className="w-full rounded-xl bg-indigo-600 px-3 py-2 text-xs font-bold text-white hover:bg-indigo-700 transition-colors"
+                >
+                  Открыть диалог →
+                </button>
+              </article>
+            ))}
+          </div>
+        </section>
+      )}
 
       {/* Section 1: Mówienie B1 */}
       <section className="space-y-4">

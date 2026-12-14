@@ -1,11 +1,12 @@
 'use client';
 
 import React, { useEffect, useId, useRef, useState } from 'react';
-import { X, ShieldAlert, CheckCircle2, Sparkles, HelpCircle, Hash, BookOpen, Layers, Users } from 'lucide-react';
+import { X, ShieldAlert, CheckCircle2, Sparkles, HelpCircle, Hash, BookOpen, Layers, Users, Compass, Clock } from 'lucide-react';
 import { getLoadedModuleById, loadModuleById } from '@/content/modules/loader';
 import { getModuleSummaryById } from '@/content/modules/manifest';
 import { CourseModule } from '@/types/curriculum';
 import { useAppStore } from '@/store/useAppStore';
+import { CaseWheelDiagram } from '@/components/CaseWheelDiagram';
 
 interface GrammarDialogProps {
   isOpen: boolean;
@@ -41,7 +42,13 @@ export function GrammarDialog({ isOpen, onClose }: GrammarDialogProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const titleId = useId();
   const [cheatTab, setCheatTab] = useState<
-    'verbs_clinic' | 'cases_questions' | 'numerals' | 'plural_10e' | 'pronouns_5g'
+    | 'verbs_clinic'
+    | 'case_wheels'
+    | 'aspect_register'
+    | 'cases_questions'
+    | 'numerals'
+    | 'plural_10e'
+    | 'pronouns_5g'
   >('verbs_clinic');
 
   useEffect(() => {
@@ -174,6 +181,32 @@ export function GrammarDialog({ isOpen, onClose }: GrammarDialogProps) {
           >
             <Users className="h-3.5 w-3.5" aria-hidden="true" />
             Местоимения: 5 родов (ten/ci)
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setCheatTab('case_wheels')}
+            className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-bold transition-colors ${
+              cheatTab === 'case_wheels'
+                ? 'bg-red-600 text-white'
+                : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+            }`}
+          >
+            <Compass className="h-3.5 w-3.5" aria-hidden="true" />
+            Колёса падежей
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setCheatTab('aspect_register')}
+            className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-bold transition-colors ${
+              cheatTab === 'aspect_register'
+                ? 'bg-red-600 text-white'
+                : 'bg-slate-100 text-slate-700 hover:bg-slate-200'
+            }`}
+          >
+            <Clock className="h-3.5 w-3.5" aria-hidden="true" />
+            Вид, 3 времени и Pan/Pani
           </button>
         </div>
       </div>
@@ -1268,6 +1301,232 @@ export function GrammarDialog({ isOpen, onClose }: GrammarDialogProps) {
               </div>
             </section>
           </>
+        )}
+
+        {/* ВКЛАДКА 6: КОЛЁСА ПАДЕЖЕЙ */}
+        {cheatTab === 'case_wheels' && (
+          <section className="space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h3 className="text-sm font-semibold tracking-wider text-slate-500 uppercase">
+                Визуальная карта окончаний: 6 падежей (ед. и мн. число)
+              </h3>
+              <span className="rounded-lg bg-red-50 px-2.5 py-1 text-xs font-bold text-red-700 border border-red-200">
+                Колесо падежей
+              </span>
+            </div>
+
+            <CaseWheelDiagram />
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+              <div className="rounded-xl border border-indigo-200 bg-indigo-50/70 p-3.5 text-indigo-950 space-y-1">
+                <p className="font-bold">🎯 Золотая подсказка для женского рода: C = Mc</p>
+                <p className="leading-relaxed">
+                  Формы Дательного (<strong>komu? czemu?</strong>) и Предложного (<strong>o kim? o czym?</strong>)
+                  падежей для существительных и прилагательных женского рода в единственном числе <strong>полностью совпадают</strong>:
+                  <em> dobrej kobiecie — o dobrej kobiecie, nowej Polsce — w nowej Polsce</em>.
+                </p>
+              </div>
+              <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 p-3.5 text-emerald-950 space-y-1">
+                <p className="font-bold">📦 Dopełniacz множественного числа (-ów / -y / -i / -∅)</p>
+                <p className="leading-relaxed">
+                  <strong>-ów</strong> — твёрдый м.р. (<em>panów, rachunków, liczników</em>) •{' '}
+                  <strong>-y / -i</strong> — мягкий м.р. и шипящие (<em>lekarzy, kluczy, pokoi, gości</em>) •{' '}
+                  <strong>-∅ (нулевое)</strong> — ж.р. и ср.р. (<em>kobiet, osób, mieszkań, okien, zdań</em>).
+                </p>
+              </div>
+            </div>
+          </section>
+        )}
+
+        {/* ВКЛАДКА 7: ВИД ГЛАГОЛА, 3 ВРЕМЕНИ И РЕГИСТР PAN/PANI */}
+        {cheatTab === 'aspect_register' && (
+          <div className="space-y-6">
+            {/* 1. Сводная таблица 3 времён и вида */}
+            <section className="space-y-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h3 className="text-sm font-semibold tracking-wider text-slate-500 uppercase">
+                  1. Три времени и вид глагола (Aspekt niedokonany vs dokonany)
+                </h3>
+                <span className="rounded-lg bg-red-50 px-2.5 py-1 text-xs font-bold text-red-700 border border-red-200">
+                  czytać / przeczytać
+                </span>
+              </div>
+
+              <div className="overflow-x-auto rounded-xl border border-slate-200">
+                <table className="w-full text-left text-xs sm:text-sm">
+                  <thead className="bg-slate-900 text-xs font-semibold text-white uppercase">
+                    <tr>
+                      <th className="px-3 py-2.5">Время</th>
+                      <th className="px-3 py-2.5">Niedokonany (процесс: czytać)</th>
+                      <th className="px-3 py-2.5">Dokonany (результат: przeczytać)</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-200">
+                    <tr>
+                      <td className="px-3 py-2 font-bold text-slate-800">Czas teraźniejszy (Настоящее)</td>
+                      <td className="px-3 py-2 font-semibold text-indigo-700">czytam, czytasz, czytają</td>
+                      <td className="px-3 py-2 text-slate-500 italic">— нет (сов. вид не бывает в настоящем)</td>
+                    </tr>
+                    <tr className="bg-slate-50/70">
+                      <td className="px-3 py-2 font-bold text-slate-800">Czas przeszły (Прошедшее)</td>
+                      <td className="px-3 py-2 font-semibold text-indigo-700">czytałem / czytałam, czytaliśmy</td>
+                      <td className="px-3 py-2 font-semibold text-emerald-700">przeczytałem / przeczytałam, przeczytaliśmy</td>
+                    </tr>
+                    <tr>
+                      <td className="px-3 py-2 font-bold text-slate-800">Czas przyszły (Будущее)</td>
+                      <td className="px-3 py-2">
+                        <span className="font-semibold text-indigo-700">będę czytać</span>{' '}
+                        <span className="text-slate-500">ИЛИ</span>{' '}
+                        <span className="font-semibold text-indigo-700">będę czytał(-ła)</span>
+                        <span className="block text-[11px] text-slate-500">обе формы 100% правильны!</span>
+                      </td>
+                      <td className="px-3 py-2">
+                        <span className="font-semibold text-emerald-700">przeczytam, przeczytasz, przeczytają</span>
+                        <span className="block text-[11px] text-rose-700 font-semibold">
+                          Никогда не говорите «będę przeczytać»!
+                        </span>
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
+                <div className="rounded-xl border border-indigo-200 bg-indigo-50/60 p-3 space-y-1">
+                  <p className="font-bold text-indigo-950">⏱️ Маркеры процесса (Niedokonany)</p>
+                  <p className="text-indigo-900">
+                    <em>Jak długo? Jak często? codziennie, zawsze, często, zwykle, cały dzień, teraz</em>
+                  </p>
+                </div>
+                <div className="rounded-xl border border-emerald-200 bg-emerald-50/60 p-3 space-y-1">
+                  <p className="font-bold text-emerald-950">✅ Маркеры результата (Dokonany)</p>
+                  <p className="text-emerald-900">
+                    <em>już, w końcu, wreszcie, nagle, raz, za chwilę, od razu</em>
+                  </p>
+                </div>
+              </div>
+
+              <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-3 text-xs text-slate-800">
+                <p className="font-bold mb-1.5">10 главных видовых пар уровня A2:</p>
+                <div className="grid grid-cols-2 sm:grid-cols-5 gap-1.5">
+                  {[
+                    'robić → zrobić',
+                    'pisać → napisać',
+                    'czytać → przeczytać',
+                    'brać → wziąć',
+                    'kupować → kupić',
+                    'uczyć się → nauczyć się',
+                    'oglądać → obejrzeć',
+                    'odpoczywać → odpocząć',
+                    'iść → pójść',
+                    'pomagać → pomóc',
+                  ].map((pair) => (
+                    <span
+                      key={pair}
+                      className="rounded-lg border border-slate-200 bg-white px-2 py-1 font-medium text-center"
+                    >
+                      {pair}
+                    </span>
+                  ))}
+                </div>
+              </div>
+            </section>
+
+            {/* 2. Матрица Formalnie vs Nieformalnie */}
+            <section className="space-y-2.5">
+              <h3 className="text-sm font-semibold tracking-wider text-slate-500 uppercase">
+                2. Регистр: Formalnie (Pan/Pani/Państwo) vs Nieformalnie (ty/wy)
+              </h3>
+              <div className="overflow-x-auto rounded-xl border border-slate-200">
+                <table className="w-full text-left text-xs">
+                  <thead className="bg-slate-900 text-white uppercase">
+                    <tr>
+                      <th className="px-3 py-2">Кому</th>
+                      <th className="px-3 py-2">Настоящее</th>
+                      <th className="px-3 py-2">Прошедшее</th>
+                      <th className="px-3 py-2">Будущее</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-200">
+                    <tr>
+                      <td className="px-3 py-2 font-bold">ty (на «ты»)</td>
+                      <td className="px-3 py-2">Czytasz?</td>
+                      <td className="px-3 py-2">Czytałeś / Czytałaś?</td>
+                      <td className="px-3 py-2">Będziesz czytać / czytał(-ła)?</td>
+                    </tr>
+                    <tr className="bg-slate-50/70">
+                      <td className="px-3 py-2 font-bold text-red-700">Pan / Pani (1 чел. вежл.)</td>
+                      <td className="px-3 py-2">Czyta Pan / Pani?</td>
+                      <td className="px-3 py-2">Czytał Pan / Czytała Pani?</td>
+                      <td className="px-3 py-2">Będzie Pan czytał / Pani czytała?</td>
+                    </tr>
+                    <tr>
+                      <td className="px-3 py-2 font-bold">wy (друзья / дети)</td>
+                      <td className="px-3 py-2">Czytacie?</td>
+                      <td className="px-3 py-2">Czytaliście / Czytałyście?</td>
+                      <td className="px-3 py-2">Będziecie czytać / czytali(-ły)?</td>
+                    </tr>
+                    <tr className="bg-slate-50/70">
+                      <td className="px-3 py-2 font-bold text-red-700">Panowie / Państwo</td>
+                      <td className="px-3 py-2">Czytają Panowie / Państwo?</td>
+                      <td className="px-3 py-2 font-semibold">Czytali Panowie / Państwo?</td>
+                      <td className="px-3 py-2 font-semibold">Będą Państwo czytali / czytać?</td>
+                    </tr>
+                    <tr>
+                      <td className="px-3 py-2 font-bold text-rose-700">Panie (только женщины)</td>
+                      <td className="px-3 py-2">Czytają Panie?</td>
+                      <td className="px-3 py-2 font-semibold">Czytały Panie?</td>
+                      <td className="px-3 py-2 font-semibold">Będą Panie czytały / czytać?</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </section>
+
+            {/* 3. Возраст, temu vs za и двойное отрицание */}
+            <section className="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+              <div className="rounded-xl border border-slate-200 bg-white p-3.5 space-y-2">
+                <h4 className="font-bold text-slate-900 text-sm">
+                  3. Возраст и время: <span className="text-red-700">ile lat? / temu / za</span>
+                </h4>
+                <ul className="space-y-1.5 text-slate-700 leading-relaxed">
+                  <li>
+                    <strong>Возраст (1 / 2–4 / 5–21):</strong> <em>1 rok • 2, 3, 4 lata • 5–21 lat</em>{' '}
+                    (<em>Mam 24 lata</em>, <em>Mam 36 lat</em>).
+                  </li>
+                  <li>
+                    <strong>temu (назад, ПОСЛЕ срока):</strong>{' '}
+                    <em>minutę / 2 minuty / 5 minut temu; godzinę / 2 godziny / 5 godzin temu; tydzień / 2 tygodnie / 5 tygodni temu; miesiąc / 2 miesiące / 5 miesięcy temu; rok / 2 lata / 5 lat temu</em>.
+                  </li>
+                  <li>
+                    <strong>za + Biernik (через, ДО срока):</strong>{' '}
+                    <em>za minutę, za godzinę, za tydzień, za miesiąc, za dwa lata</em>.
+                  </li>
+                </ul>
+              </div>
+
+              <div className="rounded-xl border border-rose-200 bg-rose-50/60 p-3.5 space-y-2">
+                <h4 className="font-bold text-rose-950 text-sm">
+                  4. Отрицание: <span className="text-red-700">nikt / nic + nie + Dopełniacz</span>
+                </h4>
+                <p className="text-slate-700 leading-relaxed">
+                  В польском языке <strong>двойное отрицание обязательно</strong>, а прямое дополнение уходит в{' '}
+                  <strong>Dopełniacz</strong>:
+                </p>
+                <ul className="space-y-1 text-slate-800">
+                  <li>
+                    • <em>Kto napisał raport?</em> → <strong>Nikt nie napisał raportu.</strong>
+                  </li>
+                  <li>
+                    • <em>Co kupiłeś w sklepie?</em> → <strong>Nic nie kupiłem.</strong>
+                  </li>
+                  <li>
+                    • <em>Czy ktoś ma czas?</em> → <strong>Nikt nie ma czasu.</strong>
+                  </li>
+                </ul>
+              </div>
+            </section>
+          </div>
         )}
       </div>
     </dialog>

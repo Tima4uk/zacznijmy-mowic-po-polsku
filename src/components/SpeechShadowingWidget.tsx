@@ -8,6 +8,7 @@ import {
   getCachedServerCapabilities,
   probeServerCapabilities,
 } from '@/lib/cloud-sync';
+import { AI_FEATURES_ENABLED } from '@/lib/feature-flags';
 import {
   evaluatePolishSpeech,
   isMediaRecorderSupported,
@@ -34,7 +35,7 @@ export function SpeechShadowingWidget({
   const [speechSupported] = useState(() => isSpeechRecognitionSupported());
   const [recorderSupported] = useState(() => isMediaRecorderSupported());
   const [serverSttAvailable, setServerSttAvailable] = useState(
-    () => Boolean(getCachedServerCapabilities()?.stt)
+    () => AI_FEATURES_ENABLED && Boolean(getCachedServerCapabilities()?.stt)
   );
 
   const [isListening, setIsListening] = useState(false);
@@ -53,10 +54,11 @@ export function SpeechShadowingWidget({
   const prevRecordedUrlRef = useRef<string | null>(null);
 
   useEffect(() => {
+    if (!AI_FEATURES_ENABLED) return;
     if (getCachedServerCapabilities() !== null) return;
     let active = true;
     void probeServerCapabilities().then((caps) => {
-      if (active) setServerSttAvailable(caps.stt);
+      if (active) setServerSttAvailable(AI_FEATURES_ENABLED && caps.stt);
     });
     return () => {
       active = false;

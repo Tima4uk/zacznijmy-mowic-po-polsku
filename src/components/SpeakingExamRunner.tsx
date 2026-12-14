@@ -28,6 +28,7 @@ import {
   getCachedServerCapabilities,
   probeServerCapabilities,
 } from '@/lib/cloud-sync';
+import { AI_FEATURES_ENABLED } from '@/lib/feature-flags';
 import {
   DualSpeakingMode,
   isMediaRecorderSupported,
@@ -81,8 +82,8 @@ export function SpeakingExamRunner({ taskId }: SpeakingExamRunnerProps) {
   const [serverCaps, setServerCaps] = useState(() => {
     const cached = getCachedServerCapabilities();
     return {
-      stt: Boolean(cached?.stt),
-      aiEvaluate: Boolean(cached?.aiEvaluate),
+      stt: AI_FEATURES_ENABLED && Boolean(cached?.stt),
+      aiEvaluate: AI_FEATURES_ENABLED && Boolean(cached?.aiEvaluate),
     };
   });
   const [isTranscribingAi, setIsTranscribingAi] = useState(false);
@@ -103,11 +104,15 @@ export function SpeakingExamRunner({ taskId }: SpeakingExamRunnerProps) {
   const speechModeRef = useRef<DualSpeakingMode>(speechMode);
 
   useEffect(() => {
+    if (!AI_FEATURES_ENABLED) return;
     if (getCachedServerCapabilities() !== null) return;
     let active = true;
     void probeServerCapabilities().then((caps) => {
       if (active) {
-        setServerCaps({ stt: caps.stt, aiEvaluate: caps.aiEvaluate });
+        setServerCaps({
+          stt: AI_FEATURES_ENABLED && caps.stt,
+          aiEvaluate: AI_FEATURES_ENABLED && caps.aiEvaluate,
+        });
       }
     });
     return () => {

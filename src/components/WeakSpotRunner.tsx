@@ -21,6 +21,7 @@ import {
   getCachedServerCapabilities,
   probeServerCapabilities,
 } from '@/lib/cloud-sync';
+import { AI_FEATURES_ENABLED } from '@/lib/feature-flags';
 import { isCardReviewed } from '@/lib/srs';
 import { ExerciseCard } from './ExerciseCard';
 import { useAppStore } from '@/store/useAppStore';
@@ -52,16 +53,19 @@ export function WeakSpotRunner() {
   const [isDone, setIsDone] = useState(false);
 
   const [aiAvailable, setAiAvailable] = useState(
-    () => Boolean(getCachedServerCapabilities()?.aiEvaluate)
+    () =>
+      AI_FEATURES_ENABLED &&
+      Boolean(getCachedServerCapabilities()?.aiEvaluate)
   );
   const [isGeneratingAi, setIsGeneratingAi] = useState(false);
   const [aiDrillError, setAiDrillError] = useState<string | null>(null);
 
   useEffect(() => {
+    if (!AI_FEATURES_ENABLED) return;
     if (getCachedServerCapabilities() !== null) return;
     let active = true;
     void probeServerCapabilities().then((caps) => {
-      if (active) setAiAvailable(caps.aiEvaluate);
+      if (active) setAiAvailable(AI_FEATURES_ENABLED && caps.aiEvaluate);
     });
     return () => {
       active = false;
@@ -249,7 +253,9 @@ export function WeakSpotRunner() {
             Открытых ошибок пока нет!
           </h2>
           <p className="text-sm text-slate-700 max-w-md mx-auto">
-            Все встреченные ранее сложные задания уже отработаны без ошибок. Продолжайте уроки, повторите SRS или попросите AI создать персональный мини-сет на 5 заданий.
+            {aiAvailable
+              ? 'Все встреченные ранее сложные задания уже отработаны без ошибок. Продолжайте уроки, повторите SRS или попросите AI создать персональный мини-сет на 5 заданий.'
+              : 'Все встреченные ранее сложные задания уже отработаны без ошибок. Продолжайте уроки или повторите слова в SRS.'}
           </p>
           <div className="flex flex-wrap justify-center gap-3 pt-2">
             {aiAvailable && (

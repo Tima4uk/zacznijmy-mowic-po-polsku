@@ -23,6 +23,7 @@ import {
   getCachedServerCapabilities,
   probeServerCapabilities,
 } from '@/lib/cloud-sync';
+import { AI_FEATURES_ENABLED } from '@/lib/feature-flags';
 import { PolishDiacriticBar, insertTextAtCursor } from '../PolishDiacriticBar';
 
 const VOCAB_PAGE_SIZE = 40;
@@ -52,7 +53,9 @@ export function VocabStudioTab({
   const [isEnriching, setIsEnriching] = useState(false);
   const [enrichError, setEnrichError] = useState<string | null>(null);
   const [aiAvailable, setAiAvailable] = useState(
-    () => Boolean(getCachedServerCapabilities()?.aiEvaluate)
+    () =>
+      AI_FEATURES_ENABLED &&
+      Boolean(getCachedServerCapabilities()?.aiEvaluate)
   );
   const [vocabFilterSource, setVocabFilterSource] = useState<string>('all_course');
   const [vocabSearchQuery, setVocabSearchQuery] = useState<string>('');
@@ -60,10 +63,11 @@ export function VocabStudioTab({
   const customWordPlRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
+    if (!AI_FEATURES_ENABLED) return;
     if (getCachedServerCapabilities() !== null) return;
     let active = true;
     void probeServerCapabilities().then((caps) => {
-      if (active) setAiAvailable(caps.aiEvaluate);
+      if (active) setAiAvailable(AI_FEATURES_ENABLED && caps.aiEvaluate);
     });
     return () => {
       active = false;

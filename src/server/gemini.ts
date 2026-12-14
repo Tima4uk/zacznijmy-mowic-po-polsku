@@ -13,9 +13,16 @@ import {
 import { ExerciseSchema } from '../lib/schema';
 import { Exercise } from '../types/curriculum';
 
+export type AiProviderId = 'groq' | 'gemini';
+export type AiProviderPreference = 'auto' | AiProviderId;
+
 export interface GeminiClientConfig {
   apiKey?: string;
   model?: string;
+  groqApiKey?: string;
+  groqModel?: string;
+  groqSttModel?: string;
+  provider?: AiProviderPreference;
   fetchFn?: typeof fetch;
 }
 
@@ -30,12 +37,89 @@ const ALLOWED_AUDIO_MIMES = new Set([
   'audio/flac',
 ]);
 
+const MIME_TO_EXTENSION: Record<string, string> = {
+  'audio/webm': 'webm',
+  'audio/mp4': 'mp4',
+  'audio/mpeg': 'mp3',
+  'audio/mp3': 'mp3',
+  'audio/ogg': 'ogg',
+  'audio/wav': 'wav',
+  'audio/aac': 'aac',
+  'audio/flac': 'flac',
+};
+
 export function getGeminiApiKey(override?: string): string {
   return (override ?? process.env.GEMINI_API_KEY ?? '').trim();
 }
 
 export function getGeminiModel(override?: string): string {
   return (override ?? process.env.GEMINI_MODEL ?? 'gemini-3.8-flash').trim();
+}
+
+export function getGroqApiKey(override?: string): string {
+  return (override ?? process.env.GROQ_API_KEY ?? '').trim();
+}
+
+export function getGroqModel(override?: string): string {
+  return (override ?? process.env.GROQ_MODEL ?? 'openai/gpt-oss-120b').trim();
+}
+
+export function getGroqSttModel(override?: string): string {
+  return (
+    override ??
+    process.env.GROQ_STT_MODEL ??
+    'whisper-large-v3-turbo'
+  ).trim();
+}
+
+export function getAiProviderPreference(
+  override?: AiProviderPreference | string
+): AiProviderPreference {
+  const raw = (override ?? process.env.AI_PROVIDER ?? 'auto')
+    .trim()
+    .toLowerCase();
+  if (raw === 'groq' || raw === 'gemini') return raw;
+  return 'auto';
+}
+
+export function resolveAiProviderOrder(
+  config?: GeminiClientConfig
+): AiProviderId[] {
+  const hasGroq = Boolean(getGroqApiKey(config?.groqApiKey));
+  const hasGemini = Boolean(getGeminiApiKey(config?.apiKey));
+  const pref = getAiProviderPreference(config?.provider);
+
+  if (pref === 'groq') return hasGroq ? ['groq'] : [];
+  if (pref === 'gemini') return hasGemini ? ['gemini'] : [];
+
+  const order: AiProviderId[] = [];
+  if (hasGroq) order.push('groq');
+  if (hasGemini) order.push('gemini');
+  return order;
+}
+
+export function resolvePrimaryAiProvider(
+  config?: GeminiClientConfig
+): AiProviderId | null {
+  return resolveAiProviderOrder(config)[0] ?? null;
+}
+
+export function isAiConfigured(config?: GeminiClientConfig): boolean {
+  return resolveAiProviderOrder(config).length > 0;
+}
+
+export function describeActiveAiProviders(config?: GeminiClientConfig): string {
+  const order = resolveAiProviderOrder(config);
+  if (order.length === 0) {
+    return 'disabled (no GROQ_API_KEY or GEMINI_API_KEY)';
+  }
+  return order
+    .map((p) =>
+      p === 'groq'
+        ? `Groq (${getGroqModel(config?.groqModel)} + ${getGroqSttModel(config?.groqSttModel)})`
+        : `Gemini (${getGeminiModel(config?.model)})`
+    )
+    .join(' -> fallback: ');
 }
 
 export function resolveGeminiEndpoint(apiKey: string, model: string): string {
@@ -128,6 +212,168 @@ async function callGeminiGenerateJson(params: {
   }
 }
 
+async function callGroqGenerateJson(params: {
+  config?: GeminiClientConfig;
+  prompt: string;
+  temperature: number;
+  timeoutMs: number;
+}): Promise<{ json: unknown; model: string }> {
+  const apiKey = getGroqApiKey(params.config?.groqApiKey);
+  if (!apiKey) {
+    throw new Error('GROQ_API_KEY не задан на сервере.');
+  }
+
+  const model = getGroqModel(params.config?.groqModel);
+  const fetchFn = params.config?.fetchFn ?? fetch;
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), params.timeoutMs);
+
+  try {
+    const res = await fetchFn('https://api.groq.com/openai/v1/chat/completions', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${apiKey}`,
+      },
+      body: JSON.stringify({
+        model,
+        temperature: params.temperature,
+        response_format: { type: 'json_object' },
+        messages: [
+          {
+            role: 'system',
+            content:
+              'You are an expert Polish language tutor. Output strictly valid JSON matching the requested schema without markdown fences.',
+          },
+          { role: 'user', content: params.prompt },
+        ],
+      }),
+      signal: controller.signal,
+    });
+
+    if (!res.ok) {
+      const errText = await res.text().catch(() => '');
+      throw new Error(
+        `Groq API вернул ${res.status}: ${errText.slice(0, 200) || res.statusText}`
+      );
+    }
+
+    const payload = (await res.json()) as {
+      choices?: Array<{ message?: { content?: string | null } }>;
+    };
+    const text = payload.choices?.[0]?.message?.content?.trim() ?? '';
+    if (!text) {
+      throw new Error('Groq API вернул пустой ответ.');
+    }
+
+    return {
+      json: JSON.parse(stripJsonFences(text)),
+      model,
+    };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+async function callAiGenerateJson(params: {
+  config?: GeminiClientConfig;
+  prompt: string;
+  temperature: number;
+  timeoutMs: number;
+}): Promise<{ json: unknown; model: string }> {
+  const order = resolveAiProviderOrder(params.config);
+  if (order.length === 0) {
+    throw new Error('На сервере не задан ни GROQ_API_KEY, ни GEMINI_API_KEY.');
+  }
+
+  let lastError: unknown;
+  for (const provider of order) {
+    try {
+      if (provider === 'groq') {
+        return await callGroqGenerateJson(params);
+      }
+      return await callGeminiGenerateJson({
+        config: params.config,
+        temperature: params.temperature,
+        timeoutMs: params.timeoutMs,
+        contents: [{ role: 'user', parts: [{ text: params.prompt }] }],
+      });
+    } catch (err) {
+      lastError = err;
+    }
+  }
+
+  throw lastError instanceof Error
+    ? lastError
+    : new Error('Все настроенные AI-провайдеры вернули ошибку.');
+}
+
+async function transcribePolishAudioWithGroq(params: {
+  audioBase64: string;
+  cleanMime: string;
+  hintPl?: string;
+  config?: GeminiClientConfig;
+}): Promise<{ transcript: string; model: string }> {
+  const apiKey = getGroqApiKey(params.config?.groqApiKey);
+  if (!apiKey) {
+    throw new Error('GROQ_API_KEY не задан на сервере.');
+  }
+
+  const model = getGroqSttModel(params.config?.groqSttModel);
+  const fetchFn = params.config?.fetchFn ?? fetch;
+  const cleanBase64 = params.audioBase64
+    .replace(/^data:[^;]+;base64,/, '')
+    .trim();
+  const audioBuffer = Buffer.from(cleanBase64, 'base64');
+  const ext = MIME_TO_EXTENSION[params.cleanMime] ?? 'webm';
+
+  const form = new FormData();
+  form.append(
+    'file',
+    new Blob([audioBuffer], { type: params.cleanMime }),
+    `speech.${ext}`
+  );
+  form.append('model', model);
+  form.append('language', 'pl');
+  form.append('temperature', '0');
+  form.append('response_format', 'json');
+  if (params.hintPl?.trim()) {
+    form.append('prompt', params.hintPl.trim().slice(0, 220));
+  }
+
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 25_000);
+
+  try {
+    const res = await fetchFn(
+      'https://api.groq.com/openai/v1/audio/transcriptions',
+      {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${apiKey}`,
+        },
+        body: form,
+        signal: controller.signal,
+      }
+    );
+
+    if (!res.ok) {
+      const errText = await res.text().catch(() => '');
+      throw new Error(
+        `Groq STT вернул ${res.status}: ${errText.slice(0, 200) || res.statusText}`
+      );
+    }
+
+    const payload = (await res.json()) as { text?: unknown };
+    const transcript =
+      typeof payload.text === 'string' ? payload.text.trim() : '';
+    return { transcript, model };
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 export async function transcribePolishAudioWithGemini(params: {
   audioBase64: string;
   mimeType: string;
@@ -139,43 +385,68 @@ export async function transcribePolishAudioWithGemini(params: {
     .replace(/^data:[^;]+;base64,/, '')
     .trim();
 
-  const hintClause = params.hintPl?.trim()
-    ? `\nContext hint (only for vocabulary disambiguation, DO NOT hallucinate unspoken words): "${params.hintPl.trim()}"`
-    : '';
+  const order = resolveAiProviderOrder(params.config);
+  if (order.length === 0) {
+    throw new Error('На сервере не задан ни GROQ_API_KEY, ни GEMINI_API_KEY.');
+  }
 
-  const prompt = `You are a verbatim Polish speech-to-text transcriber for Polish language learners.
+  let lastError: unknown;
+  for (const provider of order) {
+    try {
+      if (provider === 'groq') {
+        return await transcribePolishAudioWithGroq({
+          audioBase64: cleanBase64,
+          cleanMime,
+          hintPl: params.hintPl,
+          config: params.config,
+        });
+      }
+
+      const hintClause = params.hintPl?.trim()
+        ? `\nContext hint (only for vocabulary disambiguation, DO NOT hallucinate unspoken words): "${params.hintPl.trim()}"`
+        : '';
+
+      const prompt = `You are a verbatim Polish speech-to-text transcriber for Polish language learners.
 Listen carefully to the audio and transcribe ONLY what the speaker actually said in Polish.
 Rules:
 1. Preserve actual spoken grammatical endings and mistakes faithfully — do NOT auto-correct the learner's grammar.
 2. If the audio is silent, noise, or contains no intelligible speech, return {"transcript": ""}.
 3. Output strictly JSON: {"transcript": "..."}.${hintClause}`;
 
-  const { json, model } = await callGeminiGenerateJson({
-    config: params.config,
-    temperature: 0,
-    timeoutMs: 25_000,
-    contents: [
-      {
-        role: 'user',
-        parts: [
-          { text: prompt },
+      const { json, model } = await callGeminiGenerateJson({
+        config: params.config,
+        temperature: 0,
+        timeoutMs: 25_000,
+        contents: [
           {
-            inlineData: {
-              mimeType: cleanMime,
-              data: cleanBase64,
-            },
+            role: 'user',
+            parts: [
+              { text: prompt },
+              {
+                inlineData: {
+                  mimeType: cleanMime,
+                  data: cleanBase64,
+                },
+              },
+            ],
           },
         ],
-      },
-    ],
-  });
+      });
 
-  const transcript =
-    typeof (json as { transcript?: unknown })?.transcript === 'string'
-      ? (json as { transcript: string }).transcript.trim()
-      : '';
+      const transcript =
+        typeof (json as { transcript?: unknown })?.transcript === 'string'
+          ? (json as { transcript: string }).transcript.trim()
+          : '';
 
-  return { transcript, model };
+      return { transcript, model };
+    } catch (err) {
+      lastError = err;
+    }
+  }
+
+  throw lastError instanceof Error
+    ? lastError
+    : new Error('Все настроенные провайдеры STT вернули ошибку.');
 }
 
 export async function evaluatePolishExamWithGemini(params: {
@@ -246,11 +517,11 @@ Respond strictly in JSON matching this exact schema (explanations in clear, frie
   "nextTipRu": <1 actionable study tip in Russian for next attempt>
 }`;
 
-  const { json, model } = await callGeminiGenerateJson({
+  const { json, model } = await callAiGenerateJson({
     config: params.config,
+    prompt,
     temperature: 0.2,
     timeoutMs: 30_000,
-    contents: [{ role: 'user', parts: [{ text: prompt }] }],
   });
 
   const evaluation = AiExamEvaluationSchema.parse(json);
@@ -315,11 +586,11 @@ Respond strictly in JSON matching:
   "goalCompletedIndices": [<integers>]
 }`;
 
-  const { json, model } = await callGeminiGenerateJson({
+  const { json, model } = await callAiGenerateJson({
     config: params.config,
+    prompt,
     temperature: 0.35,
     timeoutMs: 25_000,
-    contents: [{ role: 'user', parts: [{ text: prompt }] }],
   });
 
   const result = AiRoleplayResponseSchema.parse(json);
@@ -357,11 +628,11 @@ Respond strictly in JSON:
   "srsAcceptedAnswers": ["..."]
 }`;
 
-  const { json, model } = await callGeminiGenerateJson({
+  const { json, model } = await callAiGenerateJson({
     config: params.config,
+    prompt,
     temperature: 0.2,
     timeoutMs: 20_000,
-    contents: [{ role: 'user', parts: [{ text: prompt }] }],
   });
 
   const rawObj = (json && typeof json === 'object' ? json : {}) as Record<
@@ -535,11 +806,11 @@ Respond strictly in JSON:
   ]
 }`;
 
-  const { json, model } = await callGeminiGenerateJson({
+  const { json, model } = await callAiGenerateJson({
     config: params.config,
+    prompt,
     temperature: 0.4,
     timeoutMs: 30_000,
-    contents: [{ role: 'user', parts: [{ text: prompt }] }],
   });
 
   const rawList = Array.isArray((json as { exercises?: unknown }).exercises)
@@ -547,7 +818,7 @@ Respond strictly in JSON:
     : [];
   const exercises = sanitizeGeneratedExercises(rawList);
   if (exercises.length === 0) {
-    throw new Error('Gemini не вернул ни одного валидного упражнения.');
+    throw new Error('AI-провайдер не вернул ни одного валидного упражнения.');
   }
 
   return { exercises, model };

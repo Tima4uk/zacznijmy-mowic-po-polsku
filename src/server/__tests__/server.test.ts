@@ -979,4 +979,169 @@ describe('VPS Node Server API & Scheduler', () => {
     expect(cachedMp3s.length).toBeLessThanOrEqual(2);
     void tmpDir;
   });
+
+  it('12. Supports free Groq Cloud (Whisper STT + JSON chat) and falls back to Gemini on 429', async () => {
+    const prevGroq = process.env.GROQ_API_KEY;
+    const prevGemini = process.env.GEMINI_API_KEY;
+    const prevProvider = process.env.AI_PROVIDER;
+    delete process.env.GROQ_API_KEY;
+    delete process.env.GEMINI_API_KEY;
+    delete process.env.AI_PROVIDER;
+
+    try {
+      const mockGroqFetch = vi.fn(
+        async (url: string | URL | Request, init?: RequestInit) => {
+          const target = String(url);
+          const headers = (init?.headers ?? {}) as Record<string, string>;
+          expect(headers.Authorization).toBe('Bearer gsk_test_key');
+
+          if (target === 'https://api.groq.com/openai/v1/audio/transcriptions') {
+            expect(init?.body).toBeInstanceOf(FormData);
+            const form = init?.body as FormData;
+            expect(form.get('model')).toBe('whisper-large-v3-turbo');
+            expect(form.get('language')).toBe('pl');
+            return new Response(
+              JSON.stringify({ text: 'Poproszę bilet ulgowy do Krakowa.' }),
+              { status: 200, headers: { 'Content-Type': 'application/json' } }
+            );
+          }
+
+          expect(target).toBe('https://api.groq.com/openai/v1/chat/completions');
+          const parsedBody = JSON.parse(String(init?.body)) as {
+            model: string;
+            response_format?: { type?: string };
+          };
+          expect(parsedBody.model).toBe('openai/gpt-oss-120b');
+          expect(parsedBody.response_format?.type).toBe('json_object');
+
+          return new Response(
+            JSON.stringify({
+              choices: [
+                {
+                  message: {
+                    content: JSON.stringify({
+                      replyPl: 'Oczywiście, sześćdziesiąt złotych poproszę.',
+                      replyRu: 'Конечно, шестьдесят злотых, пожалуйста.',
+                      userFeedback: {
+                        isNatural: true,
+                        noteRu: 'Отличное вежливое обращение!',
+                      },
+                      suggestedRepliesPl: ['Płacę kartą.', 'Z którego peronu?'],
+                      goalCompletedIndices: [0],
+                    }),
+                  },
+                },
+              ],
+            }),
+            { status: 200, headers: { 'Content-Type': 'application/json' } }
+          );
+        }
+      );
+
+      const groqOnly = await startTestServer({
+        gemini: { groqApiKey: 'gsk_test_key', fetchFn: mockGroqFetch as typeof fetch },
+      });
+
+      const health = (await (
+        await fetch(`${groqOnly.baseUrl}/api/health`)
+      ).json()) as { stt: boolean; aiEvaluate: boolean; aiProvider: string | null };
+      expect(health.stt).toBe(true);
+      expect(health.aiEvaluate).toBe(true);
+      expect(health.aiProvider).toBe('groq');
+
+      const sttRes = await fetch(`${groqOnly.baseUrl}/api/stt`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          audioBase64: 'UklGRiQAAABXQVZFZm10IBAAAAABAAEARKwAAIhYAQACABAAZGF0YQAAAAA=',
+          mimeType: 'audio/webm;codecs=opus',
+        }),
+      });
+      expect(sttRes.status).toBe(200);
+      expect(
+        ((await sttRes.json()) as { transcript: string; model: string }).transcript
+      ).toBe('Poproszę bilet ulgowy do Krakowa.');
+
+      const rpRes = await fetch(`${groqOnly.baseUrl}/api/ai/roleplay`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          scenarioTitlePl: 'Na dworcu PKP',
+          scenarioRoleRu: 'Кассир PKP',
+          level: 'A2',
+          goalsRu: ['Купить билет'],
+          history: [],
+          userMessagePl: 'Poproszę bilet ulgowy do Krakowa.',
+        }),
+      });
+      expect(rpRes.status).toBe(200);
+      expect(
+        ((await rpRes.json()) as { result: { replyPl: string } }).result.replyPl
+      ).toContain('Oczywiście');
+
+      // Dual-key auto-fallback: Groq 429 -> Gemini 200
+      const fallbackFetch = vi.fn(async (url: string | URL | Request) => {
+        const target = String(url);
+        if (target.startsWith('https://api.groq.com/')) {
+          return new Response(
+            JSON.stringify({ error: { message: 'Rate limit exceeded' } }),
+            { status: 429, headers: { 'Content-Type': 'application/json' } }
+          );
+        }
+        return new Response(
+          JSON.stringify({
+            candidates: [
+              {
+                content: {
+                  parts: [
+                    {
+                      text: JSON.stringify({
+                        pl: 'pociąg',
+                        ru: 'поезд',
+                        pronunciationHint: 'по́-чёнг',
+                        examplePl: 'Pociąg odjeżdża z peronu drugiego.',
+                        exampleRu: 'Поезд отправляется со второго перрона.',
+                        srsPromptSentence: 'Jadę do Krakowa szybkim {{0}}.',
+                        srsAcceptedAnswers: ['pociągiem'],
+                      }),
+                    },
+                  ],
+                },
+              },
+            ],
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        );
+      });
+
+      const dualServer = await startTestServer({
+        gemini: {
+          groqApiKey: 'gsk_test_key',
+          apiKey: 'test-gemini-key',
+          fetchFn: fallbackFetch as typeof fetch,
+        },
+      });
+
+      const enrichRes = await fetch(`${dualServer.baseUrl}/api/ai/enrich-word`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ word: 'поезд' }),
+      });
+      expect(enrichRes.status).toBe(200);
+      const enrichData = (await enrichRes.json()) as {
+        card: { pl: string };
+        model: string;
+      };
+      expect(enrichData.card.pl).toBe('pociąg');
+      expect(enrichData.model).toBe('gemini-3.8-flash');
+      expect(fallbackFetch).toHaveBeenCalledTimes(2);
+    } finally {
+      if (prevGroq !== undefined) process.env.GROQ_API_KEY = prevGroq;
+      else delete process.env.GROQ_API_KEY;
+      if (prevGemini !== undefined) process.env.GEMINI_API_KEY = prevGemini;
+      else delete process.env.GEMINI_API_KEY;
+      if (prevProvider !== undefined) process.env.AI_PROVIDER = prevProvider;
+      else delete process.env.AI_PROVIDER;
+    }
+  });
 });

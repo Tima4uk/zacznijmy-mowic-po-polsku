@@ -32,6 +32,7 @@ import {
   probeServerCapabilities,
   registerCloudSyncLifecycleHooks,
 } from '@/lib/cloud-sync';
+import { AI_FEATURES_ENABLED } from '@/lib/feature-flags';
 import { getTodayIsoDate } from '@/lib/notifications';
 import { markProfilePickedThisSession } from '@/lib/profile-preferences';
 import { useAppStore } from '@/store/useAppStore';
@@ -143,7 +144,9 @@ export default function HomePage() {
   const [isNotificationsOpen, setIsNotificationsOpen] = useState(false);
   const [activeTab, setActiveTab] = useState<'lessons' | 'exam' | 'vocab' | 'roadmap'>('lessons');
   const [aiAvailable, setAiAvailable] = useState(
-    () => Boolean(getCachedServerCapabilities()?.aiEvaluate)
+    () =>
+      AI_FEATURES_ENABLED &&
+      Boolean(getCachedServerCapabilities()?.aiEvaluate)
   );
 
   useEffect(() => {
@@ -151,13 +154,20 @@ export default function HomePage() {
   }, [hydrateFromDb]);
 
   useEffect(() => {
-    if (getCachedServerCapabilities()?.aiEvaluate) {
-      setAiAvailable(true);
+    if (!AI_FEATURES_ENABLED && activeView.mode === 'ai_roleplay') {
+      setView({ mode: 'dashboard' });
+    }
+  }, [activeView.mode, setView]);
+
+  useEffect(() => {
+    const cached = getCachedServerCapabilities();
+    if (cached !== null) {
+      setAiAvailable(AI_FEATURES_ENABLED && cached.aiEvaluate);
       return;
     }
     let active = true;
     void probeServerCapabilities().then((caps) => {
-      if (active) setAiAvailable(caps.aiEvaluate);
+      if (active) setAiAvailable(AI_FEATURES_ENABLED && caps.aiEvaluate);
     });
     return () => {
       active = false;
@@ -367,7 +377,7 @@ export default function HomePage() {
           <WritingExamRunner key={activeView.taskId} taskId={activeView.taskId} />
         )}
 
-        {activeView.mode === 'ai_roleplay' && (
+        {AI_FEATURES_ENABLED && activeView.mode === 'ai_roleplay' && (
           <AiRoleplayRunner
             key={activeView.scenarioId ?? 'default'}
             initialScenarioId={activeView.scenarioId}
@@ -498,14 +508,16 @@ export default function HomePage() {
                       SRS модуля ({activeModule.vocabIds.length})
                     </button>
 
-                    <button
-                      type="button"
-                      onClick={() => setView({ mode: 'ai_roleplay' })}
-                      className="inline-flex items-center justify-center gap-1 rounded-lg border border-indigo-200 bg-indigo-50 px-2.5 py-1.5 text-xs font-bold text-indigo-800 hover:bg-indigo-100 transition-colors"
-                    >
-                      <MessageSquare className="h-3.5 w-3.5 text-indigo-600" aria-hidden="true" />
-                      AI-собеседник
-                    </button>
+                    {aiAvailable && (
+                      <button
+                        type="button"
+                        onClick={() => setView({ mode: 'ai_roleplay' })}
+                        className="inline-flex items-center justify-center gap-1 rounded-lg border border-indigo-200 bg-indigo-50 px-2.5 py-1.5 text-xs font-bold text-indigo-800 hover:bg-indigo-100 transition-colors"
+                      >
+                        <MessageSquare className="h-3.5 w-3.5 text-indigo-600" aria-hidden="true" />
+                        AI-собеседник
+                      </button>
+                    )}
                   </div>
                 </div>
               </div>

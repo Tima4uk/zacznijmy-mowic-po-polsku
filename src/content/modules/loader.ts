@@ -27,6 +27,24 @@ export async function loadModuleById(moduleId: string): Promise<CourseModule> {
     case 'mod-a1-05':
       loaded = (await import('./mod-a1-05')).MODULE_A1_05;
       break;
+    case 'mod-a2-01':
+      loaded = (await import('./mod-a2-01')).MODULE_A2_01;
+      break;
+    case 'mod-a2-02':
+      loaded = (await import('./mod-a2-02')).MODULE_A2_02;
+      break;
+    case 'mod-a2-03':
+      loaded = (await import('./mod-a2-03')).MODULE_A2_03;
+      break;
+    case 'mod-a2-04':
+      loaded = (await import('./mod-a2-04')).MODULE_A2_04;
+      break;
+    case 'mod-a2-05':
+      loaded = (await import('./mod-a2-05')).MODULE_A2_05;
+      break;
+    case 'mod-a2-06':
+      loaded = (await import('./mod-a2-06')).MODULE_A2_06;
+      break;
     case 'mod-a0-01':
     default:
       loaded = (await import('./mod-a0-01')).MODULE_A0_01;

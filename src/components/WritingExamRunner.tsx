@@ -21,6 +21,7 @@ import {
   getCachedServerCapabilities,
   probeServerCapabilities,
 } from '@/lib/cloud-sync';
+import { AI_FEATURES_ENABLED } from '@/lib/feature-flags';
 import { AiEvaluationCard } from '@/components/AiEvaluationCard';
 import { PolishDiacriticBar, insertTextAtCursor } from '@/components/PolishDiacriticBar';
 import { useAppStore } from '@/store/useAppStore';
@@ -46,7 +47,9 @@ export function WritingExamRunner({ taskId }: WritingExamRunnerProps) {
   const [showSample, setShowSample] = useState<boolean>(false);
   const [savedScore, setSavedScore] = useState<number | null>(null);
   const [aiEvaluateAvailable, setAiEvaluateAvailable] = useState(
-    () => Boolean(getCachedServerCapabilities()?.aiEvaluate)
+    () =>
+      AI_FEATURES_ENABLED &&
+      Boolean(getCachedServerCapabilities()?.aiEvaluate)
   );
   const [isEvaluatingAi, setIsEvaluatingAi] = useState(false);
   const [aiEvaluation, setAiEvaluation] = useState<AiExamEvaluation | null>(null);
@@ -55,10 +58,11 @@ export function WritingExamRunner({ taskId }: WritingExamRunnerProps) {
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
 
   React.useEffect(() => {
+    if (!AI_FEATURES_ENABLED) return;
     if (getCachedServerCapabilities() !== null) return;
     let active = true;
     void probeServerCapabilities().then((caps) => {
-      if (active) setAiEvaluateAvailable(caps.aiEvaluate);
+      if (active) setAiEvaluateAvailable(AI_FEATURES_ENABLED && caps.aiEvaluate);
     });
     return () => {
       active = false;

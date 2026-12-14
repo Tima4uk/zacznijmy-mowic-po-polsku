@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { loadCloudSyncConfig, resolveApiBase } from '@/lib/cloud-sync';
+import { AI_FEATURES_ENABLED } from '@/lib/feature-flags';
 import { ExerciseSchema } from '@/lib/schema';
 import { Exercise } from '@/types/curriculum';
 
@@ -82,6 +83,9 @@ export async function transcribeAudioOnServer(
   blob: Blob,
   hintPl?: string
 ): Promise<{ ok: true; transcript: string } | { ok: false; error: string }> {
+  if (!AI_FEATURES_ENABLED) {
+    return { ok: false, error: 'AI-функции временно отключены.' };
+  }
   try {
     const audioBase64 = await blobToBase64(blob);
     const apiBase = resolveApiBase();
@@ -130,6 +134,9 @@ export async function evaluateExamOnServer(
 ): Promise<
   { ok: true; evaluation: AiExamEvaluation } | { ok: false; error: string }
 > {
+  if (!AI_FEATURES_ENABLED) {
+    return { ok: false, error: 'AI-функции временно отключены.' };
+  }
   try {
     const apiBase = resolveApiBase();
     const res = await fetch(`${apiBase}/api/evaluate`, {
@@ -212,6 +219,9 @@ export async function sendRoleplayTurnOnServer(
 ): Promise<
   { ok: true; data: AiRoleplayResponse } | { ok: false; error: string }
 > {
+  if (!AI_FEATURES_ENABLED) {
+    return { ok: false, error: 'AI-функции временно отключены.' };
+  }
   try {
     const apiBase = resolveApiBase();
     const res = await fetch(`${apiBase}/api/ai/roleplay`, {
@@ -279,6 +289,9 @@ export async function enrichWordOnServer(
 ): Promise<
   { ok: true; data: AiEnrichWordResponse } | { ok: false; error: string }
 > {
+  if (!AI_FEATURES_ENABLED) {
+    return { ok: false, error: 'AI-функции временно отключены.' };
+  }
   try {
     const apiBase = resolveApiBase();
     const res = await fetch(`${apiBase}/api/ai/enrich-word`, {
@@ -342,6 +355,9 @@ export async function generateAiDrillOnServer(
 ): Promise<
   { ok: true; exercises: Exercise[] } | { ok: false; error: string }
 > {
+  if (!AI_FEATURES_ENABLED) {
+    return { ok: false, error: 'AI-функции временно отключены.' };
+  }
   try {
     const apiBase = resolveApiBase();
     const res = await fetch(`${apiBase}/api/ai/generate-drill`, {

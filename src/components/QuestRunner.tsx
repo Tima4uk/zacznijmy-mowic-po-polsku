@@ -7,6 +7,11 @@ import { getRoleplayScenarioById } from '@/content/roleplay-scenarios';
 import { CourseModule } from '@/types/curriculum';
 import { ExerciseCard } from './ExerciseCard';
 import { playPolishAudio } from '@/lib/audio';
+import {
+  getCachedServerCapabilities,
+  probeServerCapabilities,
+} from '@/lib/cloud-sync';
+import { AI_FEATURES_ENABLED } from '@/lib/feature-flags';
 import { useAppStore } from '@/store/useAppStore';
 
 const MODULE_ROLEPLAY_MAP: Record<string, string> = {
@@ -16,6 +21,12 @@ const MODULE_ROLEPLAY_MAP: Record<string, string> = {
   'mod-a1-03': 'rp-urzad',
   'mod-a1-04': 'rp-najem',
   'mod-a1-05': 'rp-praca',
+  'mod-a2-01': 'rp-praca',
+  'mod-a2-02': 'rp-nfz',
+  'mod-a2-03': 'rp-najem',
+  'mod-a2-04': 'rp-free',
+  'mod-a2-05': 'rp-free',
+  'mod-a2-06': 'rp-free',
 };
 
 export function QuestRunner() {
@@ -42,6 +53,27 @@ export function QuestRunner() {
   const [stepIdx, setStepIdx] = useState(0);
   const [firstTryCount, setFirstTryCount] = useState(0);
   const [isDone, setIsDone] = useState(false);
+  const [aiAvailable, setAiAvailable] = useState(
+    () =>
+      AI_FEATURES_ENABLED &&
+      Boolean(getCachedServerCapabilities()?.aiEvaluate)
+  );
+
+  useEffect(() => {
+    if (!AI_FEATURES_ENABLED) return;
+    const cached = getCachedServerCapabilities();
+    if (cached !== null) {
+      setAiAvailable(cached.aiEvaluate);
+      return;
+    }
+    let active = true;
+    void probeServerCapabilities().then((caps) => {
+      if (active) setAiAvailable(caps.aiEvaluate);
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
 
   if (!activeModule) {
     return (
@@ -151,17 +183,19 @@ export function QuestRunner() {
             {Math.round((firstTryCount / Math.max(1, quest.steps.length)) * 100)}%
           </p>
           <div className="flex flex-wrap justify-center gap-3 pt-1">
-            <button
-              type="button"
-              onClick={() =>
-                setView({ mode: 'ai_roleplay', scenarioId: linkedScenario.id })
-              }
-              className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-bold text-white hover:bg-indigo-700"
-            >
-              <MessageSquare className="h-4 w-4" aria-hidden="true" />
-              Закрепить в живом AI-диалоге ({linkedScenario.iconEmoji}{' '}
-              {linkedScenario.titlePl.split('•')[0].trim()}) →
-            </button>
+            {aiAvailable && (
+              <button
+                type="button"
+                onClick={() =>
+                  setView({ mode: 'ai_roleplay', scenarioId: linkedScenario.id })
+                }
+                className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-5 py-2.5 text-sm font-bold text-white hover:bg-indigo-700"
+              >
+                <MessageSquare className="h-4 w-4" aria-hidden="true" />
+                Закрепить в живом AI-диалоге ({linkedScenario.iconEmoji}{' '}
+                {linkedScenario.titlePl.split('•')[0].trim()}) →
+              </button>
+            )}
             <button
               type="button"
               onClick={() => setView({ mode: 'dashboard' })}
